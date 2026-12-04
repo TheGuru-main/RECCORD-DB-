@@ -172,45 +172,55 @@ input::placeholder, textarea::placeholder { color: rgba(255, 247, 240, 0.4); }
 .page.with-chrome { padding-top: 4.2rem; padding-bottom: 5.5rem; }
 
 /* === ACCOUNT THEME (phase 1) === */
-/* Each account type sets gradient stops on <html data-account="...">.
-   --accent is the solid first accent stop, used for text and small details. */
+/* Each account type sets its own gradients on any element with data-account.
+   Pages set it on <body>, and buttons set it on themselves. */
 :root,
-:root[data-account="organisation"] {
+[data-account="organisation"] {
   --base-from: #4a0e1c;
   --base-mid: #6b1e2a;
   --base-to: #a67c52;
   --accent-from: #c4a484;
   --accent-to: #a67c52;
+  --accent: var(--accent-from);
+  --accent-gradient: linear-gradient(346deg, var(--accent-from) 0%, var(--accent-to) 100%);
+  --base-gradient: linear-gradient(346deg, var(--base-from) 0%, var(--base-mid) 42%, var(--base-to) 100%);
 }
-:root[data-account="regular"] {
+[data-account="regular"] {
   --base-from: #052f3a;
   --base-mid: #0b4f5f;
   --base-to: #0e7490;
   --accent-from: #22d3ee;
   --accent-to: #0e7490;
+  --accent: var(--accent-from);
+  --accent-gradient: linear-gradient(346deg, var(--accent-from) 0%, var(--accent-to) 100%);
+  --base-gradient: linear-gradient(346deg, var(--base-from) 0%, var(--base-mid) 42%, var(--base-to) 100%);
 }
-:root[data-account="worker"] {
+[data-account="worker"] {
   --base-from: #2a1d05;
   --base-mid: #4a3208;
   --base-to: #b45309;
   --accent-from: #fbbf24;
   --accent-to: #b45309;
+  --accent: var(--accent-from);
+  --accent-gradient: linear-gradient(346deg, var(--accent-from) 0%, var(--accent-to) 100%);
+  --base-gradient: linear-gradient(346deg, var(--base-from) 0%, var(--base-mid) 42%, var(--base-to) 100%);
 }
-:root[data-account="host"] {
+[data-account="host"] {
   --base-from: #1e1245;
   --base-mid: #2e1b66;
   --base-to: #6d28d9;
   --accent-from: #a78bfa;
   --accent-to: #6d28d9;
+  --accent: var(--accent-from);
+  --accent-gradient: linear-gradient(346deg, var(--accent-from) 0%, var(--accent-to) 100%);
+  --base-gradient: linear-gradient(346deg, var(--base-from) 0%, var(--base-mid) 42%, var(--base-to) 100%);
 }
-:root[data-account="voter"] {
+[data-account="voter"] {
   --base-from: #052e24;
   --base-mid: #0a4a3a;
   --base-to: #047857;
   --accent-from: #34d399;
   --accent-to: #047857;
-}
-:root {
   --accent: var(--accent-from);
   --accent-gradient: linear-gradient(346deg, var(--accent-from) 0%, var(--accent-to) 100%);
   --base-gradient: linear-gradient(346deg, var(--base-from) 0%, var(--base-mid) 42%, var(--base-to) 100%);
