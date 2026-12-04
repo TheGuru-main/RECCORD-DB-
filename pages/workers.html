@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Workers — RECCORD DB</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
-  <link rel="stylesheet" href="../css/style.css" />
+  <link rel="stylesheet" href="/css/style.css" />
 </head>
 <body>
   <header class="app-header">
@@ -15,106 +15,105 @@
   </header>
   <div class="drawer-overlay" id="drawerOverlay" onclick="closeDrawer()"></div>
   <aside class="side-drawer" id="sideDrawer">
-    <div class="drawer-section">Menu</div>
-    <a href="home.html">Workspace</a>
-    <a href="lookup.html">Lookup</a>
-    <a href="messages.html">Messages</a>
-    <a href="records.html">Records</a>
-    <a href="profile.html">Profile</a>
-    <div class="drawer-section">Admin</div>
-    <a href="workers.html" class="active">Workers</a>
-    <a href="#" onclick="logout()" style="color:#f87171;">Logout</a>
+    <a href="/pages/home.html">Workspace</a>
+    <a href="/pages/org-dashboard.html">Dashboard</a>
+    <a href="/pages/workers.html" class="active">Workers</a>
+    <a href="/pages/roles.html">Roles</a>
+    <a href="/pages/profile.html">Profile</a>
+    <a href="#" onclick="logout()" style="color:#fecaca;">Logout</a>
   </aside>
-  <div class="page">
-    <h2 style="font-size:1.15rem;">Pending approvals</h2>
-    <div id="pendingList"><p style="color:#94a3b8;font-size:0.9rem;">Loading...</p></div>
-    <h2 style="font-size:1.15rem;margin-top:1.5rem;">All workers</h2>
-    <div id="allList"><p style="color:#94a3b8;font-size:0.9rem;">Loading...</p></div>
-    <p id="error" style="color:#f87171;"></p>
+
+  <div class="page with-chrome">
+    <h2 style="font-size:1.1rem;">Worker status</h2>
+    <p style="font-size:0.9rem;opacity:0.85;">Approve to allow login. Reject blocks login.</p>
+
+    <div class="section-title">Pending</div>
+    <div id="pendingList"><p style="opacity:0.8;">Loading…</p></div>
+
+    <div class="section-title">All workers</div>
+    <div id="allList"></div>
+    <p class="err" id="error"></p>
   </div>
+
   <nav class="bottom-nav">
-    <a href="home.html"><i class="fa fa-home"></i>Home</a>
-    <a href="lookup.html"><i class="fa fa-search"></i>Lookup</a>
-    <a href="messages.html"><i class="fa fa-comments"></i>Messages</a>
-    <a href="records.html"><i class="fa fa-folder-open"></i>Records</a>
-    <a href="profile.html"><i class="fa fa-user"></i>Me</a>
+    <a href="/pages/home.html"><i class="fa fa-home"></i>Home</a>
+    <a href="/pages/lookup.html"><i class="fa fa-search"></i>Lookup</a>
+    <a href="/pages/messages.html"><i class="fa fa-comments"></i>Messages</a>
+    <a href="/pages/records.html"><i class="fa fa-folder-open"></i>Records</a>
+    <a href="/pages/profile.html"><i class="fa fa-user"></i>Me</a>
   </nav>
-  <script src="../js/api.js"></script>
-  <script src="../js/shell.js"></script>
+
+  <script src="/js/api.js"></script>
+  <script src="/js/shell.js"></script>
   <script>
-    if (!requireAuth()) throw new Error('auth');
-    if (!isAdmin()) { alert('Admin only'); location.href = 'home.html'; }
-    document.getElementById('headerName').textContent = getDisplayName();
+    if (!requireAuth()) throw new Error("auth");
+    if ((localStorage.getItem("reccord_account_type") || "") !== "organisation") {
+      window.location.href = "/pages/home.html";
+    }
+    document.getElementById("headerName").textContent = getDisplayName();
+    const org = JSON.parse(localStorage.getItem("reccord_organisation") || "null");
+    const orgId = org && org.id;
 
-    const org = JSON.parse(localStorage.getItem('reccord_organisation') || 'null');
-    const orgId = org?.id;
+    function escapeHtml(s) {
+      return String(s || "").replace(/&/g,"&amp;").replace(/</g,"&lt;");
+    }
 
-    async function loadPending() {
-      const el = document.getElementById('pendingList');
+    async function load() {
+      const err = document.getElementById("error");
+      err.textContent = "";
+      if (!orgId) {
+        err.textContent = "Organisation session missing";
+        return;
+      }
       try {
-        const data = await api('/workers/pending/' + encodeURIComponent(orgId));
-        const list = data.workers || [];
-        if (!list.length) {
-          el.innerHTML = '<div class="card"><p style="margin:0;color:#94a3b8;font-size:0.9rem;">No pending workers</p></div>';
-          return;
-        }
-        el.innerHTML = list.map(w => `
-          <div class="card">
-            <strong>Worker ${String(w.id).slice(0,8)}…</strong>
-            <p style="margin:0.3rem 0;font-size:0.85rem;color:#94a3b8;">Role: ${w.role || '—'} • ${w.status}</p>
-            <button class="btn primary" style="margin-bottom:0.4rem;" onclick="approve('${w.id}')">Approve</button>
-            <button class="btn danger" onclick="reject('${w.id}')">Reject</button>
-          </div>`).join('');
-      } catch (err) {
-        el.innerHTML = '<div class="card"><p style="margin:0;color:#f87171;font-size:0.9rem;">' + err.message + '</p></div>';
+        const pending = await api("/workers/pending/" + orgId);
+        const all = await api("/workers/organisation/" + orgId);
+        const p = pending.workers || [];
+        const a = all.workers || [];
+
+        document.getElementById("pendingList").innerHTML = p.length
+          ? p.map(function (w) {
+              return (
+                '<div class="card">' +
+                "<strong>" + escapeHtml(w.role) + "</strong>" +
+                '<p style="margin:0.3rem 0;font-size:0.85rem;opacity:0.8;">Status: ' +
+                escapeHtml(w.status) + " · id " + escapeHtml(String(w.id).slice(0, 8)) + "…</p>" +
+                '<div class="stack" style="margin-top:0.5rem;">' +
+                '<button class="btn primary" type="button" onclick="act(\'approve\',\'' + w.id + '\')">Approve (allow login)</button>' +
+                '<button class="btn danger" type="button" onclick="act(\'reject\',\'' + w.id + '\')">Reject (block login)</button>' +
+                "</div></div>"
+              );
+            }).join("")
+          : '<div class="card"><p style="margin:0;opacity:0.85;">No pending workers</p></div>';
+
+        document.getElementById("allList").innerHTML = a.length
+          ? a.map(function (w) {
+              return (
+                '<div class="card"><strong>' + escapeHtml(w.role) + "</strong>" +
+                '<p style="margin:0.3rem 0 0;font-size:0.85rem;opacity:0.8;">' +
+                escapeHtml(w.status) + "</p></div>"
+              );
+            }).join("")
+          : '<div class="card"><p style="margin:0;opacity:0.85;">No workers yet</p></div>';
+      } catch (e) {
+        err.textContent = e.message;
       }
     }
 
-    async function loadAll() {
-      const el = document.getElementById('allList');
+    async function act(kind, workerId) {
+      const err = document.getElementById("error");
+      err.textContent = "";
       try {
-        const data = await api('/workers/organisation/' + encodeURIComponent(orgId));
-        const list = data.workers || [];
-        if (!list.length) {
-          el.innerHTML = '<div class="card"><p style="margin:0;color:#94a3b8;font-size:0.9rem;">No workers yet</p></div>';
-          return;
-        }
-        el.innerHTML = list.map(w => `
-          <div class="card">
-            <strong>Worker ${String(w.id).slice(0,8)}…</strong>
-            <p style="margin:0.3rem 0 0;font-size:0.85rem;color:#94a3b8;">${w.role || '—'} • ${w.status}</p>
-          </div>`).join('');
-      } catch (err) {
-        el.innerHTML = '<div class="card"><p style="margin:0;color:#94a3b8;font-size:0.9rem;">Could not load</p></div>';
-      }
-    }
-
-    async function approve(workerId) {
-      try {
-        await api('/workers/approve', {
-          method: 'POST',
+        await api("/workers/" + kind, {
+          method: "POST",
           body: { organisation_id: orgId, worker_id: workerId }
         });
-        loadPending(); loadAll();
-      } catch (err) {
-        document.getElementById('error').textContent = err.message;
+        load();
+      } catch (e) {
+        err.textContent = e.message;
       }
     }
-
-    async function reject(workerId) {
-      try {
-        await api('/workers/reject', {
-          method: 'POST',
-          body: { organisation_id: orgId, worker_id: workerId }
-        });
-        loadPending(); loadAll();
-      } catch (err) {
-        document.getElementById('error').textContent = err.message;
-      }
-    }
-
-    loadPending();
-    loadAll();
+    load();
   </script>
 </body>
 </html>

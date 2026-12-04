@@ -15,16 +15,11 @@ from app.models.worker import Worker
 @dataclass(frozen=True)
 class WorkerApprovalResult:
     worker: Worker
-    user: User
-    organisation: Organisation
+    user: User | None
+    organisation: Organisation | None
 
 
-def list_pending_workers(
-    db: Session,
-    *,
-    organisation_id: str,
-) -> list[Worker]:
-    """Return all pending workers for an organisation."""
+def list_pending_workers(db: Session, *, organisation_id: str) -> list[Worker]:
     return list(
         db.scalars(
             select(Worker).where(
@@ -35,18 +30,9 @@ def list_pending_workers(
     )
 
 
-def list_organisation_workers(
-    db: Session,
-    *,
-    organisation_id: str,
-) -> list[Worker]:
-    """Return all workers belonging to an organisation."""
+def list_organisation_workers(db: Session, *, organisation_id: str) -> list[Worker]:
     return list(
-        db.scalars(
-            select(Worker).where(
-                Worker.organisation_id == organisation_id,
-            )
-        )
+        db.scalars(select(Worker).where(Worker.organisation_id == organisation_id))
     )
 
 
@@ -56,31 +42,26 @@ def approve_worker(
     organisation_id: str,
     worker_id: str,
 ) -> WorkerApprovalResult:
-    """Admin approves a pending worker."""
+    """Approve → worker+user status active → login allowed."""
     worker = db.scalar(
         select(Worker).where(
             Worker.id == worker_id,
             Worker.organisation_id == organisation_id,
         )
     )
-
     if worker is None:
         raise ValueError("worker not found")
-
     if worker.status != "pending":
         raise ValueError("worker is not in pending state")
 
-    worker.status = "approved"
+    worker.status = "active"
+    user = db.get(User, worker.user_id)
+    if user is not None:
+        user.status = "active"
     db.flush()
 
-    user = db.get(User, worker.user_id)
     organisation = db.get(Organisation, worker.organisation_id)
-
-    return WorkerApprovalResult(
-        worker=worker,
-        user=user,
-        organisation=organisation,
-    )
+    return WorkerApprovalResult(worker=worker, user=user, organisation=organisation)
 
 
 def reject_worker(
@@ -89,28 +70,23 @@ def reject_worker(
     organisation_id: str,
     worker_id: str,
 ) -> WorkerApprovalResult:
-    """Admin rejects a pending worker."""
+    """Reject → worker+user rejected → login blocked."""
     worker = db.scalar(
         select(Worker).where(
             Worker.id == worker_id,
             Worker.organisation_id == organisation_id,
         )
     )
-
     if worker is None:
         raise ValueError("worker not found")
-
     if worker.status != "pending":
         raise ValueError("worker is not in pending state")
 
     worker.status = "rejected"
+    user = db.get(User, worker.user_id)
+    if user is not None:
+        user.status = "rejected"
     db.flush()
 
-    user = db.get(User, worker.user_id)
     organisation = db.get(Organisation, worker.organisation_id)
-
-    return WorkerApprovalResult(
-        worker=worker,
-        user=user,
-        organisation=organisation,
-    )
+    return WorkerApprovalResult(worker=worker, user=user, organisation=organisation)

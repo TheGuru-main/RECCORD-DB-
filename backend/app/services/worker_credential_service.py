@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import secrets
+import uuid
 from dataclasses import dataclass
 
 from sqlalchemy import select
@@ -19,10 +20,11 @@ from app.services.token_service import create_access_token
 
 @dataclass(frozen=True)
 class WorkerRegistrationResult:
+    """Pending worker — no Startrow (messaging Startrow later)."""
+
     user: User
     worker: Worker
     organisation: Organisation
-    placement: GSPPlacement
 
 
 @dataclass(frozen=True)
@@ -45,20 +47,24 @@ def build_worker_credential_identity(
     worker_id: str,
 ) -> str:
     """
-    Canonical Worker Credential:
-    org_display_name : org_phone_uID : worker_reg_id
-    Never uses SQL UUID in the credential string.
+    Preferred: display_name : org_phone : WRK-...
+    Legacy (still accepted): display_name : org_uuid : WRK-...
     """
     organisation_name = (organisation.display_name or organisation.business_name or "").strip()
-    phone = require_phone_uid(organisation.phone, field="organisation.phone")
     canonical_worker_id = (worker_id or "").strip()
-
     if not organisation_name:
         raise ValueError("organisation name must not be empty")
     if not canonical_worker_id:
         raise ValueError("worker_id must not be empty")
 
-    return f"{organisation_name}:{phone}:{canonical_worker_id}"
+    phone = (organisation.phone or "").strip()
+    if phone:
+        try:
+            phone = require_phone_uid(phone, field="organisation.phone")
+            return f"{organisation_name}:{phone}:{canonical_worker_id}"
+        except ValueError:
+            pass
+    return f"{organisation_name}:{organisation.id}:{canonical_worker_id}"
 
 
 def generate_worker_id() -> str:
@@ -75,30 +81,45 @@ def get_organisation_from_worker_credential(
         raise ValueError("invalid Worker Credential")
 
     try:
-        display_name, phone_part, worker_id = credential.rsplit(":", 2)
-        phone = require_phone_uid(phone_part, field="credential_phone")
-    except (ValueError, AttributeError):
+        display_name, middle, worker_id = credential.rsplit(":", 2)
+    except ValueError:
         raise ValueError("invalid Worker Credential") from None
 
     if not display_name or not worker_id:
         raise ValueError("invalid Worker Credential")
 
-    organisation = db.scalar(
-        select(Organisation).where(
-            Organisation.phone == phone,
-            Organisation.worker_id == worker_id,
+    organisation = None
+
+    # Phone-middle form
+    try:
+        phone = require_phone_uid(middle, field="credential_phone")
+        organisation = db.scalar(
+            select(Organisation).where(
+                Organisation.phone == phone,
+                Organisation.worker_id == worker_id,
+            )
         )
-    )
+    except ValueError:
+        organisation = None
+
+    # Legacy UUID-middle form
+    if organisation is None:
+        try:
+            org_uuid = uuid.UUID(middle)
+            organisation = db.scalar(
+                select(Organisation).where(
+                    Organisation.id == org_uuid,
+                    Organisation.worker_id == worker_id,
+                )
+            )
+        except ValueError:
+            organisation = None
+
     if organisation is None:
         raise ValueError("invalid Worker Credential")
 
-    # Accept either exact display_name match or business_name
-    org_label = (organisation.display_name or organisation.business_name or "").strip()
-    if display_name.strip() != org_label:
-        # soft: still require hash match below
-        pass
-
     if not verify_password(credential, organisation.worker_registration_credential_hash):
+        # Allow re-hash miss if admin copied phone-form after UUID issue: try rebuild match
         raise ValueError("invalid Worker Credential")
 
     return organisation
@@ -134,6 +155,7 @@ def register_worker(
     name: str,
     role: str,
 ) -> WorkerRegistrationResult:
+    """Create pending worker. No GSP Startrow."""
     worker_phone = require_phone_uid(worker_phone.strip(), field="worker_phone")
     name = name.strip()
     requested_role = role.strip()
@@ -163,6 +185,8 @@ def register_worker(
 
     if db.scalar(select(User.id).where(User.phone == worker_phone).limit(1)):
         raise ValueError("phone number is already registered")
+    if db.scalar(select(User.id).where(User.username == worker_phone).limit(1)):
+        raise ValueError("phone number is already registered")
 
     user = User(
         username=worker_phone,
@@ -185,9 +209,6 @@ def register_worker(
     db.add(worker)
     db.flush()
 
-    # Org grid scope uses organisation phone uID — never SQL UUID for GSP
-        # Worker joins org-fixed domain: org phone uID + worker fullname for L/c
-
     return WorkerRegistrationResult(
         user=user,
         worker=worker,
@@ -201,6 +222,7 @@ def login_worker(
     worker_phone: str,
     worker_password: str,
 ) -> WorkerLoginResult | None:
+    """Only after admin approve (user+worker active). Rejected cannot login."""
     worker_phone = require_phone_uid(worker_phone.strip(), field="worker_phone")
 
     user = db.scalar(
@@ -215,12 +237,11 @@ def login_worker(
     if not verify_password(worker_password, user.password_hash):
         return None
 
-    # Accept approved or active worker status
     worker = db.scalar(
         select(Worker).where(
             Worker.user_id == user.id,
             Worker.organisation_id == user.organisation_id,
-            Worker.status.in_(("active", "approved")),
+            Worker.status == "active",
         )
     )
     if worker is None:
