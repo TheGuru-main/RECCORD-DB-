@@ -26,3 +26,23 @@ function logout() {
   else localStorage.clear();
   window.location.href = "/pages/landing.html";
 }
+
+/* === ACCOUNT THEME LOADER (phase 1) === */
+var RECCORD_ACCOUNT_TYPES = ["regular", "organisation", "worker", "host", "voter"];
+
+function setAccountTheme(type) {
+  if (RECCORD_ACCOUNT_TYPES.indexOf(type) === -1) return null;
+  document.documentElement.setAttribute("data-account", type);
+  return type;
+}
+
+// Priority: page's own <body data-account> (signup/login), then stored session type.
+(function applyStoredAccountTheme() {
+  function run() {
+    var explicit = document.body && document.body.getAttribute("data-account");
+    var stored = localStorage.getItem("reccord_account_type");
+    setAccountTheme(explicit || stored || "");
+  }
+  if (document.body) run();
+  else document.addEventListener("DOMContentLoaded", run);
+})();

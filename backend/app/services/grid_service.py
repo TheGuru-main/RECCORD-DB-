@@ -105,8 +105,13 @@ def write_object_placement(
         "placements": [],
         "updated_at": None,
     }
+    if meta.get("cells") and meta.get("cols") not in (None, GRID_COLS):
+        raise RuntimeError(
+            "Grid layout changed from the legacy width; run the grid migration before writing objects."
+        )
     meta["rows"] = GRID_ROWS
     meta["cols"] = GRID_COLS
+    meta["placement_version"] = 2
 
     cells = meta.get("cells") or {}
     cells[str(gsp.cell_index)] = {
