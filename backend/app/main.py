@@ -18,6 +18,7 @@ from app.api.grid import router as grid_router
 from app.api.hosts import router as hosts_router
 from app.api.media import router as media_router
 from app.core.schema import initialize_schema
+from app.core.config import settings
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 REPO_ROOT = BACKEND_DIR.parent
@@ -30,12 +31,20 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="RECCORD DB", version="1.0.0", lifespan=lifespan)
+_is_prod = settings.environment == "production"
+app = FastAPI(
+    title="RECCORD DB",
+    version="1.0.0",
+    lifespan=lifespan,
+    docs_url=None if _is_prod else "/docs",
+    redoc_url=None if _is_prod else "/redoc",
+    openapi_url=None if _is_prod else "/openapi.json",
+)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
+    allow_origins=[settings.app_origin],
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
