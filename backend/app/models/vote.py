@@ -1,9 +1,14 @@
-"""RECCORD DB E-Voting Vote model (Immutable)."""
+"""RECCORD DB E-Voting ballot (anonymous).
+
+A ballot holds the candidate, the polling unit, and a receipt hash. It holds no
+voter identity, no grid position, and no timestamp, so it cannot be linked to
+the roll or the host grid. Voter roll status lives on ElectionVoter and in the
+host grid as roll status only.
+"""
 
 import uuid
-from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, String, func
+from sqlalchemy import ForeignKey, String
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -11,12 +16,6 @@ from app.core.database import Base
 
 
 class Vote(Base):
-    """An immutable vote.
-
-    Placement on the grid uses voter Name + uID (phone).
-    Vote counting is a normal tally per candidate.
-    """
-
     __tablename__ = "votes"
 
     id: Mapped[uuid.UUID] = mapped_column(
@@ -39,32 +38,6 @@ class Vote(Base):
         index=True,
     )
 
-    voter_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True),
-        ForeignKey("election_voters.id", ondelete="RESTRICT"),
-        nullable=False,
-        unique=True,  # one vote per voter per election
-    )
+    polling_unit: Mapped[str | None] = mapped_column(String(64), nullable=True)
 
-    # Used for GSP grid placement identity
-    voter_name: Mapped[str] = mapped_column(
-        String(255),
-        nullable=False,
-    )
-
-    voter_phone: Mapped[str] = mapped_column(
-        String(32),
-        nullable=False,
-    )
-
-    # GSP placement reference (optional, can be filled by placement service)
-    grid_position: Mapped[str | None] = mapped_column(
-        String(255),
-        nullable=True,
-    )
-
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True),
-        nullable=False,
-        server_default=func.now(),
-    )
+    receipt_hash: Mapped[str] = mapped_column(String(128), nullable=False, unique=True)

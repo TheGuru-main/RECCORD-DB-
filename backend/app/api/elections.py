@@ -291,13 +291,7 @@ def cast_vote_endpoint(payload: CastVoteRequest, db: Session = Depends(get_db)):
         )
         db.commit()
         db.refresh(vote)
-        return {
-            "vote_id": str(vote.id),
-            "candidate_id": str(vote.candidate_id),
-            "voter_name": vote.voter_name,
-            "created_at": str(vote.created_at),
-            "grid_position": getattr(vote, "grid_position", None),
-        }
+        return {"receipt_secret": vote.receipt_secret}
     except ValueError as exc:
         db.rollback()
         raise HTTPException(status_code=400, detail=str(exc)) from exc

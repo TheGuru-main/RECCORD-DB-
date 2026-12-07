@@ -9,7 +9,8 @@ Rules:
   - Org signup: Startrow from org name + org phone.
   - Worker: no Startrow at register.
   - Object / vote: k = 0..4 replicas, D = 8.
-  - Placement version 2 (current): col_k = (c + k) mod GRID_COLS, c = global index.
+  - Placement version 3 (current): D = 3, col_k = (c + k) mod GRID_COLS, c = global index.
+  - Placement version 2: D = 8, read-only for records placed before version 3.
   - Placement version 1 (legacy, 54 columns): kept only to read old records.
   - Never SQL UUID for placement math.
 """
@@ -32,11 +33,12 @@ AccountType = Literal["regular", "organisation"]
 
 GRID_ROWS = 64
 GRID_COLS = PLATFORM_COLS          # derived from the boards
-PLACEMENT_VERSION = 2
+PLACEMENT_VERSION = 3
 
 LEGACY_GRID_COLS = 54              # version 1 only, to read old records
 
-RACK_JUMP = 8                      # D
+RACK_JUMP = 3                      # D (version 3)
+LEGACY_V2_RACK_JUMP = 8            # D used by placement version 2
 NUM_SPLITS = 5                     # k = 0..4
 
 
@@ -82,7 +84,7 @@ def compute_start_row(L: int, S: int) -> int:
 
 
 def split_cell(*, start_row_1: int, c: int, k: int, D: int = RACK_JUMP) -> tuple[int, int]:
-    """Version 2: col_k = (c + k) mod GRID_COLS, row_k = ((start_row - 1 + k*D) mod 64) + 1"""
+    """Version 3: col_k = (c + k) mod GRID_COLS, row_k = ((start_row - 1 + k*D) mod 64) + 1, D = 3"""
     col_k = (c + k) % GRID_COLS
     row_k = ((start_row_1 - 1 + k * D) % GRID_ROWS) + 1
     return row_k, col_k
@@ -92,7 +94,7 @@ def cell_index_0(row_1: int, col_0: int) -> int:
     return (row_1 - 1) * GRID_COLS + col_0
 
 
-def split_cell_v1(*, start_row_1: int, c: int, k: int, alphabet_len: int, D: int = RACK_JUMP) -> tuple[int, int]:
+def split_cell_v1(*, start_row_1: int, c: int, k: int, alphabet_len: int, D: int = LEGACY_V2_RACK_JUMP) -> tuple[int, int]:
     """Legacy version 1 (54 columns), used only to read records placed before version 2."""
     mod = max(1, alphabet_len)
     col_k = ((c + k) % mod) % LEGACY_GRID_COLS
@@ -210,3 +212,10 @@ def place_vote(*, voter_name: str, voter_phone: str, language: str | None = "en"
         language=language,
         with_replicas=True,
     )
+
+
+def split_cell_v2(*, start_row_1: int, c: int, k: int) -> tuple[int, int]:
+    """Placement version 2 (D = 8), used to read records placed before version 3."""
+    col_k = (c + k) % GRID_COLS
+    row_k = ((start_row_1 - 1 + k * LEGACY_V2_RACK_JUMP) % GRID_ROWS) + 1
+    return row_k, col_k

@@ -108,7 +108,7 @@ def write_object_placement(
             "tenant_id": tenant_id,
             "rows": GRID_ROWS,
             "cols": GRID_COLS,
-            "placement_version": 2,
+            "placement_version": 3,
             "access_rule": access_rule or DEFAULT_ACCESS_RULE,
             "access_locked": False,
             "keys": {},
@@ -116,6 +116,8 @@ def write_object_placement(
             "placements": [],
             "updated_at": None,
         }
+    if meta.get("cells") and meta.get("placement_version", 2) != 3:
+        raise RuntimeError("Grid was placed with placement version 2 (D = 8); run the grid migration before writing.")
     if meta.get("cells") and meta.get("cols") not in (None, GRID_COLS):
         raise RuntimeError(
             "Grid layout changed from the legacy width; run the grid migration before writing objects."
@@ -224,7 +226,7 @@ def write_object_placement(
     meta["access_locked"] = True
     meta["rows"] = GRID_ROWS
     meta["cols"] = GRID_COLS
-    meta["placement_version"] = 2
+    meta["placement_version"] = 3
 
     entries = [e for e in meta.get("placements", []) if e.get("placement_id") != placement_id]
     entries.insert(0, {
@@ -282,7 +284,7 @@ def set_access_rule(*, kind: TenantKind, tenant_id: str, access_rule: str) -> di
             "tenant_id": tenant_id,
             "rows": GRID_ROWS,
             "cols": GRID_COLS,
-            "placement_version": 2,
+            "placement_version": 3,
             "access_rule": access_rule,
             "access_locked": False,
             "keys": {},

@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import hashlib
+import secrets
+
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -103,26 +106,31 @@ def cast_vote(db: Session, *, voter_id: str, candidate_id: str) -> Vote:
     if candidate is None:
         raise ValueError("candidate not found in this election")
 
+    polling_unit = None  # captured with the polling unit on the roll; None until then
+    receipt_secret = secrets.token_urlsafe(16)
+    receipt_hash = hashlib.sha256(
+        f"{receipt_secret}|{candidate.id}|{polling_unit or ''}".encode("utf-8")
+    ).hexdigest()
     vote = Vote(
         election_id=election.id,
         candidate_id=candidate.id,
-        voter_id=voter.id,
-        voter_name=voter.full_name,
-        voter_phone=voter.phone,
-        grid_position=None,
+        polling_unit=polling_unit,
+        receipt_hash=receipt_hash,
     )
     db.add(vote)
     voter.has_voted = True
     db.flush()
-    record = write_object_placement(
+    # Roll status only on the host grid: voter detail, no candidate, no party.
+    write_object_placement(
         kind="host",
         tenant_id=str(election.id),
         host_phone=election.host_phone,
         account_phone_uid=voter.phone,
-        object_id=str(vote.id),
+        object_id=str(voter.id),
         object_name=voter.full_name,
+        description="roll: voted",
     )
-    vote.grid_position = str(record["cell_index"])
+    vote.receipt_secret = receipt_secret  # returned once to the voter, never stored
     return vote
 
 
