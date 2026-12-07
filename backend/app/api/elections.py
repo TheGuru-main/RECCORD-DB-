@@ -12,6 +12,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.authentication import AuthenticatedPrincipal, get_current_principal
+from app.core.authorization import require_election_host, require_host, require_voter_election_host
 from app.models.candidate import Candidate
 from app.services.election_service import (
     add_candidate,
@@ -96,7 +98,8 @@ class CastVoteRequest(BaseModel):
 
 
 @router.post("/create")
-def create_election_endpoint(payload: CreateElectionRequest, db: Session = Depends(get_db)):
+def create_election_endpoint(payload: CreateElectionRequest, db: Session = Depends(get_db), principal: AuthenticatedPrincipal = Depends(get_current_principal)):
+    require_host(principal, payload.host_phone)
     try:
         election = create_election(
             db,
@@ -126,7 +129,8 @@ def create_election_endpoint(payload: CreateElectionRequest, db: Session = Depen
 
 
 @router.post("/candidates")
-def add_candidate_endpoint(payload: AddCandidateRequest, db: Session = Depends(get_db)):
+def add_candidate_endpoint(payload: AddCandidateRequest, db: Session = Depends(get_db), principal: AuthenticatedPrincipal = Depends(get_current_principal)):
+    require_election_host(db, principal, payload.election_id)
     try:
         candidate = add_candidate(
             db,
@@ -159,7 +163,8 @@ def add_candidate_endpoint(payload: AddCandidateRequest, db: Session = Depends(g
 
 
 @router.post("/{election_id}/publish")
-def publish_election_endpoint(election_id: str, db: Session = Depends(get_db)):
+def publish_election_endpoint(election_id: str, db: Session = Depends(get_db), principal: AuthenticatedPrincipal = Depends(get_current_principal)):
+    require_election_host(db, principal, election_id)
     try:
         election = publish_election(db, election_id=election_id)
         db.commit()
@@ -176,7 +181,8 @@ def publish_election_endpoint(election_id: str, db: Session = Depends(get_db)):
 
 
 @router.get("/host/{host_phone}")
-def list_host_elections_endpoint(host_phone: str, db: Session = Depends(get_db)):
+def list_host_elections_endpoint(host_phone: str, db: Session = Depends(get_db), principal: AuthenticatedPrincipal = Depends(get_current_principal)):
+    require_host(principal, host_phone)
     elections = list_host_elections(db, host_phone=host_phone)
     return {
         "elections": [
@@ -195,7 +201,8 @@ def list_host_elections_endpoint(host_phone: str, db: Session = Depends(get_db))
 
 
 @router.get("/{election_id}/voters")
-def list_voters_endpoint(election_id: str, db: Session = Depends(get_db)):
+def list_voters_endpoint(election_id: str, db: Session = Depends(get_db), principal: AuthenticatedPrincipal = Depends(get_current_principal)):
+    require_election_host(db, principal, election_id)
     voters = list_election_voters(db, election_id=election_id)
     return {
         "voters": [
@@ -216,7 +223,8 @@ def list_voters_endpoint(election_id: str, db: Session = Depends(get_db)):
 
 
 @router.get("/voters/{voter_id}")
-def get_voter_endpoint(voter_id: str, db: Session = Depends(get_db)):
+def get_voter_endpoint(voter_id: str, db: Session = Depends(get_db), principal: AuthenticatedPrincipal = Depends(get_current_principal)):
+    require_voter_election_host(db, principal, voter_id)
     v = get_voter(db, voter_id=voter_id)
     if v is None:
         raise HTTPException(status_code=404, detail="voter not found")

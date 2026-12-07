@@ -11,6 +11,8 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.authentication import AuthenticatedPrincipal, get_current_principal
+from app.core.authorization import require_org_admin, require_org_member
 from app.services.worker_admin_service import (
     approve_worker,
     list_organisation_workers,
@@ -50,7 +52,9 @@ def safe_worker(worker) -> dict:
 def get_pending_workers(
     organisation_id: str,
     db: Session = Depends(get_db),
+    principal: AuthenticatedPrincipal = Depends(get_current_principal),
 ):
+    require_org_admin(principal, organisation_id)
     """List all pending workers for an organisation."""
     workers = list_pending_workers(db, organisation_id=organisation_id)
     return {
@@ -63,7 +67,9 @@ def get_pending_workers(
 def get_organisation_workers(
     organisation_id: str,
     db: Session = Depends(get_db),
+    principal: AuthenticatedPrincipal = Depends(get_current_principal),
 ):
+    require_org_admin(principal, organisation_id)
     """List all workers belonging to an organisation."""
     workers = list_organisation_workers(db, organisation_id=organisation_id)
     return {
@@ -76,7 +82,9 @@ def get_organisation_workers(
 def approve(
     payload: WorkerActionRequest,
     db: Session = Depends(get_db),
+    principal: AuthenticatedPrincipal = Depends(get_current_principal),
 ):
+    require_org_admin(principal, payload.organisation_id)
     """Admin approves a pending worker."""
     try:
         result = approve_worker(
@@ -103,7 +111,9 @@ def approve(
 def reject(
     payload: WorkerActionRequest,
     db: Session = Depends(get_db),
+    principal: AuthenticatedPrincipal = Depends(get_current_principal),
 ):
+    require_org_admin(principal, payload.organisation_id)
     """Admin rejects a pending worker."""
     try:
         result = reject_worker(

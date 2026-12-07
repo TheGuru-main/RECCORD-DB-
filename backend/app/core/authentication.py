@@ -11,7 +11,9 @@ from jose.exceptions import JWTError
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.phone import canonical_phone
 from app.models.organisation import Organisation
+from app.models.phone_registry import PhoneRegistry
 from app.models.user import User
 from app.models.worker import Worker
 from app.services.token_service import decode_access_token
@@ -29,6 +31,7 @@ class AuthenticatedPrincipal:
     user: User | None = None
     organisation: Organisation | None = None
     worker: Worker | None = None
+    host_phone: str | None = None
 
     @property
     def organisation_id(self) -> uuid.UUID | None:
@@ -59,6 +62,21 @@ def _parse_uuid(value: object) -> uuid.UUID:
     return uuid.UUID(value)
 
 
+def _resolve_host(db: Session, subject: object) -> AuthenticatedPrincipal:
+    """A host token is valid only for a phone registered as a host."""
+    phone = canonical_phone(subject)
+    if not phone:
+        raise _unauthorized()
+    row = db.get(PhoneRegistry, phone)
+    if row is None or row.account_type != "host":
+        raise _unauthorized()
+    return AuthenticatedPrincipal(
+        account_type="host",
+        account_id=uuid.uuid5(uuid.NAMESPACE_URL, f"host:{phone}"),
+        host_phone=phone,
+    )
+
+
 def get_current_principal(
     credentials: HTTPAuthorizationCredentials | None = Depends(
         _bearer_scheme
@@ -73,8 +91,10 @@ def get_current_principal(
     try:
         claims = decode_access_token(credentials.credentials)
 
-        subject_id = _parse_uuid(claims.get("sub"))
         account_type = claims.get("account_type")
+        if account_type == "host":
+            return _resolve_host(db, claims.get("sub"))
+        subject_id = _parse_uuid(claims.get("sub"))
 
         if account_type == "regular":
             user = db.get(User, subject_id)

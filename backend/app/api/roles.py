@@ -11,6 +11,8 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.authentication import AuthenticatedPrincipal, get_current_principal
+from app.core.authorization import require_org_admin, require_org_member
 from app.services.role_service import create_role, list_roles
 
 
@@ -37,7 +39,9 @@ def safe_role(role) -> dict:
 def get_roles(
     organisation_id: str,
     db: Session = Depends(get_db),
+    principal: AuthenticatedPrincipal = Depends(get_current_principal),
 ):
+    require_org_member(principal, organisation_id)
     """List active roles for an organisation."""
     roles = list_roles(db, organisation_id=organisation_id)
     return {
@@ -50,7 +54,9 @@ def get_roles(
 def create_organisation_role(
     payload: CreateRoleRequest,
     db: Session = Depends(get_db),
+    principal: AuthenticatedPrincipal = Depends(get_current_principal),
 ):
+    require_org_admin(principal, payload.organisation_id)
     """Admin creates a new role for the organisation."""
     try:
         role = create_role(
