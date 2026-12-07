@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from app.services.phone_registry_service import claim_phone
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -73,6 +74,7 @@ def signup_regular_user(
         raise ValueError("phone number is already registered")
     if db.scalar(select(User.id).where(User.username == username).limit(1)):
         raise ValueError("phone number is already registered")
+    claim_phone(db, phone, "regular")
 
     user = User(
         username=username,
@@ -163,6 +165,7 @@ def signup_organisation(
 
     if db.scalar(select(Organisation).where(Organisation.phone == phone).limit(1)):
         raise ValueError("organisation phone number is already registered")
+    claim_phone(db, phone, "organisation")
 
     organisation = Organisation(
         business_name=business_name,

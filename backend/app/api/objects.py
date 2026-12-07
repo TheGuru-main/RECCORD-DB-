@@ -13,7 +13,7 @@ from app.core.authentication import AuthenticatedPrincipal, get_current_principa
 from app.core.database import get_db
 from app.core.identity import require_phone_uid
 from app.schemas.object import ObjectCreate, ObjectRead
-from app.services.grid_service import write_object_placement
+from app.services.grid_service import GridRuleError, write_object_placement
 from app.services.object_service import create_object, get_object
 
 logger = logging.getLogger(__name__)
@@ -85,6 +85,13 @@ def create_object_endpoint(
                 description=payload.description,
                 language=lang,
             )
+    except GridRuleError as exc:
+        db.delete(record)
+        db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=str(exc),
+        ) from exc
     except Exception as exc:
         logger.exception("B2 grid placement failed: %s", exc)
 

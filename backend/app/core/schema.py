@@ -14,6 +14,7 @@ from app.models.object_version import ObjectVersion
 from app.models.organisation import Organisation
 from app.models.organisation_commit import OrganisationCommit
 from app.models.organisation_version import OrganisationVersion
+from app.models.phone_registry import PhoneRegistry
 from app.models.regular_commit import RegularCommit
 from app.models.regular_commit_version import RegularCommitVersion
 from app.models.role import Role

@@ -10,7 +10,7 @@ from app.models.election import Election
 from app.models.election_voter import ElectionVoter
 from app.models.user import User
 from app.models.vote import Vote
-from app.services.placement_service import place_vote_commit
+from app.services.grid_service import write_object_placement
 
 
 def _phone_exists_in_main_reccord(db: Session, phone: str) -> bool:
@@ -103,21 +103,26 @@ def cast_vote(db: Session, *, voter_id: str, candidate_id: str) -> Vote:
     if candidate is None:
         raise ValueError("candidate not found in this election")
 
-    placement = place_vote_commit(
-        voter_name=voter.full_name,
-        voter_phone=voter.phone,
-    )
     vote = Vote(
         election_id=election.id,
         candidate_id=candidate.id,
         voter_id=voter.id,
         voter_name=voter.full_name,
         voter_phone=voter.phone,
-        grid_position=placement.primary_key,
+        grid_position=None,
     )
     db.add(vote)
     voter.has_voted = True
     db.flush()
+    record = write_object_placement(
+        kind="host",
+        tenant_id=str(election.id),
+        host_phone=election.host_phone,
+        account_phone_uid=voter.phone,
+        object_id=str(vote.id),
+        object_name=voter.full_name,
+    )
+    vote.grid_position = str(record["cell_index"])
     return vote
 
 

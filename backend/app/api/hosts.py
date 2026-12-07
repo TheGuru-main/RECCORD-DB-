@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.orm import Session
+
+from app.core.database import get_db
 from pydantic import BaseModel, Field
 
 from app.services.host_auth_service import login_host, register_host
+from app.services.phone_registry_service import claim_phone
 
 router = APIRouter(prefix="/hosts", tags=["hosts"])
 
@@ -23,15 +27,19 @@ class HostLoginRequest(BaseModel):
 
 
 @router.post("/register")
-def host_register(payload: HostRegisterRequest):
+def host_register(payload: HostRegisterRequest, db: Session = Depends(get_db)):
     try:
-        return register_host(
+        claim_phone(db, "".join(payload.host_phone.split()), "host")
+        result = register_host(
             host_phone=payload.host_phone,
             host_name=payload.host_name,
             password=payload.password,
             identity_number=payload.identity_number,
         )
+        db.commit()
+        return result
     except ValueError as exc:
+        db.rollback()
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 

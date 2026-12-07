@@ -53,8 +53,10 @@ def _build_offsets() -> tuple[dict[str, int], int]:
 
 
 BOARD_OFFSETS, BOARD_LETTERS = _build_offsets()
-OTHER_INDEX = BOARD_LETTERS          # digits, symbols, unlisted letters
-PLATFORM_COLS = BOARD_LETTERS + 1    # every board letter plus OTHER
+
+DIGIT_BASE = BOARD_LETTERS           # digits 0-9 take BOARD_LETTERS + d
+OTHER_INDEX = BOARD_LETTERS + 10     # symbols and unlisted letters
+PLATFORM_COLS = OTHER_INDEX + 1      # every letter, 10 digits, and OTHER
 
 _LETTERS = {code: tuple(spec.split()) for code, spec in BOARDS}
 
@@ -66,22 +68,38 @@ def board_for_language(language: str | None) -> tuple[str, tuple[str, ...]]:
     return "en", _LETTERS["en"]
 
 
-def first_letter_index(text: str, language: str | None) -> int:
-    """Global column index of the first letter of text on the language board.
+def letter_chain(text: str, language: str | None) -> list[int]:
+    """Global index for each unit of text, read left to right.
 
-    Digraph letters match first: 'chinedu' on Igbo is 'ch', not 'c'.
+    Board letters match longest first (so 'ch' beats 'c' on Igbo). Digits map
+    to their own index. Everything else maps to OTHER_INDEX. The chain is never
+    empty: empty text gives [OTHER_INDEX].
     """
     code, letters = board_for_language(language)
     offset = BOARD_OFFSETS[code]
     s = unicodedata.normalize("NFC", text or "").lower()
-    start = next((i for i, ch in enumerate(s) if ch.isalpha()), None)
-    if start is None:
-        return OTHER_INDEX
-    matches = [
-        (len(tok), idx)
-        for idx, tok in enumerate(letters)
-        if s.startswith(tok, start)
-    ]
-    if not matches:
-        return OTHER_INDEX
-    return offset + max(matches)[1]
+    ordered = sorted(
+        ((len(tok), idx, tok) for idx, tok in enumerate(letters)),
+        reverse=True,
+    )
+    out: list[int] = []
+    pos = 0
+    while pos < len(s):
+        ch = s[pos]
+        if ch.isspace():
+            pos += 1
+            continue
+        for _, idx, tok in ordered:
+            if s.startswith(tok, pos):
+                out.append(offset + idx)
+                pos += len(tok)
+                break
+        else:
+            out.append(DIGIT_BASE + int(ch) if ch in "0123456789" else OTHER_INDEX)
+            pos += 1
+    return out or [OTHER_INDEX]
+
+
+def first_letter_index(text: str, language: str | None) -> int:
+    """Column identity of the first unit of text (the 'c' in the formula)."""
+    return letter_chain(text, language)[0]

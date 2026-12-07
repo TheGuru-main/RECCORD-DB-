@@ -6,6 +6,7 @@ import secrets
 import uuid
 from dataclasses import dataclass
 
+from app.services.phone_registry_service import claim_phone
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -187,6 +188,7 @@ def register_worker(
         raise ValueError("phone number is already registered")
     if db.scalar(select(User.id).where(User.username == worker_phone).limit(1)):
         raise ValueError("phone number is already registered")
+    claim_phone(db, worker_phone, "worker")
 
     user = User(
         username=worker_phone,

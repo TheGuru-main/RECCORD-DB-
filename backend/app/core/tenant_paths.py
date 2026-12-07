@@ -25,3 +25,9 @@ def replica_key(tenant_prefix: str, placement_id: str, replica: int) -> str:
 
 def media_key(tenant_prefix: str, object_id: str, filename: str) -> str:
     return f"{tenant_prefix}/media/{object_id}/{filename}"
+
+
+def host_election_prefix(host_phone: str, election_id: str) -> str:
+    """One grid per election, owned by the host phone: no two elections share a grid."""
+    phone = "".join((host_phone or "").split())
+    return f"tenants/election-host/{phone}/elections/{election_id}"

@@ -24,6 +24,7 @@ from app.core.boards import (
     PLATFORM_COLS,
     board_for_language,
     first_letter_index,
+    letter_chain,
 )
 from app.core.identity import require_phone_uid
 
@@ -116,9 +117,14 @@ def _place(
     label_norm = normalize_label(label)
 
     L = len(label_norm)
-    S = sum_uid(phone)
     code, alpha = board_for_language(language)
-    c = first_letter_index(label_norm, language)
+    if with_replicas:
+        chain = letter_chain(label_norm, language)
+        c = chain[0]
+        S = sum(chain)
+    else:
+        S = sum_uid(phone)
+        c = first_letter_index(label_norm, language)
     srow = compute_start_row(L, S)
 
     k_range = range(NUM_SPLITS) if with_replicas else range(1)

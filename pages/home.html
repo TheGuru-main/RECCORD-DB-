@@ -177,7 +177,8 @@
 
         let html = "";
         for (let i = 0; i < total; i++) {
-          const cell = cells[String(i)];
+          const list = cells[String(i)] || [];
+          const cell = list[list.length - 1];
           if (cell) {
             html += '<button type="button" class="filled" title="' +
               escapeHtml(cell.object_name || "") +
@@ -211,8 +212,10 @@
     }
 
     function openCell(i) {
-      const cell = (window.__cells || {})[String(i)];
+      const list = (window.__cells || {})[String(i)] || [];
+      const cell = list[list.length - 1];
       if (!cell) return;
+      cell.history = list;
       sessionStorage.setItem("detail_placement", JSON.stringify(cell));
       if (cell.object_id) sessionStorage.setItem("detail_object_id", cell.object_id);
       window.location.href = "/pages/commit-detail.html";
