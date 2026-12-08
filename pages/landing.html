@@ -2,22 +2,88 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>RECCORD DB</title>
   <link rel="stylesheet" href="/css/style.css" />
-<script src="/js/shell.js"></script>
+  <script src="/js/shell.js"></script>
+  <style>
+    .lp { max-width: 720px; margin: 0 auto; padding: 0 1rem 2rem; }
+    .lp section { padding: 2.5rem 0; border-bottom: 0.5px solid rgba(255,255,255,0.15); }
+    .lp h1 { font-size: 1.9rem; line-height: 1.2; margin: 0.5rem 0 0.75rem; }
+    .lp h2 { font-size: 1.25rem; margin: 0 0 0.5rem; }
+    .lp p { font-size: 0.98rem; line-height: 1.5; margin: 0 0 0.5rem; opacity: 0.92; }
+    .slide { background: rgba(255,255,255,0.08); border-radius: 12px; padding: 1rem 1.1rem; margin: 0 0 0.9rem; }
+    .grid-cards { display: grid; grid-template-columns: 1fr; gap: 0.75rem; }
+    @media (min-width: 560px) { .grid-cards { grid-template-columns: 1fr 1fr; } }
+    .org-card { display: block; text-decoration: none; color: inherit; background: rgba(255,255,255,0.08); border-radius: 12px; padding: 0.9rem 1rem; }
+    .org-card strong { display: block; margin-bottom: 0.25rem; }
+    .org-card span { font-size: 0.9rem; opacity: 0.9; }
+    .cta-row { display: flex; flex-direction: column; gap: 0.6rem; }
+    .cta-row .btn { text-align: center; min-height: 44px; display: flex; align-items: center; justify-content: center; }
+    .footer-note { font-size: 0.82rem; opacity: 0.8; padding: 1.5rem 0 0; }
+  </style>
 </head>
 <body>
-  <div class="page centered">
-    <div class="brand">RECCORD DB</div>
-    <p class="tagline">Choose how you enter</p>
-    <div class="stack">
-      <a class="btn primary" href="/pages/register-regular.html" data-account="regular">Sign up as Regular User</a>
-      <a class="btn primary" href="/pages/register-org.html" data-account="organisation">Sign up as Organisation</a>
-      <a class="btn primary" href="/pages/worker-join.html" data-account="worker">Sign up as Worker</a>
-      <a class="btn clay" href="/pages/login.html">Log in</a>
-      <a class="btn ghost" href="/pages/e-voting/entry.html">Enter E-Voting</a>
-    </div>
-  </div>
+  <main class="lp">
+    <section>
+      <h1>Records, polls, and elections that stay trustworthy.</h1>
+      <p>RECCORD DB keeps every record in its place, with a full history of changes, and lets your organisation run polls, surveys, elections and daily operations on one platform.</p>
+      <div class="cta-row">
+        <a class="btn primary" href="/pages/register-regular.html" data-account="regular">Sign up as Regular User</a>
+        <a class="btn primary" href="/pages/register-org.html" data-account="organisation">Sign up as Organisation</a>
+        <a class="btn primary" href="/pages/worker-join.html" data-account="worker">Join as Worker</a>
+        <a class="btn clay" href="/pages/login.html">Log in</a>
+      </div>
+    </section>
+
+    <section>
+      <h2>What you can do</h2>
+      <div class="slide">
+        <h2>Polls and surveys</h2>
+        <p>Make a poll or survey, share one link, and see who responded. AI helps you draft the questions. You review before anything goes out.</p>
+      </div>
+      <div class="slide">
+        <h2>Elections</h2>
+        <p>Host an election, register voters, and give each voter a receipt they can download. Results stay hidden until voting closes.</p>
+      </div>
+      <div class="slide">
+        <h2>Registry and attendance</h2>
+        <p>Keep an append-only record of members and sessions. Every change is kept, and nothing is silently overwritten.</p>
+      </div>
+      <div class="slide">
+        <h2>Organisations and workers</h2>
+        <p>Approve workers, assign roles and departments, and control who can see and change what.</p>
+      </div>
+      <div class="slide">
+        <h2>Group updates with AI</h2>
+        <p>For the groups you already run, AI drafts updates toward your goal: messages, images, polls and activities. You approve every item before it is posted.</p>
+      </div>
+    </section>
+
+    <section>
+      <h2>Built for your kind of organisation</h2>
+      <p>Pick the type closest to yours. Each one starts with its own roles and dashboard.</p>
+      <div class="grid-cards">
+        <a class="org-card" href="/pages/register-org.html?type=school" data-account="organisation"><strong>School</strong><span>Gradebooks, report cards, attendance and enrollment.</span></a>
+        <a class="org-card" href="/pages/register-org.html?type=records" data-account="organisation"><strong>Records office</strong><span>Classified records, retention rules and a full audit trail.</span></a>
+        <a class="org-card" href="/pages/register-org.html?type=association" data-account="organisation"><strong>Association</strong><span>Membership registry, polls, surveys and elections.</span></a>
+        <a class="org-card" href="/pages/register-org.html?type=merchant" data-account="organisation"><strong>Merchant or shop</strong><span>Stock, staff roles and daily sales records.</span></a>
+        <a class="org-card" href="/pages/register-org.html?type=eatery" data-account="organisation"><strong>Eatery or restaurant</strong><span>Orders, kitchen tickets and inventory. Coming with the POS release.</span></a>
+        <a class="org-card" href="/pages/register-org.html?type=filling_station" data-account="organisation"><strong>Filling station</strong><span>Shift records and cash reconciliation. Coming with the ledger release.</span></a>
+        <a class="org-card" href="/pages/register-org.html?type=hotel" data-account="organisation"><strong>Hotel</strong><span>Guest records and room logs. Coming after the guest data review.</span></a>
+        <a class="org-card" href="/pages/register-org.html?type=other" data-account="organisation"><strong>Other</strong><span>Start with the general organisation setup.</span></a>
+      </div>
+    </section>
+
+    <section>
+      <h2>Vote or join an election</h2>
+      <p>Voters and election hosts start from the e-voting entry page.</p>
+      <div class="cta-row">
+        <a class="btn ghost" href="/pages/e-voting/entry.html">Enter E-Voting</a>
+      </div>
+    </section>
+
+    <p class="footer-note">RECCORD DB. Your phone number is your identity. Age limits apply: 16 to create a regular account, and 16 or 18 to vote depending on the election.</p>
+  </main>
 </body>
 </html>

@@ -5,35 +5,62 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Regular signup — RECCORD DB</title>
   <link rel="stylesheet" href="/css/style.css" />
-<script src="/js/shell.js"></script>
+  <script src="/js/shell.js"></script>
 </head>
 <body data-account="regular">
   <div class="page">
     <a class="back-link" href="/pages/landing.html">← Back</a>
     <h2>Regular User</h2>
-    <p>Phone is your identity (uID).</p>
+    <p>Phone is your identity (uID). You must be at least 16 to create an account.</p>
+
     <label>Full name *</label>
     <input id="name" />
     <label>Phone *</label>
     <input id="phone" type="tel" placeholder="+234…" />
+    <label>Date of birth *</label>
+    <input id="dob" type="date" />
+    <label>State of residence</label>
+    <input id="state" />
+    <label>LGA</label>
+    <input id="lga" />
+    <label>Occupation</label>
+    <input id="occupation" />
     <label>Password *</label>
     <input id="password" type="password" />
+
     <button class="btn primary" id="btn" onclick="submit()">Create account</button>
     <p class="err" id="error"></p>
   </div>
   <script src="/js/api.js"></script>
   <script>
+    function ageOn(dob, on) {
+      let years = on.getFullYear() - dob.getFullYear();
+      const m = on.getMonth() - dob.getMonth();
+      if (m < 0 || (m === 0 && on.getDate() < dob.getDate())) years -= 1;
+      return years;
+    }
     async function submit() {
       const name = document.getElementById("name").value.trim();
       const phone = document.getElementById("phone").value.trim();
+      const dob = document.getElementById("dob").value;
+      const state = document.getElementById("state").value.trim();
+      const lga = document.getElementById("lga").value.trim();
+      const occupation = document.getElementById("occupation").value.trim();
       const password = document.getElementById("password").value;
       const err = document.getElementById("error");
       const btn = document.getElementById("btn");
       err.textContent = "";
-      if (!name || !phone || !password) { err.textContent = "All fields required"; return; }
+      if (!name || !phone || !dob || !password) { err.textContent = "Name, phone, date of birth and password are required"; return; }
+      if (ageOn(new Date(dob), new Date()) < 16) { err.textContent = "You must be at least 16 to create an account"; return; }
       btn.disabled = true;
       try {
-        const data = await AuthAPI.regularSignup({ name, phone, password });
+        const data = await AuthAPI.regularSignup({
+          name, phone, password,
+          date_of_birth: dob,
+          state: state || null,
+          lga: lga || null,
+          occupation: occupation || null,
+        });
         saveSession(data);
         window.location.href = "/pages/home.html";
       } catch (e) {
