@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from app.services.phone_registry_service import claim_phone
+from datetime import date
+from app.core.age import REGULAR_SIGNUP_MIN_AGE, years_on
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -59,6 +61,10 @@ def signup_regular_user(
     password: str,
     username: str | None = None,
     language: str | None = "en",
+    date_of_birth: date | None = None,
+    state: str | None = None,
+    lga: str | None = None,
+    occupation: str | None = None,
 ) -> RegularSignupResult:
     """Phone is identity uID. Signup placement uses fullname + phone only."""
     name = (name or "").strip()
@@ -69,6 +75,10 @@ def signup_regular_user(
         raise ValueError("name must not be empty")
     if not password:
         raise ValueError("password must not be empty")
+    if date_of_birth is None:
+        raise ValueError("date of birth is required")
+    if years_on(date_of_birth, date.today()) < REGULAR_SIGNUP_MIN_AGE:
+        raise ValueError(f"you must be at least {REGULAR_SIGNUP_MIN_AGE} to create an account")
 
     if db.scalar(select(User.id).where(User.phone == phone).limit(1)):
         raise ValueError("phone number is already registered")
@@ -84,6 +94,10 @@ def signup_regular_user(
         account_type="regular",
         organisation_id=None,
         status="active",
+        date_of_birth=date_of_birth,
+        state=state,
+        lga=lga,
+        occupation=occupation,
     )
     db.add(user)
     db.flush()
@@ -147,6 +161,10 @@ def signup_organisation(
     phone: str,
     language: str,
     password: str,
+    state: str | None = None,
+    lga: str | None = None,
+    address: str | None = None,
+    email: str | None = None,
 ) -> OrganisationSignupResult:
     business_name = business_name.strip()
     display_name = display_name.strip()
@@ -162,6 +180,8 @@ def signup_organisation(
         raise ValueError("country must not be empty")
     if not password:
         raise ValueError("password must not be empty")
+    if email and "@" not in email:
+        raise ValueError("email is not valid")
 
     if db.scalar(select(Organisation).where(Organisation.phone == phone).limit(1)):
         raise ValueError("organisation phone number is already registered")
@@ -174,6 +194,10 @@ def signup_organisation(
         phone=phone,
         language=language,
         password_hash=hash_password(password),
+        state=state,
+        lga=lga,
+        address=address,
+        email=email,
         worker_id="pending",
         worker_registration_credential_hash="pending",
     )

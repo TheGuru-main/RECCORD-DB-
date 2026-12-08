@@ -6,6 +6,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from uuid import UUID
 
+from datetime import date
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
@@ -31,6 +32,10 @@ class RegularSignupRequest(BaseModel):
     phone: str
     password: str
     language: str | None = "en"
+    date_of_birth: date
+    state: str | None = None
+    lga: str | None = None
+    occupation: str | None = None
 
 
 class RegularLoginRequest(BaseModel):
@@ -46,6 +51,10 @@ class OrganisationSignupRequest(BaseModel):
     phone: str
     language: str = "en"
     password: str
+    state: str | None = None
+    lga: str | None = None
+    address: str | None = None
+    email: str | None = None
 
 
 class OrganisationLoginRequest(BaseModel):
@@ -134,6 +143,10 @@ def regular_signup(payload: RegularSignupRequest, db: Session = Depends(get_db))
             phone=payload.phone,
             password=payload.password,
             language=payload.language or "en",
+            date_of_birth=payload.date_of_birth,
+            state=payload.state,
+            lga=payload.lga,
+            occupation=payload.occupation,
         )
         db.commit()
         db.refresh(result.user)
@@ -181,6 +194,10 @@ def organisation_signup(payload: OrganisationSignupRequest, db: Session = Depend
             phone=payload.phone,
             language=payload.language,
             password=payload.password,
+            state=payload.state,
+            lga=payload.lga,
+            address=payload.address,
+            email=payload.email,
         )
         db.commit()
         db.refresh(result.organisation)

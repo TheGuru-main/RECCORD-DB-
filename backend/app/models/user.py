@@ -3,6 +3,8 @@
 import uuid
 from datetime import datetime
 
+from datetime import date
+from sqlalchemy import Date, String
 from sqlalchemy import DateTime, ForeignKey, String, func
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
@@ -66,6 +68,10 @@ class User(Base):
         default="active",
     )
 
+    date_of_birth: Mapped[date | None] = mapped_column(Date, nullable=True)
+    state: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    lga: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    occupation: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,

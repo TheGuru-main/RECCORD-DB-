@@ -5,6 +5,8 @@ from __future__ import annotations
 import hashlib
 import secrets
 
+from datetime import date
+from app.core.age import election_min_age, years_on
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -20,6 +22,17 @@ def _phone_exists_in_main_reccord(db: Session, phone: str) -> bool:
     return db.scalar(select(User).where(User.phone == phone)) is not None
 
 
+class VoterAgeRefusal(ValueError):
+    """Voter is below the election's minimum age. Carries the host and voter for the host message."""
+
+    def __init__(self, message: str, *, host_phone: str, election_uuid: str, voter_name: str, voter_phone: str):
+        super().__init__(message)
+        self.host_phone = host_phone
+        self.election_uuid = election_uuid
+        self.voter_name = voter_name
+        self.voter_phone = voter_phone
+
+
 def register_voter(
     db: Session,
     *,
@@ -31,6 +44,7 @@ def register_voter(
     country: str | None = None,
     state: str | None = None,
     lga: str | None = None,
+    date_of_birth: date | None = None,
 ) -> ElectionVoter:
     phone = phone.strip()
     full_name = full_name.strip()
@@ -44,6 +58,19 @@ def register_voter(
         raise ValueError("invalid election ID")
     if election.status not in ("published", "active"):
         raise ValueError("election is not open for registration")
+    if date_of_birth is None:
+        raise ValueError("date of birth is required")
+    if election.starts_at is None:
+        raise ValueError("election start date is not set")
+    min_age = election_min_age(election.election_type)
+    if years_on(date_of_birth, election.starts_at.date()) < min_age:
+        raise VoterAgeRefusal(
+            f"Not eligible for this election. Minimum age is {min_age}. Contact the host.",
+            host_phone=election.host_phone,
+            election_uuid=str(election.id),
+            voter_name=full_name,
+            voter_phone=phone,
+        )
 
     existing_voter = db.scalar(
         select(ElectionVoter).where(

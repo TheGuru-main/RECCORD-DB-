@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import logging
-from datetime import datetime
+from datetime import date, datetime
+from uuid import uuid4
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -14,6 +15,8 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.authentication import AuthenticatedPrincipal, get_current_principal
 from app.core.authorization import require_election_host, require_host, require_voter_election_host
+from app.services.grid_service import write_object_placement
+from app.services.voting_service import VoterAgeRefusal
 from app.models.candidate import Candidate
 from app.services.election_service import (
     add_candidate,
@@ -86,6 +89,7 @@ class RegisterVoterRequest(BaseModel):
     full_name: str = Field(min_length=1)
     phone: str = Field(min_length=7)
     identity_number: str = Field(min_length=1)
+    date_of_birth: date
     photo_url: Optional[str] = None
     country: Optional[str] = None
     state: Optional[str] = None
@@ -274,6 +278,7 @@ def register_voter_endpoint(payload: RegisterVoterRequest, db: Session = Depends
             full_name=payload.full_name,
             phone=payload.phone,
             identity_number=payload.identity_number,
+            date_of_birth=payload.date_of_birth,
             photo_url=payload.photo_url,
             country=payload.country,
             state=payload.state,
@@ -286,6 +291,21 @@ def register_voter_endpoint(payload: RegisterVoterRequest, db: Session = Depends
             "full_name": voter.full_name,
             "has_voted": voter.has_voted,
         }
+    except VoterAgeRefusal as exc:
+        db.rollback()
+        try:
+            write_object_placement(
+                kind="host",
+                tenant_id=exc.election_uuid,
+                host_phone=exc.host_phone,
+                account_phone_uid=exc.voter_phone,
+                object_id=str(uuid4()),
+                object_name=exc.voter_name,
+                description="message: age refusal, contact host",
+            )
+        except Exception:
+            logger.exception("host message for age refusal failed")
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
     except ValueError as exc:
         db.rollback()
         raise HTTPException(status_code=400, detail=str(exc)) from exc
