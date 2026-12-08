@@ -16,7 +16,8 @@ from app.core.database import get_db
 from app.core.authentication import AuthenticatedPrincipal, get_current_principal
 from app.core.authorization import require_election_host, require_host, require_voter_election_host
 from app.services.grid_service import write_object_placement
-from app.services.voting_service import VoterAgeRefusal
+from app.services.voting_service import VoterAgeRefusal, ensure_results_released
+from app.core.results import ResultsNotReleased
 from app.models.candidate import Candidate
 from app.services.election_service import (
     add_candidate,
@@ -249,6 +250,12 @@ def get_voter_endpoint(voter_id: str, db: Session = Depends(get_db), principal: 
 
 @router.get("/{election_id}/results")
 def get_results_endpoint(election_id: str, db: Session = Depends(get_db)):
+    try:
+        ensure_results_released(db, election_id=election_id)
+    except ResultsNotReleased as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
     return {"results": get_results(db, election_id=election_id)}
 
 

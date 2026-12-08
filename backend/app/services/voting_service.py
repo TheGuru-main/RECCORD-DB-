@@ -183,3 +183,20 @@ def get_results(db: Session, *, election_id: str) -> list[dict]:
         }
         for row in rows
     ]
+
+
+def ensure_results_released(db: Session, *, election_id: str) -> None:
+    """Raise unless the election's results may be shown."""
+    import uuid as _uuid
+
+    from app.core.results import ResultsNotReleased, is_results_released
+
+    try:
+        eid = _uuid.UUID(str(election_id))
+    except ValueError:
+        raise ValueError("invalid election ID") from None
+    election = db.get(Election, eid)
+    if election is None:
+        raise ValueError("invalid election ID")
+    if not is_results_released(election.status, election.ends_at):
+        raise ResultsNotReleased("results are not released until voting closes")
