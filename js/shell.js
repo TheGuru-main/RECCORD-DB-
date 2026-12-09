@@ -95,3 +95,21 @@ function renderDrawerFor(type) {
   out.onclick = function (e) { e.preventDefault(); logout(); };
   drawer.appendChild(out);
 }
+
+/* === BRAND IN HEADER === */
+document.addEventListener("DOMContentLoaded", function () {
+  document.querySelectorAll(".app-header").forEach(function (h) {
+    if (h.querySelector(".brand")) return;
+    var a = document.createElement("a");
+    a.href = "/pages/dashboard.html";
+    a.className = "brand";
+    a.style.display = "inline-flex";
+    a.style.alignItems = "center";
+    var img = document.createElement("img");
+    img.src = "/assets/logo.svg";
+    img.alt = "RECCORD DB";
+    img.height = 34;
+    a.appendChild(img);
+    h.insertBefore(a, h.firstChild);
+  });
+});
