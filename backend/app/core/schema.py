@@ -5,7 +5,6 @@ from sqlalchemy import text
 from app.core.database import Base, engine
 
 from app.models.admin_update import AdminUpdate
-from app.models.grid import Grid
 from app.models.lookup import Lookup
 from app.models.narration import Narration
 from app.models.narration_version import NarrationVersion
