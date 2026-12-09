@@ -6,6 +6,22 @@
   <title>Lookup — RECCORD DB</title>
   <link rel="stylesheet" href="/css/style.css" />
   <script src="/js/shell.js"></script>
+  <style>
+    .lk-search { display: flex; gap: 0.5rem; align-items: center; }
+    .lk-search input { flex: 1; min-height: 52px; font-size: 1.05rem; border-radius: 14px; }
+    .lk-search button { min-height: 52px; border-radius: 14px; padding: 0 1.1rem; }
+    .lk-modes { display: flex; gap: 0.4rem; margin: 0.75rem 0 0.25rem; }
+    .lk-modes button { flex: 1; min-height: 44px; border-radius: 12px; }
+    .lk-hint { font-size: 0.85rem; opacity: 0.8; margin: 0.25rem 0 0.75rem; min-height: 1.2em; }
+    .lk-recent { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.75rem; }
+    .lk-recent button { min-height: 36px; border-radius: 999px; padding: 0 0.8rem; font-size: 0.85rem; }
+    .lk-card { border-radius: 16px; padding: 0.9rem 1rem; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08); }
+    .lk-card h3 { margin: 0 0 0.25rem; font-size: 1.05rem; }
+    .lk-meta { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.5rem; }
+    .lk-chip { font-size: 0.75rem; padding: 0.2rem 0.55rem; border-radius: 999px; background: rgba(224,176,122,0.14); color: #e0b07a; }
+    .lk-empty { text-align: center; padding: 1.5rem 0.5rem; opacity: 0.85; }
+    .lk-summary { font-size: 0.88rem; opacity: 0.8; margin: 0.5rem 0; }
+  </style>
 </head>
 <body>
   <header class="app-header">
@@ -17,14 +33,20 @@
 
   <div class="page with-chrome">
     <h2>Lookup</h2>
-    <p style="opacity:0.85;font-size:0.9rem;">Search your grid. Exact finds the same name; prefix finds names that start with it; fuzzy allows typos.</p>
-    <input id="q" placeholder="Name to find" maxlength="120" />
-    <label>Match</label>
-    <select id="mode">
-      <option value="exact">Exact</option>
-      <option value="prefix">Prefix</option>
-      <option value="fuzzy">Fuzzy</option>
-    </select>
+    <div class="lk-search">
+      <input id="q" type="search" placeholder="Name to find" maxlength="120" autocomplete="off" />
+      <button class="btn primary" type="button" id="go">Search</button>
+    </div>
+
+    <div class="lk-modes" role="group" aria-label="Match type">
+      <button class="btn ghost" type="button" data-mode="exact">Exact</button>
+      <button class="btn ghost" type="button" data-mode="prefix">Prefix</button>
+      <button class="btn ghost" type="button" data-mode="fuzzy">Fuzzy</button>
+    </div>
+    <p class="lk-hint" id="hint"></p>
+
+    <div class="lk-recent" id="recent"></div>
+
     <label>Language board</label>
     <select id="language">
       <option value="en">English</option>
@@ -45,9 +67,9 @@
     </select>
     <label>Show results on face</label>
     <select id="face"></select>
-    <button class="btn primary" type="button" id="go" style="width:100%;margin-top:0.6rem;">Search</button>
-    <p id="summary" style="opacity:0.85;font-size:0.9rem;"></p>
-    <div id="results" style="display:grid;gap:0.6rem;margin-top:0.6rem;"></div>
+
+    <p class="lk-summary" id="summary"></p>
+    <div id="results" style="display:grid;gap:0.6rem;"></div>
     <p class="err" id="error"></p>
   </div>
 
@@ -59,7 +81,23 @@
       renderDrawerFor(kind);
       document.getElementById("headerName").textContent = user.name || "";
 
+      const HINTS = {
+        exact: "Finds the same name only, ignoring capitals.",
+        prefix: "Finds names that start with what you type.",
+        fuzzy: "Finds names with a typo or a wrong letter. Use when unsure of spelling."
+      };
+      const RECENT_KEY = "reccord_lookup_recent";
+      let mode = localStorage.getItem("reccord_lookup_mode") || "exact";
+
+      const q = document.getElementById("q");
+      const go = document.getElementById("go");
+      const out = document.getElementById("results");
+      const summary = document.getElementById("summary");
+      const errBox = document.getElementById("error");
       const faceSel = document.getElementById("face");
+
+      function showError(e) { errBox.textContent = e.message; }
+
       const none = document.createElement("option");
       none.value = ""; none.textContent = "No face (logical cells)";
       faceSel.appendChild(none);
@@ -71,55 +109,121 @@
         });
       }).catch(function () {});
 
-      function showError(e) { document.getElementById("error").textContent = e.message; }
+      function setMode(m) {
+        mode = m;
+        localStorage.setItem("reccord_lookup_mode", m);
+        document.querySelectorAll(".lk-modes button").forEach(function (b) {
+          b.className = "btn " + (b.dataset.mode === m ? "primary" : "ghost");
+        });
+        document.getElementById("hint").textContent = HINTS[m];
+      }
+      document.querySelectorAll(".lk-modes button").forEach(function (b) {
+        b.onclick = function () { setMode(b.dataset.mode); };
+      });
+
+      function loadRecent() {
+        return JSON.parse(localStorage.getItem(RECENT_KEY) || "[]");
+      }
+      function saveRecent(term) {
+        const list = [term].concat(loadRecent().filter(function (t) { return t !== term; })).slice(0, 6);
+        localStorage.setItem(RECENT_KEY, JSON.stringify(list));
+        renderRecent();
+      }
+      function renderRecent() {
+        const box = document.getElementById("recent");
+        box.innerHTML = "";
+        loadRecent().forEach(function (term) {
+          const b = document.createElement("button");
+          b.className = "btn ghost";
+          b.type = "button";
+          b.textContent = term;
+          b.onclick = function () { q.value = term; run(); };
+          box.appendChild(b);
+        });
+      }
 
       function resultCard(h) {
-        const box = document.createElement("div");
-        box.className = "card";
-        const lines = [
-          h.name,
-          h.description || "",
-          "cell row " + h.cell.row + ", col " + h.cell.col + (h.face ? " · face row " + h.face.row + ", col " + h.face.col : ""),
-          "revision " + h.revision + (h.marker ? " · " + h.marker : "")
-        ];
-        lines.forEach(function (t, i) {
-          if (!t) return;
-          const p = document.createElement("p");
-          p.style.margin = "0.15rem 0";
-          p.style.fontWeight = i === 0 ? "600" : "400";
-          p.textContent = t;
-          box.appendChild(p);
+        const card = document.createElement("div");
+        card.className = "lk-card";
+        const title = document.createElement("h3");
+        title.textContent = h.name;
+        card.appendChild(title);
+        if (h.description) {
+          const d = document.createElement("p");
+          d.style.margin = "0.2rem 0";
+          d.style.fontSize = "0.95rem";
+          d.textContent = h.description;
+          card.appendChild(d);
+        }
+        const meta = document.createElement("div");
+        meta.className = "lk-meta";
+        const chips = ["row " + h.cell.row + " · col " + h.cell.col, "revision " + h.revision];
+        if (h.face) chips.push("face " + h.face.row + " · " + h.face.col);
+        if (h.marker) chips.push(h.marker);
+        chips.forEach(function (t) {
+          const c = document.createElement("span");
+          c.className = "lk-chip";
+          c.textContent = t;
+          meta.appendChild(c);
         });
+        card.appendChild(meta);
+        return card;
+      }
+
+      function emptyState(term) {
+        const box = document.createElement("div");
+        box.className = "lk-empty";
+        const p = document.createElement("p");
+        p.textContent = "No match for \u201C" + term + "\u201D.";
+        box.appendChild(p);
+        const tip = document.createElement("p");
+        tip.style.fontSize = "0.88rem";
+        tip.textContent = mode === "exact"
+          ? "Try Prefix to search by the start of the name, or Fuzzy if the spelling may be off."
+          : "Check the language board, or try a shorter part of the name.";
+        box.appendChild(tip);
         return box;
       }
 
-      document.getElementById("go").onclick = async function () {
-        const q = document.getElementById("q").value.trim();
-        const out = document.getElementById("results");
-        const summary = document.getElementById("summary");
-        document.getElementById("error").textContent = "";
+      async function run() {
+        const term = q.value.trim();
         out.innerHTML = "";
-        if (!q) { summary.textContent = "Type a name to find."; return; }
+        errBox.textContent = "";
+        if (!term) {
+          summary.textContent = "Type a name to find.";
+          return;
+        }
+        go.disabled = true;
+        go.textContent = "Searching…";
+        summary.textContent = "";
         const params = new URLSearchParams({
-          q: q,
-          mode: document.getElementById("mode").value,
+          q: term,
+          mode: mode,
           language: document.getElementById("language").value,
           rings: "1"
         });
-        const face = faceSel.value;
-        if (face) params.set("face", face);
+        if (faceSel.value) params.set("face", faceSel.value);
         try {
           const data = await api("/grid/lookup?" + params.toString());
-          summary.textContent = data.hits.length + " match(es) · " + data.cells_checked + " cells checked";
+          summary.textContent = data.hits.length + " match" + (data.hits.length === 1 ? "" : "es") + " · " + data.cells_checked + " cells checked";
           if (!data.hits.length) {
-            const p = document.createElement("p");
-            p.textContent = "No matches.";
-            out.appendChild(p);
-            return;
+            out.appendChild(emptyState(term));
+          } else {
+            data.hits.forEach(function (h) { out.appendChild(resultCard(h)); });
           }
-          data.hits.forEach(function (h) { out.appendChild(resultCard(h)); });
-        } catch (e) { showError(e); }
-      };
+          saveRecent(term);
+        } catch (e) {
+          showError(e);
+        } finally {
+          go.disabled = false;
+          go.textContent = "Search";
+        }
+      }
+
+      go.onclick = run;
+      q.addEventListener("keydown", function (e) { if (e.key === "Enter") run(); });
+      setMode(mode);
+      renderRecent();
     }
   </script>
 </body>
