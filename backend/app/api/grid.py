@@ -6,6 +6,11 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
 
 from app.core.authentication import AuthenticatedPrincipal, get_current_principal
+from sqlalchemy.orm import Session
+
+from app.core.database import get_db
+from app.core.grid_face import FACE_PRESETS
+from app.services import grid_face_service
 from app.services.grid_service import GridRuleError, get_tenant_grid_meta, set_access_rule
 
 router = APIRouter(prefix="/grid", tags=["grid"])
@@ -62,3 +67,58 @@ def change_access_rule(
         return set_access_rule(kind=kind, tenant_id=tenant_id, access_rule=payload.access_rule)
     except GridRuleError as exc:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+
+
+class FaceChange(BaseModel):
+    face_cols: int | None = None
+    face_rows: int | None = None
+    nickname: str | None = None
+
+
+def _tenant_for(principal: AuthenticatedPrincipal):
+    if principal.account_type == "regular" and principal.user is not None:
+        return "regular", principal.user.id, True
+    if principal.account_type == "organisation" and principal.organisation is not None:
+        return "organisation", principal.organisation.id, True
+    if principal.account_type == "worker" and principal.organisation is not None:
+        return "organisation", principal.organisation.id, False
+    raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="No tenant grid for this account")
+
+
+@router.get("/faces")
+def get_grid_faces(
+    principal: AuthenticatedPrincipal = Depends(get_current_principal),
+    db: Session = Depends(get_db),
+):
+    kind, tenant_id, _owner = _tenant_for(principal)
+    inst = grid_face_service.instance_for(db, kind=kind, tenant_id=tenant_id)
+    faces = grid_face_service.get_faces(db, instance_id=inst.id)
+    db.commit()
+    return {"presets": [list(p) for p in FACE_PRESETS], "faces": faces}
+
+
+@router.put("/faces/{slot}")
+def put_grid_face(
+    slot: str,
+    payload: FaceChange,
+    principal: AuthenticatedPrincipal = Depends(get_current_principal),
+    db: Session = Depends(get_db),
+):
+    kind, tenant_id, owner = _tenant_for(principal)
+    if not owner:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Only the owner can change grid faces")
+    inst = grid_face_service.instance_for(db, kind=kind, tenant_id=tenant_id)
+    try:
+        grid_face_service.set_face(
+            db,
+            instance_id=inst.id,
+            slot=slot,
+            face_cols=payload.face_cols,
+            face_rows=payload.face_rows,
+            nickname=payload.nickname,
+        )
+        db.commit()
+    except ValueError as exc:
+        db.rollback()
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"faces": grid_face_service.get_faces(db, instance_id=inst.id)}

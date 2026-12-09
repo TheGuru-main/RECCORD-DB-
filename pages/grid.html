@@ -9,11 +9,14 @@
   <style>
     .grid-layout { display: flex; flex-direction: column; gap: 0.75rem; }
     @media (min-width: 900px) { .grid-layout { flex-direction: row; } }
-    .grid-main { flex: 1 1 auto; min-width: 0; overflow: auto; border-radius: 12px;
-                 background: rgba(0,0,0,0.25); max-height: 70vh; }
+    .grid-main { flex: 1 1 auto; min-width: 0; overflow: auto; border-radius: 12px; background: rgba(0,0,0,0.25); max-height: 70vh; }
+    .grid-main canvas { display: block; }
     .grid-side { flex: 0 0 300px; background: rgba(255,255,255,0.08); border-radius: 12px; padding: 0.9rem; }
     .grid-side h3 { margin: 0 0 0.4rem; font-size: 1rem; }
     .grid-side p, .grid-side label { font-size: 0.88rem; opacity: 0.92; }
+    .grid-side select, .grid-side input { width: 100%; margin: 0.2rem 0 0.6rem; }
+    .view-row { display: flex; gap: 0.5rem; margin-bottom: 0.6rem; }
+    .view-row button { flex: 1; }
     #detail p { margin: 0.2rem 0; }
   </style>
 </head>
@@ -27,10 +30,27 @@
 
   <div class="page with-chrome">
     <h2 id="title">Grid</h2>
-    <div class="grid-layout">
+    <p id="loading" style="opacity:0.8;">Loading grid…</p>
+    <div class="grid-layout" id="layout" style="display:none;">
       <div class="grid-main"><canvas id="canvas"></canvas></div>
       <aside class="grid-side">
-        <h3>Configuration</h3>
+        <div class="view-row">
+          <button class="btn ghost" type="button" id="viewHome">Home</button>
+          <button class="btn ghost" type="button" id="viewSecond">Second</button>
+        </div>
+        <p id="viewLabel" style="font-weight:600;"></p>
+
+        <h3>Grid face</h3>
+        <label>Home face</label>
+        <select id="homeSel"></select>
+        <label>Second face</label>
+        <select id="secondSel"></select>
+        <label>Second face nickname (optional)</label>
+        <input id="nick" maxlength="24" placeholder="e.g. Sales view" />
+        <button class="btn primary" type="button" id="saveFaces" style="width:100%;" disabled>Save faces</button>
+        <p id="faceNote" style="opacity:0.75;font-size:0.82rem;margin-top:0.4rem;"></p>
+
+        <h3 style="margin-top:0.9rem;">Configuration</h3>
         <p>Rows × columns: <span id="dims">—</span></p>
         <p>Placement version: <span id="pver">—</span></p>
         <p>Access rule: <strong id="rule">—</strong></p>
@@ -42,9 +62,9 @@
             <option value="append_only">Append only</option>
             <option value="mutable">Mutable</option>
           </select>
-          <button class="btn primary" id="ruleBtn" style="margin-top:0.5rem;">Change rule</button>
+          <button class="btn primary" id="ruleBtn" style="margin-top:0.5rem;width:100%;">Change rule</button>
         </div>
-        <p style="margin-top:0.8rem;opacity:0.8;">Grid face presets arrive with lookup (M2).</p>
+
         <h3 style="margin-top:0.9rem;">Selected cell</h3>
         <div id="detail"><p>Tap a filled cell to see its entries.</p></div>
         <p class="err" id="error"></p>
@@ -60,54 +80,115 @@
       renderDrawerFor(kind);
       document.getElementById("headerName").textContent = user.name || "";
       document.getElementById("title").textContent = kind === "worker" ? "Organisation grid" : "Your grid";
-      const canRules = kind === "organisation" || kind === "regular";
-      if (canRules) document.getElementById("ruleControl").style.display = "block";
+      const isOwner = kind === "organisation" || kind === "regular";
+      if (kind === "organisation" || kind === "regular") document.getElementById("ruleControl").style.display = "block";
+      if (!isOwner) {
+        document.getElementById("homeSel").disabled = true;
+        document.getElementById("secondSel").disabled = true;
+        document.getElementById("nick").disabled = true;
+      }
 
       const CELL = 10;
       const canvas = document.getElementById("canvas");
       const ctx = canvas.getContext("2d");
       let meta = null;
+      let presets = [];
+      let faces = { home: null, second: null };
+      let view = localStorage.getItem("reccord_grid_view") || "home";
+      let currentMaps = null;
 
       function showError(e) { document.getElementById("error").textContent = e.message; }
 
-      function draw() {
-        const cols = meta.cols, rows = meta.rows;
-        canvas.width = cols * CELL;
-        canvas.height = rows * CELL;
-        const styles = getComputedStyle(document.documentElement);
-        const accent = (styles.getPropertyValue("--accent") || "#c4a484").trim();
-        const empty = "rgba(255,255,255,0.06)";
-        ctx.fillStyle = empty;
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.fillStyle = accent;
-        Object.keys(meta.cells || {}).forEach(function (key) {
-          const idx = Number(key);
-          const row = Math.floor(idx / cols);
-          const col = idx % cols;
-          ctx.fillRect(col * CELL, row * CELL, CELL - 1, CELL - 1);
+      function partition(total, parts) {
+        const base = Math.floor(total / parts), extra = total % parts;
+        const runs = [];
+        let start = 0;
+        for (let i = 0; i < parts; i++) {
+          const size = base + (i < extra ? 1 : 0);
+          runs.push([start, start + size]);
+          start += size;
+        }
+        return runs;
+      }
+
+      function buildMaps(fc, fr, cols, rows) {
+        const colRuns = partition(cols, fc), rowRuns = partition(rows, fr);
+        const colToFace = new Array(cols), rowToFace = new Array(rows);
+        colRuns.forEach(function (r, i) { for (let c = r[0]; c < r[1]; c++) colToFace[c] = i + 1; });
+        rowRuns.forEach(function (r, i) { for (let x = r[0]; x < r[1]; x++) rowToFace[x] = i + 1; });
+        return { colRuns: colRuns, rowRuns: rowRuns, colToFace: colToFace, rowToFace: rowToFace };
+      }
+
+      function faceLabel(f) {
+        if (!f) return "Full grid";
+        const size = f.face_cols + "×" + f.face_rows;
+        return f.nickname ? f.nickname + " (" + size + ")" : size;
+      }
+
+      function filledLogicalCells() {
+        const cols = meta.cols;
+        return Object.keys(meta.cells || {}).map(function (k) {
+          const idx = Number(k);
+          return { row: Math.floor(idx / cols) + 1, col: idx % cols, idx: idx };
         });
       }
 
-      function describeCell(idx) {
+      function renderGrid() {
+        const cols = meta.cols, rows = meta.rows;
+        const styles = getComputedStyle(document.documentElement);
+        const accent = (styles.getPropertyValue("--accent") || "#c4a484").trim();
+        const face = faces[view];
+        document.getElementById("viewLabel").textContent =
+          (view === "home" ? "Home face: " : "Second face: ") + (view === "second" && !face ? "not set" : faceLabel(face));
+
+        if (!face) {
+          currentMaps = null;
+          canvas.width = cols * CELL;
+          canvas.height = rows * CELL;
+          ctx.fillStyle = "rgba(255,255,255,0.06)";
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.fillStyle = accent;
+          filledLogicalCells().forEach(function (c) {
+            ctx.fillRect(c.col * CELL, (c.row - 1) * CELL, CELL - 1, CELL - 1);
+          });
+        } else {
+          const maps = buildMaps(face.face_cols, face.face_rows, cols, rows);
+          currentMaps = maps;
+          const cw = Math.max(18, Math.floor(640 / face.face_cols));
+          const ch = Math.max(14, Math.floor(640 / face.face_rows));
+          canvas.width = face.face_cols * cw;
+          canvas.height = face.face_rows * ch;
+          ctx.fillStyle = "rgba(255,255,255,0.06)";
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.fillStyle = accent;
+          const lit = {};
+          filledLogicalCells().forEach(function (c) {
+            const fr = maps.rowToFace[c.row - 1], fc = maps.colToFace[c.col];
+            lit[fr + ":" + fc] = true;
+          });
+          Object.keys(lit).forEach(function (key) {
+            const parts = key.split(":").map(Number);
+            ctx.fillRect((parts[1] - 1) * cw, (parts[0] - 1) * ch, cw - 1, ch - 1);
+          });
+        }
+        canvas.style.visibility = "visible";
+      }
+
+      function renderEntries(entries) {
         const detail = document.getElementById("detail");
         detail.innerHTML = "";
-        const entries = (meta.cells || {})[String(idx)] || [];
         if (!entries.length) {
           const p = document.createElement("p");
-          p.textContent = "Empty cell.";
+          p.textContent = "Empty.";
           detail.appendChild(p);
           return;
         }
         entries.forEach(function (e) {
           const box = document.createElement("div");
           box.style.marginBottom = "0.6rem";
-          const lines = [
-            e.object_name,
-            e.description || "",
-            "revision " + e.revision + (e.marker ? " · " + e.marker : ""),
-            e.created_at ? new Date(e.created_at).toLocaleString() : ""
-          ];
-          lines.forEach(function (t, i) {
+          [e.object_name, e.description || "",
+           "revision " + e.revision + (e.marker ? " · " + e.marker : ""),
+           e.created_at ? new Date(e.created_at).toLocaleString() : ""].forEach(function (t, i) {
             if (!t) return;
             const p = document.createElement("p");
             p.style.margin = "0.15rem 0";
@@ -124,39 +205,128 @@
         const rect = canvas.getBoundingClientRect();
         const x = (ev.clientX - rect.left) * (canvas.width / rect.width);
         const y = (ev.clientY - rect.top) * (canvas.height / rect.height);
-        const col = Math.floor(x / CELL);
-        const row = Math.floor(y / CELL);
-        if (col < 0 || col >= meta.cols || row < 0 || row >= meta.rows) return;
-        describeCell(row * meta.cols + col);
+        const face = faces[view];
+        const cols = meta.cols;
+        if (!face) {
+          const col = Math.floor(x / CELL), row = Math.floor(y / CELL);
+          if (col < 0 || col >= cols || row < 0 || row >= meta.rows) return;
+          renderEntries((meta.cells || {})[String(row * cols + col)] || []);
+          return;
+        }
+        const cw = Math.max(18, Math.floor(640 / face.face_cols));
+        const ch = Math.max(14, Math.floor(640 / face.face_rows));
+        const fc = Math.floor(x / cw) + 1, fr = Math.floor(y / ch) + 1;
+        if (fc < 1 || fc > face.face_cols || fr < 1 || fr > face.face_rows) return;
+        const r0 = currentMaps.rowRuns[fr - 1][0], r1 = currentMaps.rowRuns[fr - 1][1];
+        const c0 = currentMaps.colRuns[fc - 1][0], c1 = currentMaps.colRuns[fc - 1][1];
+        const entries = [];
+        for (let r = r0; r < r1; r++) {
+          for (let c = c0; c < c1; c++) {
+            const list = (meta.cells || {})[String(r * cols + c)] || [];
+            list.forEach(function (e) { entries.push(e); });
+          }
+        }
+        renderEntries(entries);
       });
+
+      function faceOptionValue(f) { return f ? f.face_cols + "x" + f.face_rows : ""; }
+
+      function fillSelectors() {
+        const homeSel = document.getElementById("homeSel");
+        const secondSel = document.getElementById("secondSel");
+        homeSel.innerHTML = "";
+        secondSel.innerHTML = "";
+        [["full", "Full grid (64 rows)"]].concat(presets.map(function (p) {
+          return [p[0] + "x" + p[1], p[0] + " × " + p[1]];
+        })).forEach(function (o) {
+          const opt = document.createElement("option");
+          opt.value = o[0];
+          opt.textContent = o[1];
+          homeSel.appendChild(opt);
+        });
+        [["none", "None"]].concat(presets.map(function (p) {
+          return [p[0] + "x" + p[1], p[0] + " × " + p[1]];
+        })).forEach(function (o) {
+          const opt = document.createElement("option");
+          opt.value = o[0];
+          opt.textContent = o[1];
+          secondSel.appendChild(opt);
+        });
+        homeSel.value = faces.home ? faceOptionValue(faces.home) : "full";
+        secondSel.value = faces.second ? faceOptionValue(faces.second) : "none";
+        document.getElementById("nick").value = faces.second && faces.second.nickname ? faces.second.nickname : "";
+        document.getElementById("saveFaces").disabled = !isOwner;
+        if (!isOwner) document.getElementById("faceNote").textContent = "Your organisation admin sets the faces.";
+      }
+
+      function setView(v) {
+        view = v;
+        if (view === "second" && !faces.second) view = "home";
+        localStorage.setItem("reccord_grid_view", view);
+        document.getElementById("viewHome").className = "btn " + (view === "home" ? "primary" : "ghost");
+        document.getElementById("viewSecond").className = "btn " + (view === "second" ? "primary" : "ghost");
+        renderGrid();
+      }
 
       function fillConfig() {
         document.getElementById("dims").textContent = meta.rows + " × " + meta.cols;
         document.getElementById("pver").textContent = meta.placement_version || "—";
         document.getElementById("rule").textContent = meta.access_rule || "—";
-        document.getElementById("locked").textContent =
-          meta.access_locked ? "Locked after first write" : "Open until first write";
+        document.getElementById("locked").textContent = meta.access_locked ? "Locked after first write" : "Open until first write";
         document.getElementById("ruleSelect").value = meta.access_rule || "append_only";
       }
 
-      async function load() {
+      async function loadAll() {
         try {
-          meta = await GridAPI.getMine();
+          const [m, f] = await Promise.all([GridAPI.getMine(), api("/grid/faces")]);
+          meta = m;
+          presets = f.presets || [];
+          faces = f.faces || { home: null, second: null };
           fillConfig();
-          draw();
+          fillSelectors();
+          document.getElementById("loading").style.display = "none";
+          document.getElementById("layout").style.display = "flex";
+          document.getElementById("viewHome").onclick = function () { setView("home"); };
+          document.getElementById("viewSecond").onclick = function () { setView("second"); };
+          setView(view);
         } catch (e) { showError(e); }
       }
+
+      function parseFace(value) {
+        if (value === "full" || value === "none") return null;
+        const parts = value.split("x").map(Number);
+        return { face_cols: parts[0], face_rows: parts[1] };
+      }
+
+      document.getElementById("saveFaces").onclick = async function () {
+        const homeVal = document.getElementById("homeSel").value;
+        const secondVal = document.getElementById("secondSel").value;
+        const nickname = document.getElementById("nick").value.trim() || null;
+        try {
+          const h = parseFace(homeVal);
+          await api("/grid/faces/home", { method: "PUT", body: h ? { face_cols: h.face_cols, face_rows: h.face_rows } : {} });
+          const s = parseFace(secondVal);
+          await api("/grid/faces/second", { method: "PUT", body: s ? { face_cols: s.face_cols, face_rows: s.face_rows, nickname: nickname } : {} });
+          document.getElementById("faceNote").textContent = "Faces saved.";
+          const f = await api("/grid/faces");
+          faces = f.faces;
+          fillSelectors();
+          setView(view);
+        } catch (e) { showError(e); }
+      };
 
       document.getElementById("ruleBtn").onclick = async function () {
         const rule = document.getElementById("ruleSelect").value;
         if (!confirm("Change the access rule to " + rule + "? This is recorded.")) return;
         try {
           await api("/grid/access-rule", { method: "PATCH", body: { access_rule: rule } });
-          load();
+          meta = await GridAPI.getMine();
+          fillConfig();
+          renderGrid();
         } catch (e) { showError(e); }
       };
 
-      load();
+      loadAll();
     }
   </script>
 </body>

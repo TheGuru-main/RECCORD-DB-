@@ -16,6 +16,7 @@ from app.models.organisation_version import OrganisationVersion
 from app.models.phone_registry import PhoneRegistry
 from app.models.grid import GridEntry, GridInstance, GridKey
 from app.models.department import Department
+from app.models.grid_face import GridFace
 from app.models.regular_commit import RegularCommit
 from app.models.regular_commit_version import RegularCommitVersion
 from app.models.role import Role

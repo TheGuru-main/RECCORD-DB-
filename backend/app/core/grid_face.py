@@ -64,3 +64,20 @@ def members(maps: dict, face_row: int, face_col: int) -> Iterable[tuple[int, int
 
 # Face presets as (face columns, face rows). Rows never exceed the 64 logical rows.
 FACE_PRESETS: tuple[tuple[int, int], ...] = ((5, 12), (10, 26), (20, 30), (30, 30), (45, 64))
+
+SLOTS = ("home", "second")
+NICKNAME_MAX = 24
+
+
+def validate_face_choice(slot: str, face_cols: int | None, face_rows: int | None, nickname: str | None):
+    """Return (face_cols, face_rows, nickname) to store, or None to clear the slot. Raises ValueError."""
+    if slot not in SLOTS:
+        raise ValueError("unknown face slot")
+    if face_cols is None and face_rows is None:
+        return None
+    if (face_cols, face_rows) not in FACE_PRESETS:
+        raise ValueError("face must be one of the presets")
+    nick = " ".join(str(nickname or "").split()) or None
+    if nick is not None and len(nick) > NICKNAME_MAX:
+        raise ValueError(f"nickname must be at most {NICKNAME_MAX} characters")
+    return face_cols, face_rows, nick
