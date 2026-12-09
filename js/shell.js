@@ -113,3 +113,31 @@ document.addEventListener("DOMContentLoaded", function () {
     h.insertBefore(a, h.firstChild);
   });
 });
+
+/* === WHO IS SIGNED IN (ux pass) === */
+var ORG_TYPE_LABELS = {
+  school: "School", records: "Records office", association: "Association",
+  merchant: "Merchant or shop", eatery: "Eatery or restaurant", filling_station: "Filling station",
+  hotel: "Hotel", other: "Other"
+};
+function whoLabel() {
+  var kind = localStorage.getItem("reccord_account_type") || "";
+  var worker = JSON.parse(localStorage.getItem("reccord_worker") || "null") || {};
+  if (kind === "organisation") {
+    var t = ORG_TYPE_LABELS[localStorage.getItem("reccord_org_type") || ""] || "Type not set";
+    return "Organisation · " + t;
+  }
+  if (kind === "worker") return "Worker · " + (worker.role || "role not set");
+  if (kind === "host") return "Election host";
+  if (kind === "regular") return "Regular user";
+  return "";
+}
+document.addEventListener("DOMContentLoaded", function () {
+  var drawer = document.getElementById("sideDrawer");
+  var label = whoLabel();
+  if (!drawer || !label || drawer.querySelector(".drawer-who")) return;
+  var who = document.createElement("div");
+  who.className = "drawer-who";
+  who.textContent = label;
+  drawer.insertBefore(who, drawer.firstChild);
+});

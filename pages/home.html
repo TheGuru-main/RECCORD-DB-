@@ -121,7 +121,14 @@
     <div class="section-title" style="margin-top:0.5rem;">64 × cols Wizard grid (rows × cols)</div>
 
     <a class="btn ghost" href="/pages/grid.html" style="display:inline-block;margin-bottom:0.6rem;">Open full grid</a>
-    <div class="grid-shell">
+    <div class="home-grid">
+      <div class="home-grid-bar">
+        <select id="homeFaceQuick" aria-label="Home grid face"><option>Loading…</option></select>
+        <a class="btn primary" href="/pages/grid.html">Grid setup</a>
+      </div>
+      <iframe id="homeGridFrame" src="/pages/grid.html?embed=1" title="Your grid"></iframe>
+    </div>
+    <div class="grid-shell" style="display:none;">
       <p class="grid-brand">powered by GuruInnovations🌀</p>
       <div class="grid-scroll">
         <div class="full-grid" id="grid"></div>
@@ -230,5 +237,34 @@
     }
     loadGrid();
   </script>
+<script src="/js/api.js"></script>
+<script>
+(async function () {
+  var sel = document.getElementById("homeFaceQuick");
+  if (!sel) return;
+  if (localStorage.getItem("reccord_account_type") === "worker") sel.disabled = true;
+  try {
+    var f = await api("/grid/faces");
+    sel.innerHTML = "";
+    var full = document.createElement("option");
+    full.value = "full"; full.textContent = "Full grid";
+    sel.appendChild(full);
+    f.presets.forEach(function (p) {
+      var o = document.createElement("option");
+      o.value = p[0] + "x" + p[1]; o.textContent = p[0] + " × " + p[1] + " face";
+      sel.appendChild(o);
+    });
+    sel.value = f.faces.home ? f.faces.home.face_cols + "x" + f.faces.home.face_rows : "full";
+    sel.onchange = async function () {
+      var v = sel.value;
+      var body = v === "full" ? {} : { face_cols: Number(v.split("x")[0]), face_rows: Number(v.split("x")[1]) };
+      try {
+        await api("/grid/faces/home", { method: "PUT", body: body });
+        document.getElementById("homeGridFrame").src = "/pages/grid.html?embed=1&t=" + Date.now();
+      } catch (e) { alert(e.message); }
+    };
+  } catch (e) { sel.innerHTML = "<option>Unavailable</option>"; }
+})();
+</script>
 </body>
 </html>

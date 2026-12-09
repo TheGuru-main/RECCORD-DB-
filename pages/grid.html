@@ -18,6 +18,11 @@
     .view-row { display: flex; gap: 0.5rem; margin-bottom: 0.6rem; }
     .view-row button { flex: 1; }
     #detail p { margin: 0.2rem 0; }
+    body.embed { background: #07090c; }
+    body.embed .app-header, body.embed .side-drawer, body.embed .drawer-overlay, body.embed .grid-side, body.embed .page > h2, body.embed #loading { display: none !important; }
+    body.embed .page { padding: 0.4rem; max-width: none; }
+    body.embed .grid-main { max-height: none; border-radius: 0; background: #07090c; }
+    body.embed .grid-layout { display: block; }
   </style>
 </head>
 <body>
@@ -77,6 +82,10 @@
     if (requireAuth()) {
       const kind = localStorage.getItem("reccord_account_type") || "";
       const user = JSON.parse(localStorage.getItem("reccord_user") || "null") || {};
+      if (new URLSearchParams(window.location.search).get("embed") === "1") {
+        document.body.classList.add("embed");
+        document.getElementById("layout").style.display = "block";
+      }
       renderDrawerFor(kind);
       document.getElementById("headerName").textContent = user.name || "";
       document.getElementById("title").textContent = kind === "worker" ? "Organisation grid" : "Your grid";
