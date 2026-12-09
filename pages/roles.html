@@ -3,68 +3,127 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Roles — RECCORD DB</title>
+  <title>Roles and departments — RECCORD DB</title>
   <link rel="stylesheet" href="/css/style.css" />
+  <script src="/js/shell.js"></script>
 </head>
 <body>
-  <div class="page">
-    <a class="back-link" href="/pages/org-dashboard.html">← Dashboard</a>
-    <h2>Worker role types</h2>
-    <p>These appear in the worker signup dropdown.</p>
-    <div id="list"></div>
-    <label>New role name</label>
-    <input id="roleName" placeholder="e.g. Cashier, Nurse, Reception" />
-    <button class="btn primary" id="btn" onclick="addRole()">Add role</button>
+  <header class="app-header">
+    <button class="menu-btn" onclick="openDrawer()" aria-label="Menu">☰</button>
+    <span class="user-label" id="headerName">—</span>
+  </header>
+  <div class="drawer-overlay" id="drawerOverlay" onclick="closeDrawer()"></div>
+  <aside class="side-drawer" id="sideDrawer"></aside>
+
+  <div class="page with-chrome">
+    <a class="back-link" href="/pages/dashboard.html">← Dashboard</a>
+    <h2>Roles and departments</h2>
+    <p id="intro" style="opacity:0.85;font-size:0.9rem;"></p>
+
+    <h3 style="font-size:1rem;">Worker roles</h3>
+    <p style="opacity:0.85;font-size:0.9rem;">Workers pick one role when they sign up.</p>
+    <div id="roles"></div>
+    <div id="roleAdmin" style="display:none;margin-top:0.6rem;">
+      <input id="roleName" placeholder="e.g. Cashier, Nurse, Reception" />
+      <button class="btn primary" type="button" id="addRoleBtn">Add role</button>
+    </div>
+
+    <h3 style="font-size:1rem;margin-top:1.5rem;">Departments</h3>
+    <p style="opacity:0.85;font-size:0.9rem;">Workers pick one department when they sign up, if your organisation has any.</p>
+    <div id="depts"></div>
+    <div id="deptAdmin" style="display:none;margin-top:0.6rem;">
+      <input id="deptName" placeholder="e.g. Accounts, Front desk, Kitchen" />
+      <button class="btn primary" type="button" id="addDeptBtn">Add department</button>
+    </div>
+
     <p class="err" id="error"></p>
     <p class="ok" id="ok"></p>
   </div>
+
   <script src="/js/api.js"></script>
-  <script src="/js/shell.js"></script>
   <script>
-    if (!requireAuth()) throw new Error("auth");
-    const org = JSON.parse(localStorage.getItem("reccord_organisation") || "null");
-    const orgId = org && org.id;
-
-    function escapeHtml(s) {
-      return String(s || "").replace(/&/g,"&amp;").replace(/</g,"&lt;");
-    }
-
-    async function load() {
-      if (!orgId) return;
-      try {
-        const data = await api("/roles/" + orgId);
-        const roles = data.roles || data || [];
-        const arr = Array.isArray(roles) ? roles : [];
-        document.getElementById("list").innerHTML = arr.length
-          ? arr.map(function (r) {
-              return '<div class="card"><strong>' + escapeHtml(r.name) + "</strong></div>";
-            }).join("")
-          : '<div class="card"><p style="margin:0;opacity:0.85;">No roles yet</p></div>';
-      } catch (e) {
-        document.getElementById("error").textContent = e.message;
+    if (requireAuth()) {
+      const kind = localStorage.getItem("reccord_account_type") || "";
+      const user = JSON.parse(localStorage.getItem("reccord_user") || "null") || {};
+      const org = JSON.parse(localStorage.getItem("reccord_organisation") || "null") || {};
+      renderDrawerFor(kind);
+      document.getElementById("headerName").textContent = user.name || org.display_name || "";
+      const isAdmin = kind === "organisation";
+      const orgId = org.id;
+      if (isAdmin) {
+        document.getElementById("roleAdmin").style.display = "block";
+        document.getElementById("deptAdmin").style.display = "block";
+        document.getElementById("intro").textContent = "Set up the roles and departments your workers choose from.";
+      } else {
+        document.getElementById("intro").textContent = "Roles and departments set by your organisation admin.";
       }
-    }
 
-    async function addRole() {
-      const name = document.getElementById("roleName").value.trim();
-      const err = document.getElementById("error");
-      const ok = document.getElementById("ok");
-      err.textContent = "";
-      ok.textContent = "";
-      if (!name) { err.textContent = "Role name required"; return; }
-      try {
-        await api("/roles", {
-          method: "POST",
-          body: { organisation_id: orgId, name: name }
+      function showError(e) { document.getElementById("error").textContent = e.message; }
+      function showOk(text) { document.getElementById("ok").textContent = text; }
+
+      function listBox(container, items, emptyText) {
+        container.innerHTML = "";
+        if (!items.length) {
+          const p = document.createElement("p");
+          p.style.opacity = "0.8";
+          p.textContent = emptyText;
+          container.appendChild(p);
+          return;
+        }
+        items.forEach(function (text) {
+          const div = document.createElement("div");
+          div.className = "card";
+          div.style.marginBottom = "0.5rem";
+          const p = document.createElement("p");
+          p.style.margin = "0";
+          p.textContent = text;
+          div.appendChild(p);
+          container.appendChild(div);
         });
-        document.getElementById("roleName").value = "";
-        ok.textContent = "Role added";
-        load();
-      } catch (e) {
-        err.textContent = e.message;
       }
+
+      async function loadRoles() {
+        try {
+          const data = await api("/roles/" + orgId);
+          listBox(document.getElementById("roles"), (data.roles || []).map(function (r) { return r.name; }),
+                  "No roles yet.");
+        } catch (e) { showError(e); }
+      }
+
+      async function loadDepts() {
+        try {
+          const data = await api("/roles/departments/" + orgId);
+          listBox(document.getElementById("depts"),
+                  (data.departments || []).map(function (d) { return d.name + (d.active ? "" : " (inactive)"); }),
+                  "No departments yet.");
+        } catch (e) { showError(e); }
+      }
+
+      document.getElementById("addRoleBtn").onclick = async function () {
+        const name = document.getElementById("roleName").value.trim();
+        if (!name) return;
+        try {
+          await api("/roles", { method: "POST", body: { organisation_id: orgId, name: name } });
+          document.getElementById("roleName").value = "";
+          showOk("Role added.");
+          loadRoles();
+        } catch (e) { showError(e); }
+      };
+
+      document.getElementById("addDeptBtn").onclick = async function () {
+        const name = document.getElementById("deptName").value.trim();
+        if (!name) return;
+        try {
+          await api("/roles/departments", { method: "POST", body: { organisation_id: orgId, name: name } });
+          document.getElementById("deptName").value = "";
+          showOk("Department added.");
+          loadDepts();
+        } catch (e) { showError(e); }
+      };
+
+      loadRoles();
+      loadDepts();
     }
-    load();
   </script>
 </body>
 </html>
