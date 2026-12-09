@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard — RECCORD DB</title>
+  <link rel="stylesheet" href="/css/style.css" />
+  <script src="/js/shell.js"></script>
+</head>
+<body>
+  <header class="app-header">
+    <button class="menu-btn" onclick="openDrawer()" aria-label="Menu">☰</button>
+    <span class="user-label" id="headerName">—</span>
+  </header>
+  <div class="drawer-overlay" id="drawerOverlay" onclick="closeDrawer()"></div>
+  <aside class="side-drawer" id="sideDrawer"></aside>
+
+  <div class="page with-chrome">
+    <h2 id="title">Dashboard</h2>
+    <p id="subtitle" style="opacity:0.85;font-size:0.9rem;"></p>
+    <div id="cards" style="display:grid;gap:0.75rem;"></div>
+    <p class="err" id="error"></p>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script>
+    if (requireAuth()) {
+      const kind = localStorage.getItem("reccord_account_type") || "";
+      const user = JSON.parse(localStorage.getItem("reccord_user") || "null") || {};
+      const org = JSON.parse(localStorage.getItem("reccord_organisation") || "null") || {};
+      const worker = JSON.parse(localStorage.getItem("reccord_worker") || "null") || {};
+      renderDrawerFor(kind);
+      document.getElementById("headerName").textContent = user.name || org.display_name || "";
+
+      if (kind === "host") {
+        window.location.href = "/pages/e-voting/host-dashboard.html";
+      }
+
+      const cards = document.getElementById("cards");
+      function card(title, lines, links) {
+        const box = document.createElement("div");
+        box.className = "card";
+        const h = document.createElement("h3");
+        h.textContent = title;
+        h.style.margin = "0 0 0.4rem";
+        box.appendChild(h);
+        lines.forEach(function (text) {
+          const p = document.createElement("p");
+          p.style.margin = "0.2rem 0";
+          p.style.opacity = "0.92";
+          p.textContent = text;
+          box.appendChild(p);
+        });
+        (links || []).forEach(function (pair) {
+          const a = document.createElement("a");
+          a.className = "btn ghost";
+          a.href = pair[1];
+          a.textContent = pair[0];
+          a.style.display = "inline-block";
+          a.style.marginTop = "0.5rem";
+          box.appendChild(a);
+        });
+        cards.appendChild(box);
+        return box;
+      }
+      function showError(e) {
+        document.getElementById("error").textContent = e.message;
+      }
+
+      async function placementCount() {
+        try {
+          const g = await GridAPI.getMine();
+          return (g.placements || []).length;
+        } catch (e) {
+          return null;
+        }
+      }
+
+      if (kind === "regular") {
+        document.getElementById("title").textContent = "Your dashboard";
+        document.getElementById("subtitle").textContent = "Your records, your grid, and your profile.";
+        placementCount().then(function (n) {
+          card("My records", [n === null ? "Records unavailable right now." : n + " placement(s) on your grid."],
+               [["Open my grid", "/pages/grid.html"], ["Records", "/pages/records.html"]]);
+        });
+        card("Polls and surveys", ["Polls and surveys arrive in the next release. You can create three a week, free."], []);
+      }
+
+      if (kind === "organisation") {
+        document.getElementById("title").textContent = "Organisation dashboard";
+        document.getElementById("subtitle").textContent =
+          (org.display_name || "") + " · " + (localStorage.getItem("reccord_org_type") || "type not set");
+        placementCount().then(function (n) {
+          card("Organisation grid", [n === null ? "Grid unavailable right now." : n + " placement(s) on the organisation grid."],
+               [["Open grid", "/pages/grid.html"]]);
+        });
+        card("Workers and roles", ["Approve workers, and set up the roles they can register under."],
+             [["Workers", "/pages/workers.html"], ["Roles", "/pages/roles.html"]]);
+
+        const deptBox = card("Departments", ["Workers pick a department when they sign up."], []);
+        const list = document.createElement("div");
+        deptBox.appendChild(list);
+        const input = document.createElement("input");
+        input.placeholder = "New department";
+        input.style.marginTop = "0.5rem";
+        const add = document.createElement("button");
+        add.className = "btn primary";
+        add.textContent = "Add department";
+        add.style.marginTop = "0.5rem";
+        deptBox.appendChild(input);
+        deptBox.appendChild(add);
+
+        async function loadDepartments() {
+          list.innerHTML = "";
+          try {
+            const data = await api("/roles/departments/" + org.id);
+            (data.departments || []).forEach(function (d) {
+              const p = document.createElement("p");
+              p.style.margin = "0.15rem 0";
+              p.textContent = d.name + (d.active ? "" : " (inactive)");
+              list.appendChild(p);
+            });
+            if (!(data.departments || []).length) {
+              const p = document.createElement("p");
+              p.style.opacity = "0.8";
+              p.textContent = "No departments yet.";
+              list.appendChild(p);
+            }
+          } catch (e) { showError(e); }
+        }
+        add.onclick = async function () {
+          const name = input.value.trim();
+          if (!name) return;
+          try {
+            await api("/roles/departments", { method: "POST", body: { organisation_id: org.id, name: name } });
+            input.value = "";
+            loadDepartments();
+          } catch (e) { showError(e); }
+        };
+        loadDepartments();
+      }
+
+      if (kind === "worker") {
+        document.getElementById("title").textContent = "Worker dashboard";
+        document.getElementById("subtitle").textContent = (org.display_name || "") + " · " + (worker.role || "");
+        card("Your work", [
+          "Role: " + (worker.role || "—"),
+          "Department: " + (user.department || "—"),
+          "Status: " + (worker.status || user.status || "—")
+        ], [["Commit", "/pages/commit.html"], ["Organisation grid", "/pages/grid.html"]]);
+      }
+    }
+  </script>
+</body>
+</html>

@@ -46,3 +46,52 @@ function setAccountTheme(type) {
   if (document.body) run();
   else document.addEventListener("DOMContentLoaded", run);
 })();
+
+/* === DRAWER BY ACCOUNT KIND (M4a) === */
+var DRAWER_LINKS = {
+  regular: [
+    ["/pages/dashboard.html", "Dashboard"],
+    ["/pages/grid.html", "My grid"],
+    ["/pages/lookup.html", "Lookup"],
+    ["/pages/records.html", "Records"],
+    ["/pages/profile.html", "Profile"]
+  ],
+  organisation: [
+    ["/pages/dashboard.html", "Dashboard"],
+    ["/pages/grid.html", "Organisation grid"],
+    ["/pages/workers.html", "Workers"],
+    ["/pages/roles.html", "Roles"],
+    ["/pages/lookup.html", "Lookup"],
+    ["/pages/records.html", "Records"],
+    ["/pages/profile.html", "Profile"]
+  ],
+  worker: [
+    ["/pages/dashboard.html", "Dashboard"],
+    ["/pages/commit.html", "Commit"],
+    ["/pages/grid.html", "Organisation grid"],
+    ["/pages/lookup.html", "Lookup"],
+    ["/pages/profile.html", "Profile"]
+  ],
+  host: [
+    ["/pages/e-voting/host-dashboard.html", "Dashboard"]
+  ]
+};
+
+function renderDrawerFor(type) {
+  var drawer = document.getElementById("sideDrawer");
+  if (!drawer) return;
+  var links = DRAWER_LINKS[type] || DRAWER_LINKS.regular;
+  drawer.innerHTML = "";
+  links.forEach(function (pair) {
+    var a = document.createElement("a");
+    a.href = pair[0];
+    a.textContent = pair[1];
+    drawer.appendChild(a);
+  });
+  var out = document.createElement("a");
+  out.href = "#";
+  out.style.color = "#fecaca";
+  out.textContent = "Logout";
+  out.onclick = function (e) { e.preventDefault(); logout(); };
+  drawer.appendChild(out);
+}

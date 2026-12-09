@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Grid — RECCORD DB</title>
+  <link rel="stylesheet" href="/css/style.css" />
+  <script src="/js/shell.js"></script>
+  <style>
+    .grid-layout { display: flex; flex-direction: column; gap: 0.75rem; }
+    @media (min-width: 900px) { .grid-layout { flex-direction: row; } }
+    .grid-main { flex: 1 1 auto; min-width: 0; overflow: auto; border-radius: 12px;
+                 background: rgba(0,0,0,0.25); max-height: 70vh; }
+    .grid-side { flex: 0 0 300px; background: rgba(255,255,255,0.08); border-radius: 12px; padding: 0.9rem; }
+    .grid-side h3 { margin: 0 0 0.4rem; font-size: 1rem; }
+    .grid-side p, .grid-side label { font-size: 0.88rem; opacity: 0.92; }
+    #detail p { margin: 0.2rem 0; }
+  </style>
+</head>
+<body>
+  <header class="app-header">
+    <button class="menu-btn" onclick="openDrawer()" aria-label="Menu">☰</button>
+    <span class="user-label" id="headerName">—</span>
+  </header>
+  <div class="drawer-overlay" id="drawerOverlay" onclick="closeDrawer()"></div>
+  <aside class="side-drawer" id="sideDrawer"></aside>
+
+  <div class="page with-chrome">
+    <h2 id="title">Grid</h2>
+    <div class="grid-layout">
+      <div class="grid-main"><canvas id="canvas"></canvas></div>
+      <aside class="grid-side">
+        <h3>Configuration</h3>
+        <p>Rows × columns: <span id="dims">—</span></p>
+        <p>Placement version: <span id="pver">—</span></p>
+        <p>Access rule: <strong id="rule">—</strong></p>
+        <p>Status: <span id="locked">—</span></p>
+        <div id="ruleControl" style="display:none;margin-top:0.6rem;">
+          <label>Change access rule</label>
+          <select id="ruleSelect">
+            <option value="immutable">Immutable</option>
+            <option value="append_only">Append only</option>
+            <option value="mutable">Mutable</option>
+          </select>
+          <button class="btn primary" id="ruleBtn" style="margin-top:0.5rem;">Change rule</button>
+        </div>
+        <p style="margin-top:0.8rem;opacity:0.8;">Grid face presets arrive with lookup (M2).</p>
+        <h3 style="margin-top:0.9rem;">Selected cell</h3>
+        <div id="detail"><p>Tap a filled cell to see its entries.</p></div>
+        <p class="err" id="error"></p>
+      </aside>
+    </div>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script>
+    if (requireAuth()) {
+      const kind = localStorage.getItem("reccord_account_type") || "";
+      const user = JSON.parse(localStorage.getItem("reccord_user") || "null") || {};
+      renderDrawerFor(kind);
+      document.getElementById("headerName").textContent = user.name || "";
+      document.getElementById("title").textContent = kind === "worker" ? "Organisation grid" : "Your grid";
+      const canRules = kind === "organisation" || kind === "regular";
+      if (canRules) document.getElementById("ruleControl").style.display = "block";
+
+      const CELL = 10;
+      const canvas = document.getElementById("canvas");
+      const ctx = canvas.getContext("2d");
+      let meta = null;
+
+      function showError(e) { document.getElementById("error").textContent = e.message; }
+
+      function draw() {
+        const cols = meta.cols, rows = meta.rows;
+        canvas.width = cols * CELL;
+        canvas.height = rows * CELL;
+        const styles = getComputedStyle(document.documentElement);
+        const accent = (styles.getPropertyValue("--accent") || "#c4a484").trim();
+        const empty = "rgba(255,255,255,0.06)";
+        ctx.fillStyle = empty;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = accent;
+        Object.keys(meta.cells || {}).forEach(function (key) {
+          const idx = Number(key);
+          const row = Math.floor(idx / cols);
+          const col = idx % cols;
+          ctx.fillRect(col * CELL, row * CELL, CELL - 1, CELL - 1);
+        });
+      }
+
+      function describeCell(idx) {
+        const detail = document.getElementById("detail");
+        detail.innerHTML = "";
+        const entries = (meta.cells || {})[String(idx)] || [];
+        if (!entries.length) {
+          const p = document.createElement("p");
+          p.textContent = "Empty cell.";
+          detail.appendChild(p);
+          return;
+        }
+        entries.forEach(function (e) {
+          const box = document.createElement("div");
+          box.style.marginBottom = "0.6rem";
+          const lines = [
+            e.object_name,
+            e.description || "",
+            "revision " + e.revision + (e.marker ? " · " + e.marker : ""),
+            e.created_at ? new Date(e.created_at).toLocaleString() : ""
+          ];
+          lines.forEach(function (t, i) {
+            if (!t) return;
+            const p = document.createElement("p");
+            p.style.margin = "0.15rem 0";
+            p.style.fontWeight = i === 0 ? "600" : "400";
+            p.textContent = t;
+            box.appendChild(p);
+          });
+          detail.appendChild(box);
+        });
+      }
+
+      canvas.addEventListener("click", function (ev) {
+        if (!meta) return;
+        const rect = canvas.getBoundingClientRect();
+        const x = (ev.clientX - rect.left) * (canvas.width / rect.width);
+        const y = (ev.clientY - rect.top) * (canvas.height / rect.height);
+        const col = Math.floor(x / CELL);
+        const row = Math.floor(y / CELL);
+        if (col < 0 || col >= meta.cols || row < 0 || row >= meta.rows) return;
+        describeCell(row * meta.cols + col);
+      });
+
+      function fillConfig() {
+        document.getElementById("dims").textContent = meta.rows + " × " + meta.cols;
+        document.getElementById("pver").textContent = meta.placement_version || "—";
+        document.getElementById("rule").textContent = meta.access_rule || "—";
+        document.getElementById("locked").textContent =
+          meta.access_locked ? "Locked after first write" : "Open until first write";
+        document.getElementById("ruleSelect").value = meta.access_rule || "append_only";
+      }
+
+      async function load() {
+        try {
+          meta = await GridAPI.getMine();
+          fillConfig();
+          draw();
+        } catch (e) { showError(e); }
+      }
+
+      document.getElementById("ruleBtn").onclick = async function () {
+        const rule = document.getElementById("ruleSelect").value;
+        if (!confirm("Change the access rule to " + rule + "? This is recorded.")) return;
+        try {
+          await api("/grid/access-rule", { method: "PATCH", body: { access_rule: rule } });
+          load();
+        } catch (e) { showError(e); }
+      };
+
+      load();
+    }
+  </script>
+</body>
+</html>
