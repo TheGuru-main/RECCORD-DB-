@@ -7,83 +7,175 @@
   <link rel="stylesheet" href="/css/style.css" />
   <script src="/js/shell.js"></script>
   <style>
-    .lp { max-width: 720px; margin: 0 auto; padding: 0 1rem 2rem; }
-    .lp section { padding: 2.5rem 0; border-bottom: 0.5px solid rgba(255,255,255,0.15); }
-    .lp h1 { font-size: 1.9rem; line-height: 1.2; margin: 0.5rem 0 0.75rem; }
-    .lp h2 { font-size: 1.25rem; margin: 0 0 0.5rem; }
-    .lp p { font-size: 0.98rem; line-height: 1.5; margin: 0 0 0.5rem; opacity: 0.92; }
-    .slide { background: rgba(255,255,255,0.08); border-radius: 12px; padding: 1rem 1.1rem; margin: 0 0 0.9rem; }
-    .grid-cards { display: grid; grid-template-columns: 1fr; gap: 0.75rem; }
-    @media (min-width: 560px) { .grid-cards { grid-template-columns: 1fr 1fr; } }
-    .org-card { display: block; text-decoration: none; color: inherit; background: rgba(255,255,255,0.08); border-radius: 12px; padding: 0.9rem 1rem; }
-    .org-card strong { display: block; margin-bottom: 0.25rem; }
-    .org-card span { font-size: 0.9rem; opacity: 0.9; }
-    .cta-row { display: flex; flex-direction: column; gap: 0.6rem; }
-    .cta-row .btn { text-align: center; min-height: 44px; display: flex; align-items: center; justify-content: center; }
-    .footer-note { font-size: 0.82rem; opacity: 0.8; padding: 1.5rem 0 0; }
+    :root {
+      --bg: #0a0c0f;
+      --ink: #f4efe6;
+      --muted: #cbc4b8;
+      --line: rgba(255,255,255,0.14);
+      --accent: #e0b07a;
+      --serif: "Times New Roman", Tinos, Times, serif;
+      --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+    }
+    html, body { background: var(--bg); color: var(--ink); margin: 0; }
+    body { font-family: var(--serif); }
+
+    .lp { max-width: 960px; margin: 0 auto; padding: 0 1.1rem 3rem; }
+    section { padding: 3rem 0; border-bottom: 1px solid var(--line); }
+
+    h1 { font-family: var(--serif); font-weight: 700; font-size: clamp(2.2rem, 7vw, 3.6rem); line-height: 1.08; margin: 0.4rem 0 1rem; letter-spacing: -0.01em; }
+    h2 { font-family: var(--serif); font-weight: 700; font-size: clamp(1.6rem, 5vw, 2.2rem); line-height: 1.15; margin: 0 0 0.6rem; }
+    h3 { font-family: var(--serif); font-weight: 700; font-size: 1.45rem; line-height: 1.2; margin: 0 0 0.5rem; }
+    h4 { font-family: var(--mono); font-weight: 600; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.14em; color: var(--accent); margin: 0 0 0.6rem; }
+    p { font-family: var(--serif); font-style: italic; font-size: 1.2rem; line-height: 1.6; color: var(--muted); margin: 0 0 0.8rem; }
+
+    .bg-records { background-color: #0e1217; background-image: var(--bg-image, linear-gradient(rgba(224,176,122,0.10) 1px, transparent 1px), linear-gradient(90deg, rgba(224,176,122,0.10) 1px, transparent 1px)); background-size: 28px 28px; }
+    .bg-ballot { background: radial-gradient(circle at 85% 15%, rgba(52,211,153,0.22), transparent 45%), repeating-radial-gradient(circle at 0 100%, rgba(255,255,255,0.06) 0 2px, transparent 2px 22px), #0b1512; }
+    .bg-registry { background: repeating-linear-gradient(0deg, rgba(255,255,255,0.05) 0 1px, transparent 1px 34px), #0f1119; }
+    .bg-org { background: radial-gradient(rgba(34,211,238,0.22) 1.2px, transparent 1.2px) 0 0 / 22px 22px, #0a1116; }
+    .bg-ai { background: repeating-linear-gradient(135deg, rgba(167,139,250,0.14) 0 2px, transparent 2px 18px), radial-gradient(circle at 10% 90%, rgba(167,139,250,0.25), transparent 50%), #0e0b17; }
+    .hero { background: linear-gradient(180deg, rgba(10,12,15,0.25), var(--bg) 92%), #0e1217; background-image: linear-gradient(rgba(224,176,122,0.10) 1px, transparent 1px), linear-gradient(90deg, rgba(224,176,122,0.10) 1px, transparent 1px); background-size: 28px 28px; border-radius: 0 0 24px 24px; padding-left: 1.1rem; padding-right: 1.1rem; }
+
+    .face { min-height: 280px; padding: 1.6rem 1.5rem; border-radius: 20px; border: 1px solid var(--line); box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; }
+    .face p { font-size: 1.12rem; }
+    .org-face { min-height: 220px; padding: 1.4rem 1.3rem; border-radius: 18px; border: 1px solid var(--line); background: rgba(255,255,255,0.04); text-decoration: none; color: inherit; display: flex; flex-direction: column; justify-content: space-between; box-sizing: border-box; }
+    .org-face p { font-size: 1.05rem; }
+
+    .car { position: relative; }
+    .car-track { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 1rem; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+    .car-track::-webkit-scrollbar { display: none; }
+    .car-slide { flex: 0 0 88%; scroll-snap-align: start; }
+    @media (min-width: 720px) { .car-slide { flex-basis: 46%; } }
+    .car-controls { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-top: 1.2rem; }
+    .car-btn { min-width: 60px; min-height: 60px; font-family: var(--mono); font-size: 1.4rem; border-radius: 14px; background: transparent; color: var(--ink); border: 1px solid var(--line); cursor: pointer; }
+    .car-dots { display: flex; gap: 0.5rem; }
+    .car-dot { width: 14px; height: 14px; border-radius: 50%; background: var(--line); border: 0; padding: 0; cursor: pointer; }
+    .car-dot.on { background: var(--accent); }
+
+    .cta-row { display: flex; flex-direction: column; gap: 0.8rem; margin-top: 1.4rem; }
+    .btn { display: flex; align-items: center; justify-content: center; min-height: 60px; padding: 0 1.4rem; border-radius: 14px; font-family: var(--mono); font-size: 1.08rem; font-weight: 700; text-decoration: none; text-align: center; box-sizing: border-box; border: 1px solid var(--line); color: var(--ink); background: rgba(255,255,255,0.06); }
+    .btn.primary { background: var(--accent); color: #0a0c0f; border-color: var(--accent); }
+    .btn.clay { background: transparent; }
+    .btn.ghost { background: transparent; }
+    @media (min-width: 620px) { .cta-row { flex-direction: row; flex-wrap: wrap; } .cta-row .btn { flex: 1 1 auto; } }
+
+    .footer-note { font-family: var(--mono); font-size: 0.82rem; color: var(--muted); line-height: 1.6; padding-top: 2rem; }
   </style>
 </head>
 <body>
   <main class="lp">
-    <section>
+    <section class="hero" style="border-bottom:none;">
+      <h4>RECCORD DB · Records you can trust</h4>
       <h1>Records, polls, and elections that stay trustworthy.</h1>
-      <p>RECCORD DB keeps every record in its place, with a full history of changes, and lets your organisation run polls, surveys, elections and daily operations on one platform.</p>
+      <p>Every record keeps its place with a full history of changes. Run polls, surveys, elections and daily operations on one platform, with a grid you can read at a glance.</p>
       <div class="cta-row">
         <a class="btn primary" href="/pages/register-regular.html" data-account="regular">Sign up as Regular User</a>
         <a class="btn primary" href="/pages/register-org.html" data-account="organisation">Sign up as Organisation</a>
         <a class="btn primary" href="/pages/worker-join.html" data-account="worker">Join as Worker</a>
-        <a class="btn clay" href="/pages/login.html">Log in</a>
+        <a class="btn" href="/pages/login.html">Log in</a>
+      </div>
+    </section>
+
+    <section class="bg-records" style="border-radius:24px;padding:2rem 1.2rem;margin-top:1rem;border:1px solid var(--line);">
+      <h4>What you can do</h4>
+      <h2>Five things, one platform.</h2>
+      <div class="car" id="carSlides">
+        <div class="car-track">
+          <div class="car-slide"><div class="face bg-records"><div><h4>Polls and surveys</h4><h3>Ask, share, see who responded.</h3></div><p>Make a poll or survey, share one link, and see who responded. AI helps you draft the questions. You review before anything goes out.</p></div></div>
+          <div class="car-slide"><div class="face bg-ballot"><div><h4>Elections</h4><h3>Vote, verify, announce.</h3></div><p>Host an election, register voters, and give each voter a receipt they can download. Results stay hidden until voting closes and the countdown ends.</p></div></div>
+          <div class="car-slide"><div class="face bg-registry"><div><h4>Registry and attendance</h4><h3>Nothing silently overwritten.</h3></div><p>Keep an append-only record of members and sessions. Every change is kept, and the full history stays visible.</p></div></div>
+          <div class="car-slide"><div class="face bg-org"><div><h4>Organisations and workers</h4><h3>Who can see what, decided once.</h3></div><p>Approve workers, assign roles and departments, and control who can see and change what.</p></div></div>
+          <div class="car-slide"><div class="face bg-ai"><div><h4>Group updates with AI</h4><h3>Drafts you approve.</h3></div><p>For the groups you already run, AI drafts updates toward your goal: messages, images, polls and activities. You approve every item before it is posted.</p></div></div>
+        </div>
+        <div class="car-controls">
+          <button class="car-btn car-prev" aria-label="Previous">‹</button>
+          <div class="car-dots"></div>
+          <button class="car-btn car-next" aria-label="Next">›</button>
+        </div>
       </div>
     </section>
 
     <section>
-      <h2>What you can do</h2>
-      <div class="slide">
-        <h2>Polls and surveys</h2>
-        <p>Make a poll or survey, share one link, and see who responded. AI helps you draft the questions. You review before anything goes out.</p>
-      </div>
-      <div class="slide">
-        <h2>Elections</h2>
-        <p>Host an election, register voters, and give each voter a receipt they can download. Results stay hidden until voting closes.</p>
-      </div>
-      <div class="slide">
-        <h2>Registry and attendance</h2>
-        <p>Keep an append-only record of members and sessions. Every change is kept, and nothing is silently overwritten.</p>
-      </div>
-      <div class="slide">
-        <h2>Organisations and workers</h2>
-        <p>Approve workers, assign roles and departments, and control who can see and change what.</p>
-      </div>
-      <div class="slide">
-        <h2>Group updates with AI</h2>
-        <p>For the groups you already run, AI drafts updates toward your goal: messages, images, polls and activities. You approve every item before it is posted.</p>
-      </div>
-    </section>
-
-    <section>
-      <h2>Built for your kind of organisation</h2>
-      <p>Pick the type closest to yours. Each one starts with its own roles and dashboard.</p>
-      <div class="grid-cards">
-        <a class="org-card" href="/pages/register-org.html?type=school" data-account="organisation"><strong>School</strong><span>Gradebooks, report cards, attendance and enrollment.</span></a>
-        <a class="org-card" href="/pages/register-org.html?type=records" data-account="organisation"><strong>Records office</strong><span>Classified records, retention rules and a full audit trail.</span></a>
-        <a class="org-card" href="/pages/register-org.html?type=association" data-account="organisation"><strong>Association</strong><span>Membership registry, polls, surveys and elections.</span></a>
-        <a class="org-card" href="/pages/register-org.html?type=merchant" data-account="organisation"><strong>Merchant or shop</strong><span>Stock, staff roles and daily sales records.</span></a>
-        <a class="org-card" href="/pages/register-org.html?type=eatery" data-account="organisation"><strong>Eatery or restaurant</strong><span>Orders, kitchen tickets and inventory. Coming with the POS release.</span></a>
-        <a class="org-card" href="/pages/register-org.html?type=filling_station" data-account="organisation"><strong>Filling station</strong><span>Shift records and cash reconciliation. Coming with the ledger release.</span></a>
-        <a class="org-card" href="/pages/register-org.html?type=hotel" data-account="organisation"><strong>Hotel</strong><span>Guest records and room logs. Coming after the guest data review.</span></a>
-        <a class="org-card" href="/pages/register-org.html?type=other" data-account="organisation"><strong>Other</strong><span>Start with the general organisation setup.</span></a>
+      <h4>Built for your kind of organisation</h4>
+      <h2>Pick the type closest to yours.</h2>
+      <p>Each type starts with its own roles, modules and dashboard.</p>
+      <div class="car" id="carOrgs">
+        <div class="car-track">
+          <div class="car-slide"><a class="org-face bg-org" href="/pages/register-org.html?type=school" data-account="organisation"><h4>School</h4><h3>Gradebooks and report cards</h3><p>Gradebooks, report cards, attendance and enrollment.</p></a></div>
+          <div class="car-slide"><a class="org-face bg-registry" href="/pages/register-org.html?type=records" data-account="organisation"><h4>Records office</h4><h3>Classified and retained</h3><p>Classified records, retention rules and a full audit trail.</p></a></div>
+          <div class="car-slide"><a class="org-face bg-ballot" href="/pages/register-org.html?type=association" data-account="organisation"><h4>Association</h4><h3>Members, polls, elections</h3><p>Membership registry, polls, surveys and elections.</p></a></div>
+          <div class="car-slide"><a class="org-face bg-org" href="/pages/register-org.html?type=merchant" data-account="organisation"><h4>Merchant or shop</h4><h3>Stock and daily sales</h3><p>Stock, staff roles and daily sales records.</p></a></div>
+          <div class="car-slide"><a class="org-face bg-ai" href="/pages/register-org.html?type=eatery" data-account="organisation"><h4>Eatery or restaurant</h4><h3>Orders and inventory</h3><p>Orders, kitchen tickets and inventory. Coming with the POS release.</p></a></div>
+          <div class="car-slide"><a class="org-face bg-records" href="/pages/register-org.html?type=filling_station" data-account="organisation"><h4>Filling station</h4><h3>Shifts and cash</h3><p>Shift records and cash reconciliation. Coming with the ledger release.</p></a></div>
+          <div class="car-slide"><a class="org-face bg-registry" href="/pages/register-org.html?type=hotel" data-account="organisation"><h4>Hotel</h4><h3>Guests and rooms</h3><p>Guest records and room logs. Coming after the guest data review.</p></a></div>
+          <div class="car-slide"><a class="org-face bg-records" href="/pages/register-org.html?type=other" data-account="organisation"><h4>Other</h4><h3>Start general</h3><p>Start with the general organisation setup.</p></a></div>
+        </div>
+        <div class="car-controls">
+          <button class="car-btn car-prev" aria-label="Previous">‹</button>
+          <div class="car-dots"></div>
+          <button class="car-btn car-next" aria-label="Next">›</button>
+        </div>
       </div>
     </section>
 
-    <section>
-      <h2>Vote or join an election</h2>
-      <p>Voters and election hosts start from the e-voting entry page.</p>
+    <section class="bg-ballot" style="border-radius:24px;padding:2rem 1.2rem;margin-top:1rem;border:1px solid var(--line);">
+      <h4>Vote or join an election</h4>
+      <h2>Start from the e-voting entry.</h2>
+      <p>Voters and election hosts begin at the e-voting entry page. Voters need a credential from their host.</p>
       <div class="cta-row">
-        <a class="btn ghost" href="/pages/e-voting/entry.html">Enter E-Voting</a>
+        <a class="btn primary" href="/pages/e-voting/entry.html">Enter E-Voting</a>
       </div>
     </section>
 
-    <p class="footer-note">RECCORD DB. Your phone number is your identity. Age limits apply: 16 to create a regular account, and 16 or 18 to vote depending on the election.</p>
+    <p class="footer-note">RECCORD DB · Your phone number is your identity. Age limits apply: 16 to create a regular account, and 16 or 18 to vote depending on the election.</p>
   </main>
+
+  <script>
+    function initCarousel(root) {
+      var track = root.querySelector(".car-track");
+      var slides = Array.prototype.slice.call(track.children);
+      var dotsBox = root.querySelector(".car-dots");
+      var prev = root.querySelector(".car-prev");
+      var next = root.querySelector(".car-next");
+      var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      var i = 0, timer = null, paused = false;
+
+      slides.forEach(function (_, n) {
+        var d = document.createElement("button");
+        d.className = "car-dot";
+        d.setAttribute("aria-label", "Slide " + (n + 1));
+        d.onclick = function () { go(n, true); };
+        dotsBox.appendChild(d);
+      });
+
+      function paint() {
+        Array.prototype.forEach.call(dotsBox.children, function (d, n) { d.classList.toggle("on", n === i); });
+      }
+      function go(n, user) {
+        i = (n + slides.length) % slides.length;
+        track.scrollTo({ left: slides[i].offsetLeft - track.offsetLeft, behavior: reduce ? "auto" : "smooth" });
+        paint();
+        if (user) restart();
+      }
+      function restart() {
+        clearInterval(timer);
+        if (!reduce && !paused) timer = setInterval(function () { go(i + 1, false); }, 6000);
+      }
+
+      prev.onclick = function () { go(i - 1, true); };
+      next.onclick = function () { go(i + 1, true); };
+      root.addEventListener("pointerenter", function () { paused = true; restart(); });
+      root.addEventListener("pointerleave", function () { paused = false; restart(); });
+      root.addEventListener("touchstart", function () { paused = true; restart(); }, { passive: true });
+      track.addEventListener("scroll", function () {
+        var step = slides[0].offsetWidth + 16;
+        var n = Math.round(track.scrollLeft / step);
+        if (n !== i && n >= 0 && n < slides.length) { i = n; paint(); }
+      }, { passive: true });
+
+      paint();
+      restart();
+    }
+    document.querySelectorAll(".car").forEach(initCarousel);
+  </script>
 </body>
 </html>
