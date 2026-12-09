@@ -160,6 +160,9 @@ const ElectionsAPI = {
   },
   close(id, countdownMinutes) {
     return api("/elections/" + id + "/close", { method: "POST", body: { countdown_minutes: countdownMinutes } });
+  },
+  inbox() {
+    return api("/elections/host/inbox");
   }
 };
 

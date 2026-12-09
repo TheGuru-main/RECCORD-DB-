@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Host inbox — RECCORD DB</title>
+  <link rel="stylesheet" href="/css/style.css" />
+  <script src="/js/shell.js"></script>
+</head>
+<body data-account="host">
+  <div class="page">
+    <a class="back-link" href="/pages/e-voting/host-dashboard.html">← Dashboard</a>
+    <h2>Inbox</h2>
+    <p>Messages from your elections. Age refusals appear here so you can follow up with the voter.</p>
+    <button class="btn ghost" type="button" id="refresh">Refresh</button>
+    <div id="list" style="display:grid;gap:0.75rem;margin-top:0.75rem;"></div>
+    <p class="err" id="error"></p>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script>
+    if (requireAuth()) {
+      const list = document.getElementById("list");
+      const errBox = document.getElementById("error");
+
+      function showError(e) { errBox.textContent = e.message; }
+
+      function row(title, lines) {
+        const box = document.createElement("div");
+        box.className = "card";
+        const h = document.createElement("h3");
+        h.textContent = title;
+        h.style.margin = "0 0 0.3rem";
+        box.appendChild(h);
+        lines.forEach(function (text) {
+          if (!text) return;
+          const p = document.createElement("p");
+          p.style.margin = "0.15rem 0";
+          p.textContent = text;
+          box.appendChild(p);
+        });
+        list.appendChild(box);
+      }
+
+      async function electionTitles() {
+        const map = {};
+        try {
+          const hostPhone = localStorage.getItem("evote_host_phone") || "";
+          const data = await ElectionsAPI.listHostElections(hostPhone);
+          const items = Array.isArray(data) ? data : (data.elections || []);
+          items.forEach(function (e) {
+            const id = e.id || e.election_id;
+            if (id) map[String(id)] = e.title || String(id);
+          });
+        } catch (e) { /* titles are a nicety; messages still show */ }
+        return map;
+      }
+
+      async function load() {
+        list.innerHTML = "";
+        errBox.textContent = "";
+        try {
+          const [data, titles] = await Promise.all([ElectionsAPI.inbox(), electionTitles()]);
+          const messages = data.messages || [];
+          if (!messages.length) {
+            const p = document.createElement("p");
+            p.textContent = "No messages yet.";
+            list.appendChild(p);
+            return;
+          }
+          messages.forEach(function (m) {
+            const when = m.created_at ? new Date(m.created_at).toLocaleString() : "";
+            row(m.voter_name || "Voter", [
+              titles[String(m.election_id)] ? "Election: " + titles[String(m.election_id)] : "",
+              m.message,
+              when
+            ]);
+          });
+        } catch (e) { showError(e); }
+      }
+
+      document.getElementById("refresh").onclick = load;
+      load();
+    }
+  </script>
+</body>
+</html>
