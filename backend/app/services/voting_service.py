@@ -201,3 +201,49 @@ def ensure_results_released(db: Session, *, election_id: str) -> None:
         raise ValueError("invalid election ID")
     if not is_results_released(election.status, election.ends_at, release_at=election.results_release_at):
         raise ResultsNotReleased("results are not released until voting closes")
+
+
+def send_voter_message(db: Session, *, voter_id: object, text: str) -> None:
+    """A voter messages their election's host. Lands in the host inbox."""
+    import uuid as _uuid
+
+    from app.core.messages import MESSAGE_LIMIT_PER_VOTER, validate_message
+    from app.core.tenant_paths import host_election_prefix
+    from app.models.grid import GridEntry, GridInstance
+    from app.services.grid_service import write_object_placement
+
+    body = validate_message(text)
+    try:
+        vid = _uuid.UUID(str(voter_id))
+    except ValueError:
+        raise ValueError("invalid voter") from None
+    voter = db.get(ElectionVoter, vid)
+    if voter is None:
+        raise ValueError("invalid voter")
+    election = db.get(Election, voter.election_id)
+    if election is None:
+        raise ValueError("invalid voter")
+
+    prefix = host_election_prefix(election.host_phone, str(election.id))
+    sent = db.scalar(
+        select(func.count(GridEntry.id))
+        .join(GridInstance, GridEntry.instance_id == GridInstance.id)
+        .where(
+            GridInstance.tenant_key == prefix,
+            GridEntry.object_name == voter.full_name,
+            GridEntry.description.startswith("message:"),
+            GridEntry.replica_k == 0,
+        )
+    ) or 0
+    if sent >= MESSAGE_LIMIT_PER_VOTER:
+        raise ValueError(f"message limit reached ({MESSAGE_LIMIT_PER_VOTER} per election)")
+
+    write_object_placement(
+        kind="host",
+        tenant_id=str(election.id),
+        host_phone=election.host_phone,
+        account_phone_uid=voter.phone,
+        object_id=str(_uuid.uuid4()),
+        object_name=voter.full_name,
+        description=f"message: {body}",
+    )

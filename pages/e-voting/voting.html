@@ -28,11 +28,29 @@
     <p>Select one candidate. Tapping another moves your vote.</p>
     <div id="candidatesArea"><p style="opacity:0.85;">Loading candidates…</p></div>
     <button class="btn primary" id="submitBtn" onclick="submitVote()">Submit vote</button>
+    <h3 style="font-size:1rem;margin-top:1.5rem;">Message the host</h3>
+    <textarea id="hostMsg" maxlength="500" rows="3" placeholder="Write to the host"></textarea>
+    <button class="btn ghost" type="button" onclick="messageHost()">Message host</button>
+    <p id="msgStatus" style="font-size:0.9rem;"></p>
     <p class="err" id="error"></p>
   </div>
   <script src="/js/api.js"></script>
   <script>
     let selectedId = null;
+    async function messageHost() {
+      const text = document.getElementById("hostMsg").value.trim();
+      const out = document.getElementById("msgStatus");
+      out.textContent = "";
+      if (!text) { out.textContent = "Write a message first."; return; }
+      try {
+        await ElectionsAPI.messageHost(voterId, text);
+        document.getElementById("hostMsg").value = "";
+        out.textContent = "Sent to the host. They will see it in their inbox.";
+      } catch (e) {
+        out.textContent = e.message;
+      }
+    }
+
     let electionUuid = sessionStorage.getItem("voteElectionUuid") || "";
     const credential = sessionStorage.getItem("electionCredential") || "";
     const voterId = sessionStorage.getItem("voterId") || "";

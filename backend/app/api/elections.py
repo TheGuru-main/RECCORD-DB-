@@ -17,7 +17,7 @@ from app.core.database import get_db
 from app.core.authentication import AuthenticatedPrincipal, get_current_principal
 from app.core.authorization import require_election_host, require_host, require_voter_election_host
 from app.services.grid_service import write_object_placement
-from app.services.voting_service import VoterAgeRefusal, ensure_results_released
+from app.services.voting_service import VoterAgeRefusal, ensure_results_released, send_voter_message
 from app.core.results import ResultsNotReleased, is_results_released
 from app.services.host_inbox_service import list_host_messages
 from app.models.candidate import Candidate
@@ -423,3 +423,17 @@ def election_status_endpoint(election_id: str, db: Session = Depends(get_db)):
         "results_release_at": election.results_release_at.isoformat() if election.results_release_at else None,
         "results_released": released,
     }
+
+
+class VoterMessageRequest(BaseModel):
+    message: str
+
+
+@router.post("/voters/{voter_id}/message")
+def voter_message_endpoint(voter_id: str, payload: VoterMessageRequest, db: Session = Depends(get_db)):
+    """A registered voter messages the host of their election."""
+    try:
+        send_voter_message(db, voter_id=voter_id, text=payload.message)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"status": "sent"}

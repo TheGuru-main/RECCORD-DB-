@@ -163,6 +163,9 @@ const ElectionsAPI = {
   },
   inbox() {
     return api("/elections/host/inbox");
+  },
+  messageHost(voterId, message) {
+    return api("/elections/voters/" + voterId + "/message", { method: "POST", body: { message: message } });
   }
 };
 
