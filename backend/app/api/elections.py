@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import logging
-from datetime import date, datetime
-from uuid import uuid4
+from datetime import date, datetime, timedelta, timezone
+from uuid import UUID, uuid4
+from pydantic import BaseModel, Field
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -356,4 +357,39 @@ def list_candidates_endpoint(election_id: str, db: Session = Depends(get_db)):
             }
             for c in candidates
         ]
+    }
+
+
+class CloseElectionRequest(BaseModel):
+    countdown_minutes: int = Field(default=0, ge=0, le=1440)
+
+
+@router.post("/{election_id}/close")
+def close_election_endpoint(
+    election_id: str,
+    payload: CloseElectionRequest,
+    db: Session = Depends(get_db),
+    principal: AuthenticatedPrincipal = Depends(get_current_principal),
+):
+    """Host closes voting now. Results are released after the host's countdown."""
+    require_election_host(db, principal, election_id)
+    try:
+        eid = UUID(str(election_id))
+    except ValueError:
+        raise HTTPException(status_code=404, detail="election not found") from None
+    election = db.get(Election, eid)
+    if election is None:
+        raise HTTPException(status_code=404, detail="election not found")
+    if election.status == "closed":
+        raise HTTPException(status_code=409, detail="election is already closed")
+    now = datetime.now(timezone.utc)
+    election.status = "closed"
+    election.ends_at = now
+    election.results_countdown_minutes = payload.countdown_minutes
+    election.results_release_at = now + timedelta(minutes=payload.countdown_minutes)
+    db.commit()
+    return {
+        "status": election.status,
+        "closed_at": now.isoformat(),
+        "results_release_at": election.results_release_at.isoformat(),
     }

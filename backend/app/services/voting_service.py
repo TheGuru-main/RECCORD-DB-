@@ -199,5 +199,5 @@ def ensure_results_released(db: Session, *, election_id: str) -> None:
     election = db.get(Election, eid)
     if election is None:
         raise ValueError("invalid election ID")
-    if not is_results_released(election.status, election.ends_at):
+    if not is_results_released(election.status, election.ends_at, release_at=election.results_release_at):
         raise ResultsNotReleased("results are not released until voting closes")
