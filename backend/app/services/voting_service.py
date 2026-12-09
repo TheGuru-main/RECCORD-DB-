@@ -112,7 +112,12 @@ def get_voter(db: Session, *, voter_id: str) -> ElectionVoter | None:
 
 
 def cast_vote(db: Session, *, voter_id: str, candidate_id: str) -> Vote:
-    voter = db.get(ElectionVoter, voter_id)
+    import uuid as _uuid
+    try:
+        vid = _uuid.UUID(str(voter_id))
+    except ValueError:
+        raise ValueError("voter not found") from None
+    voter = db.scalar(select(ElectionVoter).where(ElectionVoter.id == vid).with_for_update())
     if voter is None:
         raise ValueError("voter not found")
     if voter.has_voted:

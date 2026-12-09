@@ -22,6 +22,7 @@ from app.core.grid_rules import (
     DEFAULT_ACCESS_RULE,
     GridRuleError,
     decide_write,
+    validate_entry,
 )
 from app.core.tenant_paths import (
     host_election_prefix,
@@ -38,6 +39,8 @@ from app.services.placement_service import (
 )
 
 TenantKind = Literal["regular", "organisation", "host"]
+
+MAX_META_ENTRIES = 5000
 
 __all__ = [
     "ACCESS_RULES", "APPEND_MARKER", "DEFAULT_ACCESS_RULE", "GridRuleError",
@@ -122,6 +125,7 @@ def write_object_placement(
     """
     if access_rule is not None and access_rule not in ACCESS_RULES:
         raise GridRuleError(f"unknown access rule: {access_rule}")
+    validate_entry(object_name, description)
 
     if kind == "host":
         gsp = place_vote(voter_name=object_name, voter_phone=account_phone_uid, language=language)
@@ -246,9 +250,13 @@ def get_tenant_grid_meta(*, kind: TenantKind, tenant_id: str, session: Session |
                 "updated_at": None,
                 "storage": "database",
             }
-        entries = db.execute(
-            select(GridEntry).where(GridEntry.instance_id == inst.id).order_by(GridEntry.created_at)
+        newest = db.execute(
+            select(GridEntry).where(GridEntry.instance_id == inst.id)
+            .order_by(GridEntry.created_at.desc())
+            .limit(MAX_META_ENTRIES + 1)
         ).scalars().all()
+        truncated = len(newest) > MAX_META_ENTRIES
+        entries = list(reversed(newest[:MAX_META_ENTRIES]))
         cells: dict[str, list[dict[str, Any]]] = {}
         for e in entries:
             cells.setdefault(str(e.cell_index), []).append(_entry_dict(e))
@@ -266,6 +274,7 @@ def get_tenant_grid_meta(*, kind: TenantKind, tenant_id: str, session: Session |
             "placements": placements,
             "updated_at": inst.updated_at.isoformat() if inst.updated_at else None,
             "storage": "database",
+            "truncated": truncated,
         }
     finally:
         if own:

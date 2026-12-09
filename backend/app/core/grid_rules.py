@@ -52,3 +52,18 @@ def decide_write(
         return {"placement_id": new_id, "revision": 1, "parent": None, "marker": None}
 
     raise GridRuleError(f"unknown access rule: {rule}")
+
+
+NAME_MAX = 255
+DESCRIPTION_MAX = 2000
+
+
+def validate_entry(object_name: str | None, description: str | None) -> None:
+    """Reject names and descriptions the grid cannot store. Raises GridRuleError."""
+    name = (object_name or "").strip()
+    if not name:
+        raise GridRuleError("name must not be empty")
+    if len(name) > NAME_MAX:
+        raise GridRuleError(f"name must be at most {NAME_MAX} characters")
+    if description is not None and len(description) > DESCRIPTION_MAX:
+        raise GridRuleError(f"description must be at most {DESCRIPTION_MAX} characters")

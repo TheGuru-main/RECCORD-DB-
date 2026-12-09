@@ -54,8 +54,7 @@ def create_object_endpoint(
     )
     try:
         record = create_object(db, data=data)
-        db.commit()
-        db.refresh(record)
+        db.flush()
     except Exception:
         db.rollback()
         raise
@@ -66,6 +65,7 @@ def create_object_endpoint(
             phone = require_phone_uid(principal.user.phone, field="phone")
             write_object_placement(
                 kind="regular",
+                session=db,
                 tenant_id=str(principal.user.id),
                 account_phone_uid=phone,
                 object_id=str(record.id),
@@ -78,6 +78,7 @@ def create_object_endpoint(
             phone = require_phone_uid(principal.organisation.phone, field="phone")
             write_object_placement(
                 kind="organisation",
+                session=db,
                 tenant_id=str(principal.organisation.id),
                 account_phone_uid=phone,
                 object_id=str(record.id),
@@ -85,15 +86,17 @@ def create_object_endpoint(
                 description=payload.description,
                 language=lang,
             )
-    except GridRuleError as exc:
-        db.delete(record)
         db.commit()
+    except GridRuleError as exc:
+        db.rollback()
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=str(exc),
         ) from exc
     except Exception as exc:
-        logger.exception("B2 grid placement failed: %s", exc)
+        db.rollback()
+        logger.exception("grid placement failed: %s", exc)
+        raise HTTPException(status_code=503, detail="Could not place the record. Please try again.") from exc
 
     return record
 
