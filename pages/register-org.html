@@ -78,6 +78,7 @@
         const data = await AuthAPI.organisationSignup({
           business_name, display_name, country, phone, language: "en", password,
           state: state || null, lga: lga || null, address: address || null, email: email || null,
+          org_type: orgType,
         });
         saveSession(data);
         localStorage.setItem("reccord_org_type", orgType);

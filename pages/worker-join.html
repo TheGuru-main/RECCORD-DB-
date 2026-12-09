@@ -26,6 +26,8 @@
       </div>
       <label>Role *</label>
       <select id="role"></select>
+      <label>Department *</label>
+      <select id="department"></select>
       <label>Full name *</label>
       <input id="name" />
       <label>Phone *</label>
@@ -56,6 +58,10 @@
           data.organisation.display_name || data.organisation.business_name;
         const roleSelect = document.getElementById("role");
         const roles = data.roles || [];
+        const depts = data.departments || [];
+        document.getElementById("department").innerHTML = depts.length
+          ? depts.map(function (d) { return '<option value="' + d + '">' + d + "</option>"; }).join("")
+          : '<option value="">No departments set. Ask your admin.</option>';
         roleSelect.innerHTML = roles.length
           ? roles.map(function (r) { return '<option value="' + r.name + '">' + r.name + "</option>"; }).join("")
           : '<option value="">No roles — ask admin to create roles</option>';
@@ -82,6 +88,7 @@
       btn.disabled = true; btn.textContent = "Submitting…";
       try {
         await AuthAPI.workerRegister({
+          department: document.getElementById("department").value,
           worker_credential: currentCredential,
           worker_phone: phone,
           worker_password: password,

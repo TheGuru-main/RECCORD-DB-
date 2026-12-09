@@ -7,6 +7,8 @@ import uuid
 from dataclasses import dataclass
 
 from app.services.phone_registry_service import claim_phone
+from app.core.org_rules import normalise_department
+from app.services.department_service import department_names, require_department
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -155,6 +157,7 @@ def register_worker(
     worker_password: str,
     name: str,
     role: str,
+    department: str | None = None,
 ) -> WorkerRegistrationResult:
     """Create pending worker. No GSP Startrow."""
     worker_phone = require_phone_uid(worker_phone.strip(), field="worker_phone")
@@ -183,6 +186,13 @@ def register_worker(
     )
     if organisation_role is None:
         raise ValueError("selected role is not active for this organisation")
+    if department_names(db, organisation.id):
+        if not department:
+            raise ValueError("department is required for this organisation")
+        department = normalise_department(department)
+        require_department(db, organisation.id, department)
+    else:
+        department = None
 
     if db.scalar(select(User.id).where(User.phone == worker_phone).limit(1)):
         raise ValueError("phone number is already registered")
@@ -198,6 +208,7 @@ def register_worker(
         account_type="worker",
         organisation_id=organisation.id,
         status="pending",
+        department=department,
     )
     db.add(user)
     db.flush()

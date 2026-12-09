@@ -19,6 +19,7 @@ from app.core.authorization import require_election_host, require_host, require_
 from app.services.grid_service import write_object_placement
 from app.services.voting_service import VoterAgeRefusal, ensure_results_released
 from app.core.results import ResultsNotReleased
+from app.services.host_inbox_service import list_host_messages
 from app.models.candidate import Candidate
 from app.services.election_service import (
     add_candidate,
@@ -393,3 +394,13 @@ def close_election_endpoint(
         "closed_at": now.isoformat(),
         "results_release_at": election.results_release_at.isoformat(),
     }
+
+
+@router.get("/host/inbox")
+def host_inbox_endpoint(
+    db: Session = Depends(get_db),
+    principal: AuthenticatedPrincipal = Depends(get_current_principal),
+):
+    if principal.account_type != "host" or not principal.host_phone:
+        raise HTTPException(status_code=403, detail="Only an election host can read the inbox")
+    return {"messages": list_host_messages(db, host_phone=principal.host_phone)}

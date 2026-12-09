@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from app.services.phone_registry_service import claim_phone
 from datetime import date
 from app.core.age import REGULAR_SIGNUP_MIN_AGE, years_on
+from app.core.org_rules import validate_org_type
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -165,6 +166,7 @@ def signup_organisation(
     lga: str | None = None,
     address: str | None = None,
     email: str | None = None,
+    org_type: str | None = None,
 ) -> OrganisationSignupResult:
     business_name = business_name.strip()
     display_name = display_name.strip()
@@ -182,6 +184,7 @@ def signup_organisation(
         raise ValueError("password must not be empty")
     if email and "@" not in email:
         raise ValueError("email is not valid")
+    org_type = validate_org_type(org_type)
 
     if db.scalar(select(Organisation).where(Organisation.phone == phone).limit(1)):
         raise ValueError("organisation phone number is already registered")
@@ -198,6 +201,7 @@ def signup_organisation(
         lga=lga,
         address=address,
         email=email,
+        org_type=org_type,
         worker_id="pending",
         worker_registration_credential_hash="pending",
     )

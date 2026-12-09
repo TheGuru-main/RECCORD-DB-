@@ -72,6 +72,7 @@ class User(Base):
     state: Mapped[str | None] = mapped_column(String(64), nullable=True)
     lga: Mapped[str | None] = mapped_column(String(64), nullable=True)
     occupation: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    department: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,

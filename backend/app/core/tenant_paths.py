@@ -29,5 +29,5 @@ def media_key(tenant_prefix: str, object_id: str, filename: str) -> str:
 
 def host_election_prefix(host_phone: str, election_id: str) -> str:
     """One grid per election, owned by the host phone: no two elections share a grid."""
-    phone = "".join((host_phone or "").split())
+    phone = "+" + "".join(ch for ch in (host_phone or "") if ch.isdigit())
     return f"tenants/election-host/{phone}/elections/{election_id}"

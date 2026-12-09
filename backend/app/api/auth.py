@@ -24,6 +24,8 @@ from app.services.worker_credential_service import (
     register_worker,
 )
 
+from app.services.department_service import department_names
+
 router = APIRouter(prefix="/auth", tags=["authentication"])
 
 
@@ -55,6 +57,7 @@ class OrganisationSignupRequest(BaseModel):
     lga: str | None = None
     address: str | None = None
     email: str | None = None
+    org_type: str | None = None
 
 
 class OrganisationLoginRequest(BaseModel):
@@ -67,6 +70,7 @@ class WorkerRolesRequest(BaseModel):
 
 
 class WorkerRegisterRequest(BaseModel):
+    department: str | None = None
     worker_credential: str = Field(min_length=1)
     worker_phone: str
     worker_password: str
@@ -198,6 +202,7 @@ def organisation_signup(payload: OrganisationSignupRequest, db: Session = Depend
             lga=payload.lga,
             address=payload.address,
             email=payload.email,
+            org_type=payload.org_type,
         )
         db.commit()
         db.refresh(result.organisation)
@@ -245,6 +250,7 @@ def worker_roles(payload: WorkerRolesRequest, db: Session = Depends(get_db)):
         "account_type": "worker_registration",
         "organisation": safe_organisation(result.organisation),
         "roles": [safe_role(role) for role in result.roles],
+        "departments": department_names(db, result.organisation.id),
     }
 
 
@@ -258,6 +264,7 @@ def worker_register(payload: WorkerRegisterRequest, db: Session = Depends(get_db
             worker_password=payload.worker_password,
             name=payload.name,
             role=payload.role,
+            department=payload.department,
         )
         db.commit()
         db.refresh(result.user)

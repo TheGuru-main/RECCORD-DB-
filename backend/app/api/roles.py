@@ -14,6 +14,7 @@ from app.core.database import get_db
 from app.core.authentication import AuthenticatedPrincipal, get_current_principal
 from app.core.authorization import require_org_admin, require_org_member
 from app.services.role_service import create_role, list_roles
+from app.services.department_service import create_department, list_departments
 
 
 router = APIRouter(prefix="/roles", tags=["roles"])
@@ -76,3 +77,39 @@ def create_organisation_role(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(exc),
         ) from exc
+
+
+class CreateDepartmentRequest(BaseModel):
+    organisation_id: str
+    name: str = Field(min_length=1)
+
+
+@router.post("/departments", status_code=201)
+def create_department_endpoint(
+    payload: CreateDepartmentRequest,
+    db: Session = Depends(get_db),
+    principal: AuthenticatedPrincipal = Depends(get_current_principal),
+):
+    require_org_admin(principal, payload.organisation_id)
+    try:
+        dept = create_department(db, organisation_id=payload.organisation_id, name=payload.name)
+        db.commit()
+    except ValueError as exc:
+        db.rollback()
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"id": str(dept.id), "name": dept.name, "active": dept.active}
+
+
+@router.get("/departments/{organisation_id}")
+def list_departments_endpoint(
+    organisation_id: str,
+    db: Session = Depends(get_db),
+    principal: AuthenticatedPrincipal = Depends(get_current_principal),
+):
+    require_org_member(principal, organisation_id)
+    return {
+        "departments": [
+            {"id": str(d.id), "name": d.name, "active": d.active}
+            for d in list_departments(db, organisation_id=organisation_id)
+        ]
+    }
