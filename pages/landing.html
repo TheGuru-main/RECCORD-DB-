@@ -5,6 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>RECCORD DB</title>
   <link rel="stylesheet" href="/css/style.css" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <meta name="theme-color" content="#0a0c0f" />
+  <link rel="apple-touch-icon" href="/assets/icons/icon-192.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="RECCORD" />
+  <script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js");</script>
   <script src="/js/shell.js"></script>
   <style>
     :root {
@@ -126,6 +132,14 @@
       </div>
     </section>
 
+    <section>
+      <h4>Install</h4>
+      <h2>Add RECCORD to your phone.</h2>
+      <p>Install RECCORD on your home screen for one-tap access, full screen, and a shell that loads even with a weak connection.</p>
+      <div class="cta-row">
+        <button class="btn primary" type="button" id="installBtn" hidden>Install RECCORD</button>
+      </div>
+    </section>
     <p class="footer-note">RECCORD DB · Your phone number is your identity. Age limits apply: 16 to create a regular account, and 16 or 18 to vote depending on the election.</p>
   </main>
 
@@ -175,6 +189,22 @@
       paint();
       restart();
     }
+    var deferredPrompt = null;
+    window.addEventListener("beforeinstallprompt", function (e) {
+      e.preventDefault();
+      deferredPrompt = e;
+      document.getElementById("installBtn").hidden = false;
+    });
+    document.getElementById("installBtn").addEventListener("click", async function () {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      this.hidden = true;
+    });
+    window.addEventListener("appinstalled", function () {
+      document.getElementById("installBtn").hidden = true;
+    });
     var CARD_STYLES = [
       ["#0d2b35", "radial-gradient(rgba(34,211,238,.25) 1px, transparent 1px) 0 0/16px 16px"],
       ["#2a1f08", "repeating-linear-gradient(45deg, rgba(251,191,36,.16) 0 2px, transparent 2px 14px)"],

@@ -75,6 +75,20 @@ if (FRONTEND_ROOT / "assets").is_dir():
     app.mount("/assets", StaticFiles(directory=str(FRONTEND_ROOT / "assets")), name="assets")
 
 
+@app.get("/sw.js")
+def service_worker():
+    return FileResponse(
+        FRONTEND_ROOT / "sw.js",
+        media_type="application/javascript",
+        headers={"Service-Worker-Allowed": "/", "Cache-Control": "no-cache"},
+    )
+
+
+@app.get("/manifest.webmanifest")
+def web_manifest():
+    return FileResponse(FRONTEND_ROOT / "manifest.webmanifest", media_type="application/manifest+json")
+
+
 @app.get("/")
 def serve_index():
     index = FRONTEND_ROOT / "index.html"
