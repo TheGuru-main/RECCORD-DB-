@@ -175,6 +175,25 @@
       paint();
       restart();
     }
+    var CARD_STYLES = [
+      ["#0d2b35", "radial-gradient(rgba(34,211,238,.25) 1px, transparent 1px) 0 0/16px 16px"],
+      ["#2a1f08", "repeating-linear-gradient(45deg, rgba(251,191,36,.16) 0 2px, transparent 2px 14px)"],
+      ["#1d1440", "repeating-radial-gradient(circle at 0 0, rgba(167,139,250,.18) 0 2px, transparent 2px 18px)"],
+      ["#0b2a20", "linear-gradient(rgba(52,211,153,.15) 1px, transparent 1px) 0 0/20px 20px, linear-gradient(90deg, rgba(52,211,153,.15) 1px, transparent 1px) 0 0/20px 20px"],
+      ["#2c1219", "repeating-linear-gradient(0deg, rgba(251,113,133,.16) 0 1px, transparent 1px 12px)"],
+      ["#0c2233", "repeating-linear-gradient(135deg, rgba(56,189,248,.16) 0 2px, transparent 2px 20px)"],
+      ["#2b1708", "radial-gradient(rgba(251,146,60,.28) 1.5px, transparent 1.5px) 0 0/18px 18px"],
+      ["#1b2409", "repeating-linear-gradient(90deg, rgba(163,230,53,.14) 0 1px, transparent 1px 10px)"],
+      ["#171a3a", "repeating-radial-gradient(circle at 100% 100%, rgba(129,140,248,.18) 0 2px, transparent 2px 16px)"],
+      ["#062b2b", "repeating-linear-gradient(60deg, rgba(45,212,191,.14) 0 2px, transparent 2px 16px)"],
+      ["#2a0f27", "radial-gradient(rgba(232,121,249,.22) 1px, transparent 1px) 0 0/14px 14px"],
+      ["#2a2508", "repeating-linear-gradient(-45deg, rgba(250,204,21,.14) 0 2px, transparent 2px 14px)"],
+      ["#161c24", "repeating-radial-gradient(circle at 0 50%, rgba(148,163,184,.16) 0 2px, transparent 2px 20px)"]
+    ];
+    document.querySelectorAll(".face, .org-face").forEach(function (el, i) {
+      var s = CARD_STYLES[i % CARD_STYLES.length];
+      el.style.background = s[1] + ", " + s[0];
+    });
     document.querySelectorAll(".car").forEach(initCarousel);
   </script>
 </body>

@@ -4,101 +4,123 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Lookup — RECCORD DB</title>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
   <link rel="stylesheet" href="/css/style.css" />
-  <style>
-    .desc-box {
-      margin-top: 0.35rem; padding: 0.55rem 0.65rem; border-radius: 8px;
-      background: rgba(0,0,0,0.25); font-size: 0.85rem; white-space: pre-wrap;
-    }
-  </style>
+  <script src="/js/shell.js"></script>
 </head>
 <body>
   <header class="app-header">
-    <button class="menu-btn" onclick="openDrawer()"><i class="fa fa-bars"></i></button>
-    <span class="title">Lookup</span>
-    <span class="user-label" id="headerName"></span>
+    <button class="menu-btn" onclick="openDrawer()" aria-label="Menu">☰</button>
+    <span class="user-label" id="headerName">—</span>
   </header>
   <div class="drawer-overlay" id="drawerOverlay" onclick="closeDrawer()"></div>
-  <aside class="side-drawer" id="sideDrawer">
-    <a href="/pages/home.html">Workspace</a>
-    <a href="/pages/lookup.html" class="active">Lookup</a>
-    <a href="/pages/records.html">Records</a>
-    <a href="/pages/profile.html">Profile</a>
-    <a href="/pages/org-dashboard.html" id="dashLink" style="display:none;">Dashboard</a>
-    <a href="#" onclick="logout()" style="color:#fecaca;">Logout</a>
-  </aside>
+  <aside class="side-drawer" id="sideDrawer"></aside>
 
   <div class="page with-chrome">
-    <p style="font-size:0.9rem;opacity:0.85;">Search by object name within your tenant (phone-scoped grid data).</p>
-    <input id="q" type="search" placeholder="Type object name…" oninput="filter()" />
-    <div id="list" style="margin-top:1rem;"></div>
+    <h2>Lookup</h2>
+    <p style="opacity:0.85;font-size:0.9rem;">Search your grid. Exact finds the same name; prefix finds names that start with it; fuzzy allows typos.</p>
+    <input id="q" placeholder="Name to find" maxlength="120" />
+    <label>Match</label>
+    <select id="mode">
+      <option value="exact">Exact</option>
+      <option value="prefix">Prefix</option>
+      <option value="fuzzy">Fuzzy</option>
+    </select>
+    <label>Language board</label>
+    <select id="language">
+      <option value="en">English</option>
+      <option value="fr">French</option>
+      <option value="es">Spanish</option>
+      <option value="pt">Portuguese</option>
+      <option value="de">German</option>
+      <option value="it">Italian</option>
+      <option value="nl">Dutch</option>
+      <option value="tr">Turkish</option>
+      <option value="sw">Swahili</option>
+      <option value="yo">Yoruba</option>
+      <option value="ha">Hausa</option>
+      <option value="ig">Igbo</option>
+      <option value="ru">Russian</option>
+      <option value="el">Greek</option>
+      <option value="ar">Arabic</option>
+    </select>
+    <label>Show results on face</label>
+    <select id="face"></select>
+    <button class="btn primary" type="button" id="go" style="width:100%;margin-top:0.6rem;">Search</button>
+    <p id="summary" style="opacity:0.85;font-size:0.9rem;"></p>
+    <div id="results" style="display:grid;gap:0.6rem;margin-top:0.6rem;"></div>
     <p class="err" id="error"></p>
   </div>
 
-  <nav class="bottom-nav">
-    <a href="/pages/home.html"><i class="fa fa-home"></i>Home</a>
-    <a href="/pages/lookup.html" class="active"><i class="fa fa-search"></i>Lookup</a>
-    <a href="/pages/messages.html"><i class="fa fa-comments"></i>Messages</a>
-    <a href="/pages/records.html"><i class="fa fa-folder-open"></i>Records</a>
-    <a href="/pages/profile.html"><i class="fa fa-user"></i>Me</a>
-  </nav>
-
   <script src="/js/api.js"></script>
-  <script src="/js/shell.js"></script>
   <script>
-    if (!requireAuth()) throw new Error("auth");
-    document.getElementById("headerName").textContent = getDisplayName();
-    if ((localStorage.getItem("reccord_account_type") || "") === "organisation") {
-      document.getElementById("dashLink").style.display = "block";
-    }
+    if (requireAuth()) {
+      const kind = localStorage.getItem("reccord_account_type") || "";
+      const user = JSON.parse(localStorage.getItem("reccord_user") || "null") || {};
+      renderDrawerFor(kind);
+      document.getElementById("headerName").textContent = user.name || "";
 
-    let all = [];
-    function escapeHtml(s) {
-      return String(s || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
-    }
+      const faceSel = document.getElementById("face");
+      const none = document.createElement("option");
+      none.value = ""; none.textContent = "No face (logical cells)";
+      faceSel.appendChild(none);
+      api("/grid/faces").then(function (f) {
+        (f.presets || []).forEach(function (p) {
+          const o = document.createElement("option");
+          o.value = p[0] + "x" + p[1]; o.textContent = p[0] + " × " + p[1];
+          faceSel.appendChild(o);
+        });
+      }).catch(function () {});
 
-    async function load() {
-      try {
-        const meta = await GridAPI.getMine();
-        all = meta.placements || [];
-        filter();
-      } catch (e) {
-        document.getElementById("error").textContent = e.message;
+      function showError(e) { document.getElementById("error").textContent = e.message; }
+
+      function resultCard(h) {
+        const box = document.createElement("div");
+        box.className = "card";
+        const lines = [
+          h.name,
+          h.description || "",
+          "cell row " + h.cell.row + ", col " + h.cell.col + (h.face ? " · face row " + h.face.row + ", col " + h.face.col : ""),
+          "revision " + h.revision + (h.marker ? " · " + h.marker : "")
+        ];
+        lines.forEach(function (t, i) {
+          if (!t) return;
+          const p = document.createElement("p");
+          p.style.margin = "0.15rem 0";
+          p.style.fontWeight = i === 0 ? "600" : "400";
+          p.textContent = t;
+          box.appendChild(p);
+        });
+        return box;
       }
-    }
 
-    function filter() {
-      const q = (document.getElementById("q").value || "").trim().toLowerCase();
-      const rows = !q
-        ? all
-        : all.filter(function (p) {
-            return String(p.object_name || "").toLowerCase().indexOf(q) !== -1
-              || String(p.description || "").toLowerCase().indexOf(q) !== -1;
-          });
-      const list = document.getElementById("list");
-      if (!rows.length) {
-        list.innerHTML = '<div class="card"><p style="margin:0;opacity:0.85;">No matches</p></div>';
-        return;
-      }
-      list.innerHTML = rows.map(function (p) {
-        const desc = p.description || "";
-        return (
-          '<div class="card" style="cursor:pointer;" onclick="openRec(\'' +
-          escapeHtml(p.object_id) + '\',\'' + escapeHtml(p.object_name) + '\')">' +
-          "<strong>" + escapeHtml(p.object_name) + "</strong>" +
-          (desc ? '<div class="desc-box">' + escapeHtml(desc) + "</div>" : "") +
-          "</div>"
-        );
-      }).join("");
+      document.getElementById("go").onclick = async function () {
+        const q = document.getElementById("q").value.trim();
+        const out = document.getElementById("results");
+        const summary = document.getElementById("summary");
+        document.getElementById("error").textContent = "";
+        out.innerHTML = "";
+        if (!q) { summary.textContent = "Type a name to find."; return; }
+        const params = new URLSearchParams({
+          q: q,
+          mode: document.getElementById("mode").value,
+          language: document.getElementById("language").value,
+          rings: "1"
+        });
+        const face = faceSel.value;
+        if (face) params.set("face", face);
+        try {
+          const data = await api("/grid/lookup?" + params.toString());
+          summary.textContent = data.hits.length + " match(es) · " + data.cells_checked + " cells checked";
+          if (!data.hits.length) {
+            const p = document.createElement("p");
+            p.textContent = "No matches.";
+            out.appendChild(p);
+            return;
+          }
+          data.hits.forEach(function (h) { out.appendChild(resultCard(h)); });
+        } catch (e) { showError(e); }
+      };
     }
-
-    function openRec(id, name) {
-      sessionStorage.setItem("detail_object_id", id);
-      sessionStorage.setItem("detail_placement", JSON.stringify({ object_id: id, object_name: name }));
-      window.location.href = "/pages/commit-detail.html";
-    }
-    load();
   </script>
 </body>
 </html>

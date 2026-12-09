@@ -11,7 +11,9 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.grid_face import FACE_PRESETS
 from app.services import grid_face_service
-from app.services.grid_service import GridRuleError, get_tenant_grid_meta, set_access_rule
+from app.services.grid_service import GridRuleError, _tenant_prefix, get_tenant_grid_meta, set_access_rule
+from app.services.lookup_service import run_lookup
+from app.core.lookup import MODES
 
 router = APIRouter(prefix="/grid", tags=["grid"])
 
@@ -122,3 +124,42 @@ def put_grid_face(
         db.rollback()
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return {"faces": grid_face_service.get_faces(db, instance_id=inst.id)}
+
+
+@router.get("/lookup")
+def grid_lookup(
+    q: str,
+    mode: str = "exact",
+    language: str = "en",
+    face: str | None = None,
+    rings: int = 0,
+    principal: AuthenticatedPrincipal = Depends(get_current_principal),
+    db: Session = Depends(get_db),
+):
+    query = " ".join(q.split())
+    if not query or len(query) > 120:
+        raise HTTPException(status_code=400, detail="query must be 1 to 120 characters")
+    if mode not in MODES:
+        raise HTTPException(status_code=400, detail="mode must be exact, prefix or fuzzy")
+    if rings < 0 or rings > 2:
+        raise HTTPException(status_code=400, detail="rings must be 0 to 2")
+    face_pair = None
+    if face:
+        try:
+            cols, rows = (int(x) for x in face.lower().split("x"))
+        except ValueError:
+            raise HTTPException(status_code=400, detail="face must look like 5x12") from None
+        if (cols, rows) not in FACE_PRESETS:
+            raise HTTPException(status_code=400, detail="face must be one of the presets")
+        face_pair = (cols, rows)
+    kind, tenant_id, _owner = _tenant_for(principal)
+    tenant_key = _tenant_prefix(kind, str(tenant_id))
+    return run_lookup(
+        db,
+        tenant_key=tenant_key,
+        query=query,
+        language=language,
+        mode=mode,
+        face=face_pair,
+        rings=rings,
+    )
