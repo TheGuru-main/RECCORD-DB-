@@ -1,15 +1,8 @@
-"""
-Per-tenant object placement on B2 — GSP object Startrow only.
+"""Per-tenant object placement.
 
-Each tenant instance (org, regular user, or election host) has one grid.
-The instance's access rule is chosen at creation and locked after the first write:
-
-  immutable   one entry per name+phone per grid; nothing can be changed.
-  append_only entries are never overwritten or deleted; an edit is a new entry
-              that links to the original and carries APPEND_MARKER.
-  mutable     an entry is overwritten in place; each change is timestamped.
-
-Cells hold a list of entries (oldest first). Signup placement is separate.
+Grid state (instance rules, cells, latest-per-key) lives in PostgreSQL. Each write
+locks the instance row (SELECT ... FOR UPDATE), so concurrent writes serialise and
+no write can overwrite another. B2 keeps the replica blobs.
 """
 
 from __future__ import annotations
@@ -17,15 +10,27 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any, Literal
 
+from sqlalchemy import delete, select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.orm import Session
+
+from app.core.database import SessionLocal
 from app.core.gsp import GRID_COLS, GRID_ROWS, place_vote
+from app.core.grid_rules import (
+    ACCESS_RULES,
+    APPEND_MARKER,
+    DEFAULT_ACCESS_RULE,
+    GridRuleError,
+    decide_write,
+)
 from app.core.tenant_paths import (
-    grid_meta_key,
     host_election_prefix,
     organisation_prefix,
     placement_key,
     regular_prefix,
     replica_key,
 )
+from app.models.grid import GridEntry, GridInstance, GridKey
 from app.services.b2_service import b2_service
 from app.services.placement_service import (
     place_organisation_object,
@@ -33,13 +38,11 @@ from app.services.placement_service import (
 )
 
 TenantKind = Literal["regular", "organisation", "host"]
-ACCESS_RULES = ("immutable", "append_only", "mutable")
-DEFAULT_ACCESS_RULE = "append_only"
-APPEND_MARKER = "((_ /text/_))"
 
-
-class GridRuleError(ValueError):
-    """Raised when a write breaks the instance's access rule."""
+__all__ = [
+    "ACCESS_RULES", "APPEND_MARKER", "DEFAULT_ACCESS_RULE", "GridRuleError",
+    "write_object_placement", "get_tenant_grid_meta", "set_access_rule",
+]
 
 
 def _tenant_prefix(kind: TenantKind, tenant_id: str, host_phone: str | None = None) -> str:
@@ -52,12 +55,50 @@ def _tenant_prefix(kind: TenantKind, tenant_id: str, host_phone: str | None = No
     return organisation_prefix(tenant_id)
 
 
-def _normalise_cells(cells: dict[str, Any]) -> dict[str, list[dict[str, Any]]]:
-    """Older grids stored one dict per cell. Read them as one-entry lists."""
-    out: dict[str, list[dict[str, Any]]] = {}
-    for idx, value in cells.items():
-        out[idx] = [value] if isinstance(value, dict) else list(value or [])
-    return out
+def _open(session: Session | None) -> tuple[Session, bool]:
+    if session is not None:
+        return session, False
+    return SessionLocal(), True
+
+
+def _ensure_instance(db: Session, *, kind: str, tenant_id: str, prefix: str, rule: str | None) -> GridInstance:
+    db.execute(
+        pg_insert(GridInstance)
+        .values(
+            tenant_key=prefix,
+            kind=kind,
+            tenant_id=str(tenant_id),
+            rows=GRID_ROWS,
+            cols=GRID_COLS,
+            placement_version=3,
+            access_rule=rule or DEFAULT_ACCESS_RULE,
+            access_locked=False,
+            rule_changes=[],
+        )
+        .on_conflict_do_nothing(index_elements=["tenant_key"])
+    )
+    inst = db.execute(
+        select(GridInstance).where(GridInstance.tenant_key == prefix).with_for_update()
+    ).scalar_one()
+    if inst.cols != GRID_COLS or inst.placement_version != 3:
+        raise RuntimeError("Grid was placed with an older layout; run the grid migration before writing.")
+    return inst
+
+
+def _entry_dict(e: GridEntry) -> dict[str, Any]:
+    return {
+        "placement_id": e.placement_id,
+        "object_id": e.object_id,
+        "object_name": e.object_name,
+        "description": e.description,
+        "replica_k": e.replica_k,
+        "start_row": e.start_row,
+        "start_col": e.start_col,
+        "revision": e.revision,
+        "parent_placement_id": e.parent_placement_id,
+        "marker": e.marker,
+        "created_at": e.created_at.isoformat() if e.created_at else None,
+    }
 
 
 def write_object_placement(
@@ -72,13 +113,12 @@ def write_object_placement(
     access_rule: str | None = None,
     parent_placement_id: str | None = None,
     host_phone: str | None = None,
+    session: Session | None = None,
 ) -> dict[str, Any]:
-    """
-    Object placement only.
-    account_phone_uid:
-      regular -> user phone
-      organisation -> organisation phone (never worker personal phone for grid uID)
-    access_rule is used only when the instance is created; afterwards the stored rule applies.
+    """Place an object (or a vote's roll status) on the tenant grid.
+
+    With no session, the write commits on its own. With a session, the caller
+    commits or rolls back with the rest of its transaction.
     """
     if access_rule is not None and access_rule not in ACCESS_RULES:
         raise GridRuleError(f"unknown access rule: {access_rule}")
@@ -86,80 +126,70 @@ def write_object_placement(
     if kind == "host":
         gsp = place_vote(voter_name=object_name, voter_phone=account_phone_uid, language=language)
     elif kind == "regular":
-        gsp = place_regular_object(
-            user_phone_uid=account_phone_uid,
-            object_name=object_name,
-            language=language,
-        )
+        gsp = place_regular_object(user_phone_uid=account_phone_uid, object_name=object_name, language=language)
     else:
-        gsp = place_organisation_object(
-            organisation_phone_uid=account_phone_uid,
-            object_name=object_name,
-            language=language,
-        )
+        gsp = place_organisation_object(organisation_phone_uid=account_phone_uid, object_name=object_name, language=language)
 
     prefix = _tenant_prefix(kind, tenant_id, host_phone)
-    now = datetime.now(timezone.utc).isoformat()
+    db, own = _open(session)
+    try:
+        inst = _ensure_instance(db, kind=kind, tenant_id=tenant_id, prefix=prefix, rule=access_rule)
+        if inst.access_locked and access_rule is not None and access_rule != inst.access_rule:
+            raise GridRuleError(f"access rule is locked to '{inst.access_rule}' for this instance")
 
-    meta = b2_service.get_json(grid_meta_key(prefix))
-    if meta is None:
-        meta = {
-            "tenant_kind": kind,
-            "tenant_id": tenant_id,
-            "rows": GRID_ROWS,
-            "cols": GRID_COLS,
-            "placement_version": 3,
-            "access_rule": access_rule or DEFAULT_ACCESS_RULE,
-            "access_locked": False,
-            "keys": {},
-            "cells": {},
-            "placements": [],
-            "updated_at": None,
-        }
-    if meta.get("cells") and meta.get("placement_version", 2) != 3:
-        raise RuntimeError("Grid was placed with placement version 2 (D = 8); run the grid migration before writing.")
-    if meta.get("cells") and meta.get("cols") not in (None, GRID_COLS):
-        raise RuntimeError(
-            "Grid layout changed from the legacy width; run the grid migration before writing objects."
-        )
-    if meta.get("access_locked") and access_rule is not None and access_rule != meta.get("access_rule"):
-        raise GridRuleError(
-            f"access rule is locked to '{meta.get('access_rule')}' for this instance"
-        )
+        key_row = db.get(GridKey, (inst.id, gsp.key))
+        existing_pid = key_row.placement_id if key_row else None
+        prior_revision = key_row.revision if key_row else 1
 
-    rule = meta.get("access_rule", DEFAULT_ACCESS_RULE)
-    keys: dict[str, str] = meta.setdefault("keys", {})
-    existing_pid = keys.get(gsp.key)
+        decision = decide_write(inst.access_rule, existing_pid, parent_placement_id, object_id, prior_revision)
+        placement_id = decision["placement_id"]
+        revision = decision["revision"]
+        parent = decision["parent"]
+        marker = decision["marker"]
+        now = datetime.now(timezone.utc)
 
-    placement_id = str(object_id)
-    revision = 1
-    parent = None
-    marker = None
-
-    if rule == "immutable":
-        if existing_pid:
-            raise GridRuleError("immutable: this name and phone are already placed in this grid")
-        if parent_placement_id:
-            raise GridRuleError("immutable: entries cannot be edited")
-
-    elif rule == "append_only":
-        if existing_pid and not parent_placement_id:
-            raise GridRuleError("append_only: an edit must link to the current placement")
-        if parent_placement_id:
-            if parent_placement_id != existing_pid:
-                raise GridRuleError("append_only: parent must be the current placement")
-            prior = next(
-                (e for e in meta.get("placements", []) if e.get("placement_id") == existing_pid),
-                None,
+        if inst.access_rule == "mutable" and existing_pid:
+            db.execute(
+                delete(GridEntry).where(
+                    GridEntry.instance_id == inst.id,
+                    GridEntry.placement_id == placement_id,
+                )
             )
-            revision = int((prior or {}).get("revision", 1)) + 1
-            parent = existing_pid
-            marker = APPEND_MARKER
 
-    elif rule == "mutable":
-        if existing_pid:
-            placement_id = existing_pid
-            revision = int(meta.get("revisions", {}).get(existing_pid, 1)) + 1
+        for k, row, col in gsp.splits:
+            db.add(GridEntry(
+                instance_id=inst.id,
+                cell_index=(row - 1) * GRID_COLS + col,
+                replica_k=k,
+                placement_id=placement_id,
+                object_id=str(object_id),
+                object_name=object_name,
+                description=description or "",
+                revision=revision,
+                parent_placement_id=parent,
+                marker=marker,
+                start_row=row,
+                start_col=col,
+                created_at=now,
+            ))
+
+        if key_row is None:
+            db.add(GridKey(instance_id=inst.id, gsp_key=gsp.key, placement_id=placement_id, revision=revision))
+        else:
+            key_row.placement_id = placement_id
+            key_row.revision = revision
+
+        inst.access_locked = True
+        inst.updated_at = now
+        if own:
+            db.commit()
+    except Exception:
+        if own:
+            db.rollback()
+        raise
+    finally:
+        if own:
+            db.close()
 
     record = {
         "placement_id": placement_id,
@@ -179,127 +209,97 @@ def write_object_placement(
         "splits": [{"k": k, "row": row, "col": col} for k, row, col in gsp.splits],
         "account_type": gsp.account_type,
         "account_uid": gsp.account_uid,
-        "access_rule": rule,
+        "access_rule": inst.access_rule,
         "revision": revision,
         "parent_placement_id": parent,
         "marker": marker,
-        "created_at": now,
-        "updated_at": now,
+        "created_at": now.isoformat(),
+        "updated_at": now.isoformat(),
     }
-
-    b2_service.put_json(placement_key(prefix, placement_id), record)
-    for k, row, col in gsp.splits[1:]:
-        b2_service.put_json(
-            replica_key(prefix, placement_id, k),
-            {**record, "replica_k": k, "row": row, "col": col},
-        )
-
-    cells = _normalise_cells(meta.get("cells") or {})
-    if rule == "mutable" and existing_pid:
-        for idx in list(cells):
-            kept = [e for e in cells[idx] if e.get("placement_id") != placement_id]
-            if kept:
-                cells[idx] = kept
-            else:
-                del cells[idx]
-
-    entry_base = {
-        "placement_id": placement_id,
-        "object_id": str(object_id),
-        "object_name": object_name,
-        "description": description or "",
-        "revision": revision,
-        "parent_placement_id": parent,
-        "marker": marker,
-        "created_at": now,
-        "updated_at": now,
-    }
-    for k, row, col in gsp.splits:
-        idx = str((row - 1) * GRID_COLS + col)
-        cells.setdefault(idx, []).append(
-            {**entry_base, "replica_k": k, "start_row": row, "start_col": col}
-        )
-    meta["cells"] = cells
-
-    keys[gsp.key] = placement_id
-    meta.setdefault("revisions", {})[placement_id] = revision
-    meta["access_locked"] = True
-    meta["rows"] = GRID_ROWS
-    meta["cols"] = GRID_COLS
-    meta["placement_version"] = 3
-
-    entries = [e for e in meta.get("placements", []) if e.get("placement_id") != placement_id]
-    entries.insert(0, {
-        "placement_id": placement_id,
-        "object_id": str(object_id),
-        "object_name": object_name,
-        "description": description or "",
-        "start_row": gsp.start_row,
-        "start_col": gsp.start_col,
-        "cell_index": gsp.cell_index,
-        "revision": revision,
-        "parent_placement_id": parent,
-        "marker": marker,
-        "created_at": now,
-    })
-    meta["placements"] = entries[:500]
-    meta["updated_at"] = now
-    b2_service.put_json(grid_meta_key(prefix), meta)
+    try:
+        b2_service.put_json(placement_key(prefix, placement_id), record)
+        for k, row, col in gsp.splits[1:]:
+            b2_service.put_json(
+                replica_key(prefix, placement_id, k),
+                {**record, "replica_k": k, "row": row, "col": col},
+            )
+    except Exception:
+        pass  # B2 blobs are a copy; the database holds the authoritative state
     return record
 
 
-def get_tenant_grid_meta(*, kind: TenantKind, tenant_id: str) -> dict[str, Any]:
+def get_tenant_grid_meta(*, kind: TenantKind, tenant_id: str, session: Session | None = None) -> dict[str, Any]:
     prefix = _tenant_prefix(kind, tenant_id)
-    meta = b2_service.get_json(grid_meta_key(prefix))
-    if meta is None:
+    db, own = _open(session)
+    try:
+        inst = db.execute(select(GridInstance).where(GridInstance.tenant_key == prefix)).scalar_one_or_none()
+        if inst is None:
+            return {
+                "tenant_kind": kind,
+                "tenant_id": tenant_id,
+                "rows": GRID_ROWS,
+                "cols": GRID_COLS,
+                "access_rule": DEFAULT_ACCESS_RULE,
+                "access_locked": False,
+                "cells": {},
+                "placements": [],
+                "updated_at": None,
+                "storage": "database",
+            }
+        entries = db.execute(
+            select(GridEntry).where(GridEntry.instance_id == inst.id).order_by(GridEntry.created_at)
+        ).scalars().all()
+        cells: dict[str, list[dict[str, Any]]] = {}
+        for e in entries:
+            cells.setdefault(str(e.cell_index), []).append(_entry_dict(e))
+        placements = [_entry_dict(e) for e in reversed(entries) if e.replica_k == 0][:500]
         return {
             "tenant_kind": kind,
             "tenant_id": tenant_id,
-            "rows": GRID_ROWS,
-            "cols": GRID_COLS,
-            "access_rule": DEFAULT_ACCESS_RULE,
-            "access_locked": False,
-            "cells": {},
-            "placements": [],
-            "updated_at": None,
-            "storage": "b2" if b2_service.enabled else "disabled",
+            "rows": inst.rows,
+            "cols": inst.cols,
+            "placement_version": inst.placement_version,
+            "access_rule": inst.access_rule,
+            "access_locked": inst.access_locked,
+            "rule_changes": inst.rule_changes,
+            "cells": cells,
+            "placements": placements,
+            "updated_at": inst.updated_at.isoformat() if inst.updated_at else None,
+            "storage": "database",
         }
-    meta["rows"] = GRID_ROWS
-    meta["cols"] = GRID_COLS
-    meta["cells"] = _normalise_cells(meta.get("cells") or {})
-    meta["storage"] = "b2" if b2_service.enabled else "disabled"
-    return meta
+    finally:
+        if own:
+            db.close()
 
 
-def set_access_rule(*, kind: TenantKind, tenant_id: str, access_rule: str) -> dict[str, Any]:
-    """Admin exception to locking: change an instance's access rule and record the change."""
+def set_access_rule(*, kind: TenantKind, tenant_id: str, access_rule: str, session: Session | None = None) -> dict[str, Any]:
+    """Set an instance's rule. Before the first write it is a creation-time choice.
+    After the first write it is the admin exception to locking, and each change is recorded."""
     if access_rule not in ACCESS_RULES:
         raise GridRuleError(f"unknown access rule: {access_rule}")
     prefix = _tenant_prefix(kind, tenant_id)
-    now = datetime.now(timezone.utc).isoformat()
-    meta = b2_service.get_json(grid_meta_key(prefix))
-    if meta is None:
-        meta = {
-            "tenant_kind": kind,
-            "tenant_id": tenant_id,
-            "rows": GRID_ROWS,
-            "cols": GRID_COLS,
-            "placement_version": 3,
-            "access_rule": access_rule,
-            "access_locked": False,
-            "keys": {},
-            "cells": {},
-            "placements": [],
-            "updated_at": None,
-        }
-        b2_service.put_json(grid_meta_key(prefix), meta)
-        return {"access_rule": access_rule, "previous": None}
-    previous = meta.get("access_rule", DEFAULT_ACCESS_RULE)
-    if previous == access_rule:
+    db, own = _open(session)
+    try:
+        inst = _ensure_instance(db, kind=kind, tenant_id=tenant_id, prefix=prefix, rule=access_rule)
+        previous = inst.access_rule
+        if previous == access_rule:
+            if own:
+                db.commit()
+            return {"access_rule": access_rule, "previous": previous}
+        now = datetime.now(timezone.utc)
+        if inst.access_locked:
+            inst.rule_changes = list(inst.rule_changes or []) + [
+                {"from": previous, "to": access_rule, "at": now.isoformat()}
+            ]
+        inst.access_rule = access_rule
+        inst.updated_at = now
+        if own:
+            db.commit()
         return {"access_rule": access_rule, "previous": previous}
-    meta["access_rule"] = access_rule
-    meta["access_locked"] = True
-    meta.setdefault("rule_changes", []).append({"from": previous, "to": access_rule, "at": now})
-    meta["updated_at"] = now
-    b2_service.put_json(grid_meta_key(prefix), meta)
-    return {"access_rule": access_rule, "previous": previous}
+    except Exception:
+        if own:
+            db.rollback()
+        raise
+    finally:
+        if own:
+            db.close()

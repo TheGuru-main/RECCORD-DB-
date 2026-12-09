@@ -156,6 +156,7 @@ def cast_vote(db: Session, *, voter_id: str, candidate_id: str) -> Vote:
         object_id=str(voter.id),
         object_name=voter.full_name,
         description="roll: voted",
+        session=db,
     )
     vote.receipt_secret = receipt_secret  # returned once to the voter, never stored
     return vote
