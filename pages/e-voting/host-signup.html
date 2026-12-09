@@ -40,10 +40,12 @@
       btn.disabled = true;
       err.textContent = "";
       try {
-        await api("/hosts/register", {
+        const hostReg = await api("/hosts/register", {
           method: "POST",
           body: { host_phone, host_name, password, identity_number }
         });
+        localStorage.setItem("reccord_token", hostReg.access_token || "");
+        localStorage.setItem("reccord_account_type", "host");
         localStorage.setItem("evote_host_phone", host_phone);
         localStorage.setItem("evote_host_name", host_name);
         localStorage.setItem("evote_host_identity", identity_number);

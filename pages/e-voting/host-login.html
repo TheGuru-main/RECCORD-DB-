@@ -37,6 +37,8 @@
         localStorage.setItem("evote_host_phone", data.host_phone);
         localStorage.setItem("evote_host_name", data.host_name || "");
         if (data.identity_number) localStorage.setItem("evote_host_identity", data.identity_number);
+        localStorage.setItem("reccord_token", data.access_token || "");
+        localStorage.setItem("reccord_account_type", "host");
         sessionStorage.setItem("hostPhone", data.host_phone);
         sessionStorage.setItem("hostName", data.host_name || "");
         window.location.href = "/pages/e-voting/host-dashboard.html";

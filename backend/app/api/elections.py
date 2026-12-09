@@ -18,7 +18,7 @@ from app.core.authentication import AuthenticatedPrincipal, get_current_principa
 from app.core.authorization import require_election_host, require_host, require_voter_election_host
 from app.services.grid_service import write_object_placement
 from app.services.voting_service import VoterAgeRefusal, ensure_results_released
-from app.core.results import ResultsNotReleased
+from app.core.results import ResultsNotReleased, is_results_released
 from app.services.host_inbox_service import list_host_messages
 from app.models.candidate import Candidate
 from app.services.election_service import (
@@ -404,3 +404,22 @@ def host_inbox_endpoint(
     if principal.account_type != "host" or not principal.host_phone:
         raise HTTPException(status_code=403, detail="Only an election host can read the inbox")
     return {"messages": list_host_messages(db, host_phone=principal.host_phone)}
+
+
+@router.get("/{election_id}/status")
+def election_status_endpoint(election_id: str, db: Session = Depends(get_db)):
+    """Public: status, end time, and when results release. No tallies."""
+    try:
+        eid = UUID(str(election_id))
+    except ValueError:
+        raise HTTPException(status_code=404, detail="election not found") from None
+    election = db.get(Election, eid)
+    if election is None:
+        raise HTTPException(status_code=404, detail="election not found")
+    released = is_results_released(election.status, election.ends_at, release_at=election.results_release_at)
+    return {
+        "status": election.status,
+        "ends_at": election.ends_at.isoformat() if election.ends_at else None,
+        "results_release_at": election.results_release_at.isoformat() if election.results_release_at else None,
+        "results_released": released,
+    }

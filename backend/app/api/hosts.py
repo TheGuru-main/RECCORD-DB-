@@ -39,7 +39,8 @@ def host_register(payload: HostRegisterRequest, db: Session = Depends(get_db)):
             identity_number=payload.identity_number,
         )
         db.commit()
-        return result
+        token = create_access_token(subject=canonical_phone(payload.host_phone), account_type="host")
+        return {**result, "access_token": token, "token_type": "bearer"}
     except ValueError as exc:
         db.rollback()
         raise HTTPException(status_code=400, detail=str(exc)) from exc

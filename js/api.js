@@ -154,6 +154,12 @@ const ElectionsAPI = {
   },
   getVoter(voterId) {
     return api("/elections/voters/" + voterId);
+  },
+  status(id) {
+    return api("/elections/" + id + "/status");
+  },
+  close(id, countdownMinutes) {
+    return api("/elections/" + id + "/close", { method: "POST", body: { countdown_minutes: countdownMinutes } });
   }
 };
 

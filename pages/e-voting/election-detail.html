@@ -35,6 +35,16 @@
       <button class="btn clay" type="button" onclick="copyCred()">Copy Election ID</button>
     </div>
 
+    <h3 style="font-size:1rem;">Voting status</h3>
+    <div class="card" id="statusCard">
+      <p style="margin:0;" id="statusText">Loading…</p>
+      <p style="margin:0.4rem 0 0;font-size:1.1rem;" id="countdown"></p>
+      <div id="closeBox" style="display:none;margin-top:0.6rem;">
+        <label style="font-size:0.85rem;">Results countdown (minutes)</label>
+        <input id="countdownMin" type="number" min="0" max="1440" value="0" />
+        <button class="btn primary" type="button" id="closeBtn" style="margin-top:0.5rem;">Close voting</button>
+      </div>
+    </div>
     <h3 style="font-size:1rem;">Voter placement grid</h3>
     <div class="vgrid" id="vgrid"></div>
 
@@ -87,6 +97,41 @@
       sessionStorage.setItem("detail_candidate_id", id);
       sessionStorage.setItem("detail_candidate_election_id", electionId);
       window.location.href = "/pages/e-voting/candidate-detail.html";
+    }
+
+    let releaseAt = null;
+    let statusTimer = null;
+    async function loadStatus() {
+      try {
+        const s = await ElectionsAPI.status(electionId);
+        releaseAt = s.results_release_at ? new Date(s.results_release_at) : null;
+        document.getElementById("statusText").textContent = s.status === "closed"
+          ? (s.results_released ? "Voting closed. Results released." : "Voting closed. Results are being counted.")
+          : "Status: " + s.status;
+        const isHost = !!localStorage.getItem("evote_host_phone") && s.status !== "closed";
+        document.getElementById("closeBox").style.display = isHost ? "block" : "none";
+        startCountdown();
+      } catch (e) {
+        document.getElementById("statusText").textContent = e.message;
+      }
+    }
+    function startCountdown() {
+      clearInterval(statusTimer);
+      const out = document.getElementById("countdown");
+      if (!releaseAt) { out.textContent = ""; return; }
+      statusTimer = setInterval(function () {
+        const ms = releaseAt - new Date();
+        if (ms <= 0) {
+          clearInterval(statusTimer);
+          out.textContent = "Results released.";
+          loadStatus();
+          load();
+          return;
+        }
+        const m = Math.floor(ms / 60000);
+        const s = Math.floor((ms % 60000) / 1000);
+        out.textContent = "Results release in " + m + "m " + String(s).padStart(2, "0") + "s";
+      }, 1000);
     }
 
     async function load() {
@@ -148,12 +193,24 @@
             : '<div class="card"><p style="margin:0;opacity:0.85;">No results yet</p></div>';
         } catch (e2) {
           document.getElementById("results").innerHTML =
-            '<div class="card"><p style="margin:0;opacity:0.85;">Results unavailable</p></div>';
+            '<div class="card"><p style="margin:0;opacity:0.85;">Results are released after voting closes and the countdown ends.</p></div>';
         }
       } catch (e) {
         document.getElementById("error").textContent = e.message;
       }
     }
+    document.getElementById("closeBtn").onclick = async function () {
+      const mins = Number(document.getElementById("countdownMin").value || 0);
+      if (!confirm("Close voting now? Results release after " + mins + " minute(s).")) return;
+      try {
+        await ElectionsAPI.close(electionId, mins);
+        loadStatus();
+        load();
+      } catch (e) {
+        document.getElementById("error").textContent = e.message;
+      }
+    };
+    loadStatus();
     load();
   </script>
 </body>
