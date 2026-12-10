@@ -18,6 +18,7 @@ from app.api.grid import router as grid_router
 from app.api.hosts import router as hosts_router
 from app.api.media import router as media_router
 from app.api.entitlements import router as entitlements_router
+from app.api.forms import router as forms_router
 from app.core.schema import initialize_schema
 from app.core.config import settings
 
@@ -60,6 +61,7 @@ app.include_router(grid_router)
 app.include_router(hosts_router)
 app.include_router(media_router)
 app.include_router(entitlements_router)
+app.include_router(forms_router)
 
 
 @app.get("/health")
