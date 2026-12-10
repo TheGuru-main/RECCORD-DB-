@@ -110,6 +110,10 @@ document.addEventListener("DOMContentLoaded", function () {
     img.alt = "RECCORD DB";
     img.height = 34;
     a.appendChild(img);
+    var word = document.createElement("span");
+    word.className = "brand-text";
+    word.textContent = "RECCORD DB";
+    a.appendChild(word);
     h.insertBefore(a, h.firstChild);
   });
 });
