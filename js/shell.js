@@ -53,6 +53,7 @@ var DRAWER_LINKS = {
     ["/pages/dashboard.html", "Dashboard"],
     ["/pages/grid.html", "My grid"],
     ["/pages/polls.html", "Polls and surveys"],
+    ["/pages/polls.html", "Polls and surveys"],
     ["/pages/lookup.html", "Lookup"],
     ["/pages/records.html", "Records"],
     ["/pages/profile.html", "Profile"]
@@ -60,6 +61,7 @@ var DRAWER_LINKS = {
   organisation: [
     ["/pages/dashboard.html", "Dashboard"],
     ["/pages/grid.html", "Organisation grid"],
+    ["/pages/polls.html", "Polls and surveys"],
     ["/pages/polls.html", "Polls and surveys"],
     ["/pages/workers.html", "Workers"],
     ["/pages/roles.html", "Roles"],
@@ -71,6 +73,7 @@ var DRAWER_LINKS = {
     ["/pages/dashboard.html", "Dashboard"],
     ["/pages/commit.html", "Commit"],
     ["/pages/grid.html", "Organisation grid"],
+    ["/pages/polls.html", "Polls and surveys"],
     ["/pages/polls.html", "Polls and surveys"],
     ["/pages/lookup.html", "Lookup"],
     ["/pages/profile.html", "Profile"]
