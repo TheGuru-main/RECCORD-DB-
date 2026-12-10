@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Polls and surveys — RECCORD DB</title>
+  <link rel="stylesheet" href="/css/style.css" />
+  <script src="/js/shell.js"></script>
+  <style>
+    .pl-seg { display: flex; gap: 0.5rem; margin: 0.5rem 0; }
+    .pl-seg button { flex: 1; min-height: 52px; border-radius: 14px; font-weight: 700; }
+    .pl-card { border-radius: 16px; padding: 0.9rem 1rem; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08); margin-bottom: 0.6rem; }
+    .pl-q { border-radius: 14px; padding: 0.75rem; background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.07); margin-bottom: 0.6rem; }
+    .pl-q input, .pl-q select { width: 100%; margin: 0.2rem 0 0.4rem; }
+    .pl-actions { display: flex; gap: 0.4rem; flex-wrap: wrap; margin-top: 0.5rem; }
+    .pl-actions button { min-height: 44px; border-radius: 12px; padding: 0 0.9rem; }
+    .pl-link { word-break: break-all; font-size: 0.85rem; background: rgba(0,0,0,0.3); padding: 0.5rem; border-radius: 10px; margin-top: 0.4rem; }
+    .pl-note { font-size: 0.88rem; opacity: 0.85; }
+  </style>
+</head>
+<body>
+  <header class="app-header">
+    <button class="menu-btn" onclick="openDrawer()" aria-label="Menu">☰</button>
+    <span class="user-label" id="headerName">—</span>
+  </header>
+  <div class="drawer-overlay" id="drawerOverlay" onclick="closeDrawer()"></div>
+  <aside class="side-drawer" id="sideDrawer"></aside>
+
+  <div class="page with-chrome">
+    <h2>Polls and surveys</h2>
+    <p class="pl-note" id="quota">Free accounts can create three polls and three surveys a week.</p>
+
+    <div class="pl-seg">
+      <button type="button" id="newPoll" class="btn primary">New poll</button>
+      <button type="button" id="newSurvey" class="btn ghost">New survey</button>
+    </div>
+
+    <div id="builder" style="display:none;">
+      <h3 style="font-size:1rem;" id="builderTitle">New poll</h3>
+      <label>Title</label>
+      <input id="title" maxlength="200" />
+      <label>Description (optional)</label>
+      <textarea id="description" rows="2"></textarea>
+      <div id="questions"></div>
+      <div class="pl-actions">
+        <button type="button" class="btn ghost" id="addQ">Add question</button>
+        <button type="button" class="btn primary" id="saveForm">Create</button>
+        <button type="button" class="btn ghost" id="cancelForm">Cancel</button>
+      </div>
+      <p class="err" id="builderErr"></p>
+    </div>
+
+    <h3 style="font-size:1rem;margin-top:1.2rem;">Your forms</h3>
+    <div id="list"></div>
+    <p class="err" id="error"></p>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script>
+    if (requireAuth()) {
+      const kind = localStorage.getItem("reccord_account_type") || "";
+      const user = JSON.parse(localStorage.getItem("reccord_user") || "null") || {};
+      renderDrawerFor(kind);
+      document.getElementById("headerName").textContent = user.name || "";
+
+      let formKind = "poll";
+      const qBox = document.getElementById("questions");
+
+      function showError(e) { document.getElementById("error").textContent = e.message; }
+
+      function openBuilder(k) {
+        formKind = k;
+        document.getElementById("builderTitle").textContent = k === "poll" ? "New poll" : "New survey";
+        document.getElementById("newPoll").className = "btn " + (k === "poll" ? "primary" : "ghost");
+        document.getElementById("newSurvey").className = "btn " + (k === "survey" ? "primary" : "ghost");
+        document.getElementById("builder").style.display = "block";
+        document.getElementById("title").value = "";
+        document.getElementById("description").value = "";
+        qBox.innerHTML = "";
+        addQuestion();
+      }
+
+      function addQuestion() {
+        const box = document.createElement("div");
+        box.className = "pl-q";
+        const prompt = document.createElement("input");
+        prompt.placeholder = "Question";
+        prompt.maxLength = 300;
+        const type = document.createElement("select");
+        [["single", "Choice"], ["text", "Written answer"], ["scale", "Rating 1 to 5"]].forEach(function (o) {
+          const opt = document.createElement("option");
+          opt.value = o[0]; opt.textContent = o[1];
+          type.appendChild(opt);
+        });
+        const opts = document.createElement("input");
+        opts.placeholder = "Options, separated by commas";
+        const req = document.createElement("label");
+        const cb = document.createElement("input");
+        cb.type = "checkbox";
+        req.appendChild(cb);
+        req.appendChild(document.createTextNode(" Required"));
+        const del = document.createElement("button");
+        del.type = "button";
+        del.className = "btn ghost";
+        del.textContent = "Remove question";
+        del.onclick = function () { box.remove(); };
+        type.onchange = function () { opts.style.display = type.value === "single" ? "block" : "none"; };
+        box.append(prompt, type, opts, req, del);
+        qBox.appendChild(box);
+        opts.style.display = "none";
+        box._fields = { prompt: prompt, type: type, opts: opts, cb: cb };
+      }
+
+      function collectQuestions() {
+        return Array.from(qBox.children).map(function (box) {
+          const f = box._fields;
+          return {
+            prompt: f.prompt.value.trim(),
+            qtype: f.type.value,
+            options: f.opts.value.split(",").map(function (s) { return s.trim(); }).filter(Boolean),
+            required: f.cb.checked
+          };
+        });
+      }
+
+      document.getElementById("newPoll").onclick = function () { openBuilder("poll"); };
+      document.getElementById("newSurvey").onclick = function () { openBuilder("survey"); };
+      document.getElementById("addQ").onclick = addQuestion;
+      document.getElementById("cancelForm").onclick = function () {
+        document.getElementById("builder").style.display = "none";
+      };
+
+      document.getElementById("saveForm").onclick = async function () {
+        const err = document.getElementById("builderErr");
+        err.textContent = "";
+        const body = {
+          kind: formKind,
+          title: document.getElementById("title").value.trim(),
+          description: document.getElementById("description").value.trim(),
+          questions: collectQuestions()
+        };
+        try {
+          await api("/forms", { method: "POST", body: body });
+          document.getElementById("builder").style.display = "none";
+          loadList();
+        } catch (e) { err.textContent = e.message; }
+      };
+
+      function linkBox(path) {
+        const url = window.location.origin + path;
+        const wrap = document.createElement("div");
+        const showing = document.createElement("div");
+        showing.className = "pl-link";
+        showing.textContent = url;
+        const copy = document.createElement("button");
+        copy.type = "button";
+        copy.className = "btn primary";
+        copy.textContent = "Copy link";
+        copy.onclick = function () {
+          if (navigator.clipboard) navigator.clipboard.writeText(url);
+          copy.textContent = "Copied";
+        };
+        wrap.append(showing, copy);
+        return wrap;
+      }
+
+      async function shareForm(id, card) {
+        const label = prompt("Name this link (for example: WhatsApp group)", "Link");
+        if (label === null) return;
+        try {
+          const res = await api("/forms/" + id + "/links", { method: "POST", body: { label: label || "Link" } });
+          card.appendChild(linkBox(res.path));
+        } catch (e) { showError(e); }
+      }
+
+      async function showResults(id, card) {
+        try {
+          const r = await api("/forms/" + id + "/results");
+          const box = document.createElement("div");
+          box.className = "pl-note";
+          box.style.marginTop = "0.5rem";
+          box.textContent = r.responses + " response(s)";
+          r.questions.forEach(function (q) {
+            const line = document.createElement("p");
+            line.style.margin = "0.3rem 0";
+            if (q.qtype === "single") {
+              line.textContent = q.prompt + ": " + Object.entries(q.counts).map(function (e) { return e[0] + " " + e[1]; }).join(" · ");
+            } else if (q.qtype === "scale") {
+              line.textContent = q.prompt + ": average " + (q.average === null ? "none yet" : q.average) + " from " + q.count;
+            } else {
+              line.textContent = q.prompt + ": " + (q.answers.length ? q.answers.join(" | ") : "no answers yet");
+            }
+            box.appendChild(line);
+          });
+          card.appendChild(box);
+        } catch (e) { showError(e); }
+      }
+
+      async function loadList() {
+        const list = document.getElementById("list");
+        list.innerHTML = "";
+        try {
+          const data = await api("/forms");
+          if (!data.forms.length) {
+            const p = document.createElement("p");
+            p.textContent = "No polls or surveys yet.";
+            list.appendChild(p);
+            return;
+          }
+          data.forms.forEach(function (f) {
+            const card = document.createElement("div");
+            card.className = "pl-card";
+            const h = document.createElement("h3");
+            h.style.margin = "0 0 0.2rem";
+            h.textContent = f.title;
+            const meta = document.createElement("p");
+            meta.className = "pl-note";
+            meta.style.margin = "0";
+            meta.textContent = (f.kind === "poll" ? "Poll" : "Survey") + " · " + f.status;
+            const actions = document.createElement("div");
+            actions.className = "pl-actions";
+            const share = document.createElement("button");
+            share.type = "button"; share.className = "btn primary"; share.textContent = "Share link";
+            share.onclick = function () { shareForm(f.id, card); };
+            const results = document.createElement("button");
+            results.type = "button"; results.className = "btn ghost"; results.textContent = "Results";
+            results.onclick = function () { showResults(f.id, card); };
+            actions.append(share, results);
+            card.append(h, meta, actions);
+            list.appendChild(card);
+          });
+        } catch (e) { showError(e); }
+      }
+
+      loadList();
+    }
+  </script>
+</body>
+</html>

@@ -298,3 +298,13 @@ body {
   font-size: 1.05rem; letter-spacing: 0.12em; color: #f4efe6; margin-left: 0.55rem;
   white-space: nowrap;
 }
+
+/* === POLL AND SURVEY BUTTONS (distinct from the rest of the app) === */
+.form-cta-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; margin-bottom: 1rem; }
+.form-cta { display: flex; flex-direction: column; gap: 0.15rem; padding: 0.9rem; border-radius: 18px; text-decoration: none; color: #f4efe6; min-height: 96px; box-sizing: border-box; }
+.form-cta strong { font-size: 1rem; }
+.form-cta small { opacity: 0.85; font-size: 0.82rem; }
+.form-cta-tag { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.7rem; letter-spacing: 0.12em; opacity: 0.9; }
+.form-cta-poll { background: linear-gradient(135deg, #e0b07a 0%, #a67c52 100%); color: #0a0c0f; }
+.form-cta-survey { background: linear-gradient(135deg, #a78bfa 0%, #6d28d9 100%); }
+.form-cta:active { transform: scale(0.97); }

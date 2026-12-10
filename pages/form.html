@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Respond — RECCORD DB</title>
+  <link rel="stylesheet" href="/css/style.css" />
+  <style>
+    body { background: #0a0c0f; color: #f4efe6; }
+    .fm-wrap { max-width: 640px; margin: 0 auto; padding: 1.2rem; }
+    .fm-q { border-radius: 14px; padding: 0.9rem; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08); margin-bottom: 0.7rem; }
+    .fm-q label { display: block; margin-bottom: 0.3rem; }
+    .fm-opt { display: flex; align-items: center; gap: 0.5rem; min-height: 44px; }
+    .fm-wrap input[type=text], .fm-wrap textarea, .fm-wrap select { width: 100%; }
+    .fm-submit { width: 100%; min-height: 56px; font-size: 1.05rem; border-radius: 14px; margin-top: 0.6rem; }
+  </style>
+</head>
+<body>
+  <div class="fm-wrap">
+    <h2 id="title">Loading…</h2>
+    <p id="desc" style="opacity:0.85;"></p>
+    <label>Your username *</label>
+    <input id="username" type="text" maxlength="32" placeholder="letters, digits, dots or underscores" />
+    <div id="qs" style="margin-top:0.8rem;"></div>
+    <button class="btn primary fm-submit" type="button" id="submit" style="display:none;">Submit</button>
+    <p class="err" id="error"></p>
+    <p class="ok" id="ok"></p>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script>
+    const token = new URLSearchParams(window.location.search).get("t") || "";
+    const qs = document.getElementById("qs");
+    let questions = [];
+
+    function showError(text) { document.getElementById("error").textContent = text; }
+
+    function render(form) {
+      document.getElementById("title").textContent = form.title;
+      document.getElementById("desc").textContent = form.description || "";
+      questions = form.questions;
+      qs.innerHTML = "";
+      questions.forEach(function (q, i) {
+        const box = document.createElement("div");
+        box.className = "fm-q";
+        const label = document.createElement("label");
+        label.textContent = (i + 1) + ". " + q.prompt + (q.required ? " *" : "");
+        box.appendChild(label);
+        if (q.qtype === "single") {
+          q.options.forEach(function (opt, j) {
+            const row = document.createElement("label");
+            row.className = "fm-opt";
+            const r = document.createElement("input");
+            r.type = "radio"; r.name = "q" + i; r.value = opt; r.id = "q" + i + "o" + j;
+            row.append(r, document.createTextNode(" " + opt));
+            box.appendChild(row);
+          });
+        } else if (q.qtype === "scale") {
+          const sel = document.createElement("select");
+          sel.id = "q" + i;
+          ["", "1", "2", "3", "4", "5"].forEach(function (v) {
+            const o = document.createElement("option");
+            o.value = v; o.textContent = v === "" ? "Choose" : v;
+            sel.appendChild(o);
+          });
+          box.appendChild(sel);
+        } else {
+          const ta = document.createElement("textarea");
+          ta.id = "q" + i; ta.rows = 3; ta.maxLength = 500;
+          box.appendChild(ta);
+        }
+        qs.appendChild(box);
+      });
+      document.getElementById("submit").style.display = "block";
+    }
+
+    function collect() {
+      const answers = {};
+      questions.forEach(function (q, i) {
+        let value = "";
+        if (q.qtype === "single") {
+          const checked = document.querySelector('input[name="q' + i + '"]:checked');
+          value = checked ? checked.value : "";
+        } else {
+          const el = document.getElementById("q" + i);
+          value = el ? el.value : "";
+        }
+        if (value !== "") answers[String(i)] = q.qtype === "scale" ? Number(value) : value;
+      });
+      return answers;
+    }
+
+    document.getElementById("submit").onclick = async function () {
+      showError("");
+      document.getElementById("ok").textContent = "";
+      const username = document.getElementById("username").value.trim();
+      if (!username) { showError("Enter your username to respond."); return; }
+      try {
+        await api("/forms/public/" + encodeURIComponent(token) + "/respond", {
+          method: "POST", body: { username: username, answers: collect() }
+        });
+        document.getElementById("submit").style.display = "none";
+        document.getElementById("qs").innerHTML = "";
+        document.getElementById("ok").textContent = "Thank you. Your response is recorded.";
+      } catch (e) { showError(e.message); }
+    };
+
+    (async function () {
+      if (!token) { document.getElementById("title").textContent = "This link is not valid."; return; }
+      try {
+        const form = await api("/forms/public/" + encodeURIComponent(token));
+        render(form);
+      } catch (e) {
+        document.getElementById("title").textContent = "This form is closed.";
+        document.getElementById("desc").textContent = e.message;
+      }
+    })();
+  </script>
+</body>
+</html>

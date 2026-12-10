@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Set up your grid — RECCORD DB</title>
+  <link rel="stylesheet" href="/css/style.css" />
+  <script src="/js/shell.js"></script>
+</head>
+<body>
+  <div class="page" style="max-width:560px;margin:0 auto;padding:1.2rem;">
+    <h2>Set up your grid</h2>
+    <p style="opacity:0.85;">Choose how your grid looks at home. This is optional: you can change it any time from Grid setup, or skip it now.</p>
+
+    <label>Home face</label>
+    <select id="homeSel"></select>
+    <label>Second face (optional)</label>
+    <select id="secondSel"></select>
+    <label>Second face nickname (optional)</label>
+    <input id="nick" maxlength="24" placeholder="e.g. Sales view" />
+
+    <div style="display:grid;gap:0.6rem;margin-top:1rem;">
+      <button class="btn primary" type="button" id="save" style="min-height:56px;">Save and continue</button>
+      <button class="btn ghost" type="button" id="skip" style="min-height:52px;">Skip for now</button>
+    </div>
+    <p class="err" id="error"></p>
+  </div>
+
+  <script src="/js/api.js"></script>
+  <script>
+    if (requireAuth()) {
+      const home = "/pages/home.html";
+      function showError(e) { document.getElementById("error").textContent = e.message; }
+      function parse(value) {
+        if (value === "full" || value === "none") return null;
+        const p = value.split("x").map(Number);
+        return { face_cols: p[0], face_rows: p[1] };
+      }
+      function fill(sel, first, firstLabel, presets) {
+        sel.innerHTML = "";
+        const f = document.createElement("option");
+        f.value = first; f.textContent = firstLabel;
+        sel.appendChild(f);
+        presets.forEach(function (p) {
+          const o = document.createElement("option");
+          o.value = p[0] + "x" + p[1]; o.textContent = p[0] + " × " + p[1];
+          sel.appendChild(o);
+        });
+      }
+      api("/grid/faces").then(function (data) {
+        fill(document.getElementById("homeSel"), "full", "Full grid (64 rows)", data.presets);
+        fill(document.getElementById("secondSel"), "none", "None", data.presets);
+      }).catch(showError);
+
+      document.getElementById("skip").onclick = function () { window.location.href = home; };
+      document.getElementById("save").onclick = async function () {
+        const h = parse(document.getElementById("homeSel").value);
+        const s = parse(document.getElementById("secondSel").value);
+        const nick = document.getElementById("nick").value.trim() || null;
+        try {
+          await api("/grid/faces/home", { method: "PUT", body: h ? { face_cols: h.face_cols, face_rows: h.face_rows } : {} });
+          await api("/grid/faces/second", { method: "PUT", body: s ? { face_cols: s.face_cols, face_rows: s.face_rows, nickname: nick } : {} });
+          window.location.href = home;
+        } catch (e) { showError(e); }
+      };
+    }
+  </script>
+</body>
+</html>

@@ -8,7 +8,7 @@ WINDOW_DAYS = 7
 FEATURES = ("poll", "survey", "image", "video", "voice", "export")
 
 PLAN_LIMITS: dict[str, dict[str, int]] = {
-    "free": {"poll": 3, "survey": 3, "image": 20, "video": 0, "voice": 0, "export": 5},
+    "free": {"poll": 3, "survey": 2, "image": 10, "video": 0, "voice": 0, "export": 5},
     "premium": {"poll": 50, "survey": 50, "image": 500, "video": 20, "voice": 60, "export": 100},
 }
 
