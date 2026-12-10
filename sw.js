@@ -1,6 +1,6 @@
 /* RECCORD DB service worker. Caches the app shell and static files.
    API calls are always network-only, so no records, tokens, or results are ever cached. */
-const VERSION = "reccord-v3";
+const VERSION = "reccord-v4";
 const SHELL = [
   "/",
   "/css/style.css",
@@ -65,4 +65,39 @@ self.addEventListener("fetch", (event) => {
     return;
   }
   // Everything else (API calls) goes straight to the network and is never cached.
+});
+
+self.addEventListener("push", (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch (err) {
+    data = { title: "RECCORD DB", body: event.data ? event.data.text() : "" };
+  }
+  const options = {
+    body: data.body || "",
+    icon: "/assets/icons/icon-192.png",
+    badge: "/assets/icons/icon-192.png",
+    tag: data.tag || "reccord",
+    renotify: true,
+    vibrate: [120, 60, 120],
+    data: { url: data.url || "/pages/notifications.html" }
+  };
+  event.waitUntil(self.registration.showNotification(data.title || "RECCORD DB", options));
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = (event.notification.data && event.notification.data.url) || "/pages/notifications.html";
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+      for (const client of list) {
+        if ("focus" in client) {
+          client.navigate(url);
+          return client.focus();
+        }
+      }
+      return self.clients.openWindow(url);
+    })
+  );
 });

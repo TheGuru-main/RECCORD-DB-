@@ -13,6 +13,9 @@ class Settings(BaseSettings):
     environment: str = "development"
     debug: bool = False
     app_origin: str = "http://localhost:8000"
+    vapid_public_key: str = ""
+    vapid_private_key: str = ""
+    vapid_subject: str = "mailto:admin@reccord.example"
 
     database_url: str
 

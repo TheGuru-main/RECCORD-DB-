@@ -86,6 +86,18 @@ def create_object_endpoint(
                 description=payload.description,
                 language=lang,
             )
+        if principal.account_type == "worker" and principal.organisation is not None:
+            from app.services.notification_service import notify
+            from app.models.user import User
+            from sqlalchemy import select as _select
+            org_id = principal.organisation.id
+            workers = db.scalars(_select(User.id).where(User.organisation_id == org_id,
+                                                        User.account_type == "worker",
+                                                        User.status != "pending")).all()
+            recipients = [f"org:{org_id}"] + [f"user:{w}" for w in workers
+                                              if principal.user is None or w != principal.user.id]
+            notify(db, recipients=recipients, kind="commit",
+                   params={"who": principal.user.name if principal.user else "A worker", "name": "a record"})
         db.commit()
     except GridRuleError as exc:
         db.rollback()

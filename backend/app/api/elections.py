@@ -434,6 +434,7 @@ def voter_message_endpoint(voter_id: str, payload: VoterMessageRequest, db: Sess
     """A registered voter messages the host of their election."""
     try:
         send_voter_message(db, voter_id=voter_id, text=payload.message)
+        db.commit()
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return {"status": "sent"}

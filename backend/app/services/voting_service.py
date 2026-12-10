@@ -252,3 +252,7 @@ def send_voter_message(db: Session, *, voter_id: object, text: str) -> None:
         object_name=voter.full_name,
         description=f"message: {body}",
     )
+    from app.core.phone import canonical_phone
+    from app.services.notification_service import notify
+    notify(db, recipients=[f"host:{canonical_phone(election.host_phone)}"], kind="message",
+           params={"who": voter.full_name, "text": body})

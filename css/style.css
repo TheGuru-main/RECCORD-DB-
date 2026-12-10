@@ -318,3 +318,8 @@ body {
 .form-cta-poll { background: linear-gradient(135deg, #e0b07a 0%, #a67c52 100%); color: #0a0c0f; }
 .form-cta-survey { background: linear-gradient(135deg, #a78bfa 0%, #6d28d9 100%); }
 .form-cta:active { transform: scale(0.97); }
+
+/* === NOTIFICATION BELL === */
+.bell-btn { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin-left: auto; border-radius: 14px; text-decoration: none; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.10); }
+.bell-glyph { font-size: 1.1rem; }
+.bell-badge { position: absolute; top: 3px; right: 3px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 999px; background: #fb7185; color: #0a0c0f; font-size: 0.68rem; font-weight: 700; align-items: center; justify-content: center; }

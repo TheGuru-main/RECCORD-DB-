@@ -19,6 +19,7 @@ from app.models.department import Department
 from app.models.grid_face import GridFace
 from app.models.entitlements import AccountPlan, EntitlementUsage
 from app.models.forms import Form, FormLink, FormQuestion, FormResponse
+from app.models.notifications import Notification, PushSubscription
 from app.models.regular_commit import RegularCommit
 from app.models.regular_commit_version import RegularCommitVersion
 from app.models.role import Role

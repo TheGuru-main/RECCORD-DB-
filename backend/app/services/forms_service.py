@@ -94,6 +94,7 @@ def respond(db: Session, *, token: str, username: str, answers: dict) -> None:
         raise FormRuleError("this username has already responded to this form")
     db.add(FormResponse(form_id=form.id, link_id=link.id, username=username, answers=clean))
     link.response_count += 1
+    return form
 
 
 def results(db: Session, form: Form) -> dict:

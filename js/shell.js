@@ -52,6 +52,7 @@ var DRAWER_LINKS = {
   regular: [
     ["/pages/dashboard.html", "Dashboard"],
     ["/pages/grid.html", "My grid"],
+    ["/pages/notifications.html", "Notifications"],
     ["/pages/polls.html", "Polls and surveys"],
     ["/pages/polls.html", "Polls and surveys"],
     ["/pages/lookup.html", "Lookup"],
@@ -61,6 +62,7 @@ var DRAWER_LINKS = {
   organisation: [
     ["/pages/dashboard.html", "Dashboard"],
     ["/pages/grid.html", "Organisation grid"],
+    ["/pages/notifications.html", "Notifications"],
     ["/pages/polls.html", "Polls and surveys"],
     ["/pages/polls.html", "Polls and surveys"],
     ["/pages/workers.html", "Workers"],
@@ -73,13 +75,15 @@ var DRAWER_LINKS = {
     ["/pages/dashboard.html", "Dashboard"],
     ["/pages/commit.html", "Commit"],
     ["/pages/grid.html", "Organisation grid"],
+    ["/pages/notifications.html", "Notifications"],
     ["/pages/polls.html", "Polls and surveys"],
     ["/pages/polls.html", "Polls and surveys"],
     ["/pages/lookup.html", "Lookup"],
     ["/pages/profile.html", "Profile"]
   ],
   host: [
-    ["/pages/e-voting/host-dashboard.html", "Dashboard"]
+    ["/pages/e-voting/host-dashboard.html", "Dashboard"],
+    ["/pages/notifications.html", "Notifications"]
   ]
 };
 
@@ -151,3 +155,52 @@ document.addEventListener("DOMContentLoaded", function () {
   who.textContent = label;
   drawer.insertBefore(who, drawer.firstChild);
 });
+
+/* === BELL, UNREAD COUNT AND BEEP (notifications) === */
+(function () {
+  var lastCount = null;
+  var audioCtx = null;
+  function beep() {
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      var o = audioCtx.createOscillator();
+      var g = audioCtx.createGain();
+      o.type = "sine";
+      o.frequency.value = 880;
+      g.gain.value = 0.08;
+      o.connect(g);
+      g.connect(audioCtx.destination);
+      o.start();
+      o.stop(audioCtx.currentTime + 0.18);
+    } catch (e) { /* no audio yet: the browser needs a tap first */ }
+    if (navigator.vibrate) navigator.vibrate([80, 40, 80]);
+  }
+  function paintBadge(n) {
+    var b = document.getElementById("bellBadge");
+    if (!b) return;
+    b.textContent = n > 9 ? "9+" : String(n);
+    b.style.display = n > 0 ? "inline-flex" : "none";
+  }
+  async function poll() {
+    if (!localStorage.getItem("reccord_token") || typeof api !== "function") return;
+    try {
+      var data = await api("/notifications/unread-count");
+      if (lastCount !== null && data.unread > lastCount) beep();
+      lastCount = data.unread;
+      paintBadge(data.unread);
+    } catch (e) { /* keep the last count on a weak connection */ }
+  }
+  document.addEventListener("DOMContentLoaded", function () {
+    document.querySelectorAll(".app-header").forEach(function (h) {
+      if (h.querySelector(".bell-btn")) return;
+      var bell = document.createElement("a");
+      bell.href = "/pages/notifications.html";
+      bell.className = "bell-btn";
+      bell.setAttribute("aria-label", "Notifications");
+      bell.innerHTML = '<span class="bell-glyph">🔔</span><span class="bell-badge" id="bellBadge" style="display:none"></span>';
+      h.appendChild(bell);
+    });
+    poll();
+    setInterval(poll, 30000);
+  });
+})();

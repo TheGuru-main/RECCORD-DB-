@@ -121,7 +121,10 @@ def public_form_endpoint(token: str, db: Session = Depends(get_db)):
 @router.post("/public/{token}/respond", status_code=201)
 def respond_endpoint(token: str, payload: ResponseIn, db: Session = Depends(get_db)):
     try:
-        forms_service.respond(db, token=token, username=payload.username, answers=payload.answers)
+        form = forms_service.respond(db, token=token, username=payload.username, answers=payload.answers)
+        from app.services.notification_service import notify
+        notify(db, recipients=[form.owner_key], kind="form_response",
+               params={"who": payload.username, "title": form.title})
         db.commit()
     except FormRuleError as exc:
         db.rollback()
