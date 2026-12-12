@@ -21,6 +21,12 @@ class ObjectRecord(Base):
     author_role: Mapped[str | None] = mapped_column(String(120), nullable=True)
     author_department: Mapped[str | None] = mapped_column(String(120), nullable=True)
 
+    author_user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True, index=True)
+    author_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    author_phone: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    author_role: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    author_department: Mapped[str | None] = mapped_column(String(120), nullable=True)
+
     __table_args__ = (
         CheckConstraint(
             """
