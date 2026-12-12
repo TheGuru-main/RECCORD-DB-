@@ -53,8 +53,6 @@ var DRAWER_LINKS = {
     ["/pages/dashboard.html", "Dashboard"],
     ["/pages/grid.html", "My grid"],
     ["/pages/notifications.html", "Notifications"],
-    ["/pages/polls.html", "Polls and surveys"],
-    ["/pages/polls.html", "Polls and surveys"],
     ["/pages/lookup.html", "Lookup"],
     ["/pages/records.html", "Records"],
     ["/pages/profile.html", "Profile"]
@@ -63,8 +61,6 @@ var DRAWER_LINKS = {
     ["/pages/dashboard.html", "Dashboard"],
     ["/pages/grid.html", "Organisation grid"],
     ["/pages/notifications.html", "Notifications"],
-    ["/pages/polls.html", "Polls and surveys"],
-    ["/pages/polls.html", "Polls and surveys"],
     ["/pages/workers.html", "Workers"],
     ["/pages/roles.html", "Roles"],
     ["/pages/lookup.html", "Lookup"],
@@ -76,8 +72,6 @@ var DRAWER_LINKS = {
     ["/pages/commit.html", "Commit"],
     ["/pages/grid.html", "Organisation grid"],
     ["/pages/notifications.html", "Notifications"],
-    ["/pages/polls.html", "Polls and surveys"],
-    ["/pages/polls.html", "Polls and surveys"],
     ["/pages/lookup.html", "Lookup"],
     ["/pages/profile.html", "Profile"]
   ],
@@ -202,5 +196,46 @@ document.addEventListener("DOMContentLoaded", function () {
     });
     poll();
     setInterval(poll, 30000);
+  });
+})();
+
+/* === APP CHROME: bottom nav and back button on app screens === */
+(function () {
+  var page = location.pathname;
+  var OPEN = ["/", "/index.html", "/pages/landing.html", "/pages/register.html", "/pages/register-regular.html",
+    "/pages/register-org.html", "/pages/login.html", "/pages/worker-login.html", "/pages/worker-join.html",
+    "/pages/grid-setup.html", "/pages/org-credential.html", "/pages/form.html"];
+  var NAV = [["/pages/home.html", "fa-home", "Home"], ["/pages/lookup.html", "fa-search", "Lookup"],
+    ["/pages/messages.html", "fa-comments", "Messages"], ["/pages/records.html", "fa-folder-open", "Records"],
+    ["/pages/profile.html", "fa-user", "Me"]];
+  function isOpenScreen(p) { return OPEN.indexOf(p) !== -1 || p.indexOf("/pages/e-voting/") === 0; }
+  document.addEventListener("DOMContentLoaded", function () {
+    if (isOpenScreen(page)) return;
+    if (!document.querySelector(".bottom-nav")) {
+      var nav = document.createElement("nav");
+      nav.className = "bottom-nav";
+      NAV.forEach(function (n) {
+        var a = document.createElement("a");
+        a.href = n[0];
+        if (page === n[0]) a.className = "active";
+        a.innerHTML = '<i class="fa ' + n[1] + '"></i><span>' + n[2] + "</span>";
+        nav.appendChild(a);
+      });
+      document.body.appendChild(nav);
+    }
+    if (page !== "/pages/home.html" && !document.querySelector(".back-link")) {
+      document.querySelectorAll(".app-header").forEach(function (h) {
+        if (h.querySelector(".hdr-back")) return;
+        var b = document.createElement("button");
+        b.type = "button";
+        b.className = "icon-btn hdr-back";
+        b.setAttribute("aria-label", "Back");
+        b.innerHTML = '<i class="fa fa-arrow-left"></i>';
+        b.onclick = function () {
+          if (history.length > 1) history.back(); else window.location.href = "/pages/home.html";
+        };
+        h.insertBefore(b, h.firstChild);
+      });
+    }
   });
 })();

@@ -121,10 +121,7 @@
     <div class="section-title" style="margin-top:0.5rem;">64 × cols Wizard grid (rows × cols)</div>
 
     <a class="btn ghost" href="/pages/grid.html" style="display:inline-block;margin-bottom:0.6rem;">Open full grid</a>
-    <div class="form-cta-row">
-      <a class="form-cta form-cta-poll" href="/pages/polls.html"><span class="form-cta-tag">POLL</span><strong>Ask a question</strong><small>Share one link</small></a>
-      <a class="form-cta form-cta-survey" href="/pages/polls.html"><span class="form-cta-tag">SURVEY</span><strong>Collect answers</strong><small>Several questions</small></a>
-    </div>
+    <a id="homeApprovals" class="btn primary" href="/pages/workers.html" style="display:none;margin-bottom:1rem;">Workers to approve <span id="homePending"></span></a>
     <div class="form-cta-row">
       <a class="form-cta form-cta-poll" href="/pages/polls.html"><span class="form-cta-tag">POLL</span><strong>Ask a question</strong><small>Share one link</small></a>
       <a class="form-cta form-cta-survey" href="/pages/polls.html"><span class="form-cta-tag">SURVEY</span><strong>Collect answers</strong><small>Several questions</small></a>
@@ -272,6 +269,18 @@
       } catch (e) { alert(e.message); }
     };
   } catch (e) { sel.innerHTML = "<option>Unavailable</option>"; }
+})();
+</script>
+<script>
+(async function () {
+  var org = JSON.parse(localStorage.getItem("reccord_organisation") || "null") || {};
+  if (localStorage.getItem("reccord_account_type") !== "organisation" || !org.id) return;
+  try {
+    var data = await api("/workers/pending/" + org.id);
+    var list = Array.isArray(data) ? data : (data.workers || data.pending || []);
+    document.getElementById("homeApprovals").style.display = "inline-flex";
+    document.getElementById("homePending").textContent = list.length ? "(" + list.length + ")" : "";
+  } catch (e) { /* no approvals card when the list cannot load */ }
 })();
 </script>
 </body>

@@ -107,7 +107,7 @@
         type.onchange = function () { opts.style.display = type.value === "single" ? "block" : "none"; };
         box.append(prompt, type, opts, req, del);
         qBox.appendChild(box);
-        opts.style.display = "none";
+        opts.style.display = type.value === "single" ? "block" : "none";
         box._fields = { prompt: prompt, type: type, opts: opts, cb: cb };
       }
 
