@@ -42,5 +42,9 @@ class ObjectRead(ObjectBase):
     id: uuid.UUID
     owner_user_id: uuid.UUID | None
     organisation_id: uuid.UUID | None
+    author_name: str | None = None
+    author_phone: str | None = None
+    author_role: str | None = None
+    author_department: str | None = None
     created_at: datetime
     updated_at: datetime

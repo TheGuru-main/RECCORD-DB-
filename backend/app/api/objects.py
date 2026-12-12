@@ -14,6 +14,7 @@ from app.core.database import get_db
 from app.core.identity import require_phone_uid
 from app.schemas.object import ObjectCreate, ObjectRead
 from app.services.grid_service import GridRuleError, write_object_placement
+from app.models.object import ObjectRecord
 from app.services.object_service import create_object, get_object
 
 logger = logging.getLogger(__name__)
@@ -54,6 +55,8 @@ def create_object_endpoint(
     )
     try:
         record = create_object(db, data=data)
+        for _field, _value in _author_fields(principal).items():
+            setattr(record, _field, _value)
         db.flush()
     except Exception:
         db.rollback()
@@ -111,6 +114,54 @@ def create_object_endpoint(
         raise HTTPException(status_code=503, detail="Could not place the record. Please try again.") from exc
 
     return record
+
+
+def _author_fields(principal: AuthenticatedPrincipal) -> dict:
+    user = principal.user
+    worker = getattr(principal, "worker", None)
+    return {
+        "author_user_id": getattr(user, "id", None),
+        "author_name": (getattr(user, "name", None) or "")[:120] or None,
+        "author_phone": (getattr(user, "phone", None) or "")[:32] or None,
+        "author_role": (getattr(worker, "role", None) or None) if worker is not None else None,
+        "author_department": (getattr(worker, "department", None) or None) if worker is not None else None,
+    }
+
+
+def _commit_view(record) -> dict:
+    return {
+        "id": str(record.id),
+        "name": record.name,
+        "status": record.status,
+        "created_at": record.created_at.isoformat() if record.created_at else None,
+        "author_name": record.author_name,
+        "author_phone": record.author_phone,
+        "author_role": record.author_role,
+        "author_department": record.author_department,
+    }
+
+
+@router.get("/mine")
+def my_commits(principal: AuthenticatedPrincipal = Depends(get_current_principal),
+               db: Session = Depends(get_db)):
+    from sqlalchemy import select as _select
+    user = principal.user
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Only signed-in people have personal commits")
+    rows = db.scalars(_select(ObjectRecord).where(ObjectRecord.author_user_id == user.id)
+                      .order_by(ObjectRecord.created_at.desc()).limit(200)).all()
+    return {"commits": [_commit_view(r) for r in rows]}
+
+
+@router.get("/org")
+def org_commits(principal: AuthenticatedPrincipal = Depends(get_current_principal),
+                db: Session = Depends(get_db)):
+    from sqlalchemy import select as _select
+    if principal.account_type != "organisation" or principal.organisation is None:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Organisation admins only")
+    rows = db.scalars(_select(ObjectRecord).where(ObjectRecord.organisation_id == principal.organisation.id)
+                      .order_by(ObjectRecord.created_at.desc()).limit(200)).all()
+    return {"commits": [_commit_view(r) for r in rows]}
 
 
 @router.get("/{object_id}", response_model=ObjectRead)
