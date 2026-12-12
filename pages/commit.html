@@ -3,24 +3,56 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>New Commit — RECCORD DB</title>
+  <title>New commit — RECCORD DB</title>
   <link rel="stylesheet" href="/css/style.css" />
+  <script src="/js/shell.js"></script>
+  <style>
+    .cm-tools { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.6rem 0; }
+    .cm-tools button { min-height: 44px; border-radius: 12px; padding: 0 0.8rem; }
+    .cm-panel { border-radius: 16px; padding: 0.9rem; margin-bottom: 0.8rem; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08); }
+    .cm-calc-screen { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 1.2rem; text-align: right; padding: 0.6rem; border-radius: 10px; background: rgba(0,0,0,0.3); min-height: 2.4rem; word-break: break-all; }
+    .cm-keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.4rem; margin-top: 0.6rem; }
+    .cm-keys button { min-height: 52px; border-radius: 12px; font-size: 1.05rem; }
+  </style>
 </head>
 <body>
-  <div class="page">
+  <div class="page with-chrome">
     <a class="back-link" href="/pages/home.html">← Back</a>
-    <h2>New Commit</h2>
-    <label>Object name *</label>
-    <input id="objectName" placeholder="Title only" />
-    <label>Description</label>
+    <h2>New commit</h2>
+    <input id="objectName" placeholder="Title only" maxlength="255" />
     <textarea id="description" rows="4" placeholder="Description (shown in its own box)"></textarea>
-    <label>Media (optional)</label>
+
+    <div class="cm-tools" role="group" aria-label="Tools">
+      <button type="button" class="btn ghost" id="toggleCalc">Calculator</button>
+      <button type="button" class="btn ghost" id="toggleWrite">Writing tools</button>
+      <button type="button" class="btn ghost" disabled title="Queued: Wordbud is its own milestone">Wordbud (queued)</button>
+    </div>
+
+    <div id="calcPanel" class="cm-panel" style="display:none;">
+      <div id="calcScreen" class="cm-calc-screen">0</div>
+      <div class="cm-keys" id="calcKeys"></div>
+      <div class="cm-tools">
+        <button type="button" class="btn primary" id="calcInsert">Insert result</button>
+        <button type="button" class="btn ghost" id="calcClear">Clear</button>
+      </div>
+    </div>
+
+    <div id="writePanel" class="cm-panel" style="display:none;">
+      <div class="cm-tools">
+        <button type="button" class="btn ghost" data-wrap="**">Bold</button>
+        <button type="button" class="btn ghost" data-wrap="_">Italic</button>
+        <button type="button" class="btn ghost" data-line="# ">Heading</button>
+        <button type="button" class="btn ghost" data-line="- ">List</button>
+        <button type="button" class="btn ghost" data-line="1. ">Numbered</button>
+      </div>
+    </div>
+
     <input type="file" id="media" accept="image/*,audio/*,video/*,.pdf" />
     <button class="btn primary" id="submitBtn" onclick="submitCommit()">Commit</button>
     <p class="err" id="error"></p>
   </div>
+
   <script src="/js/api.js"></script>
-  <script src="/js/shell.js"></script>
   <script>
     if (typeof requireAuth === "function" && !requireAuth()) throw new Error("auth");
 
@@ -63,6 +95,113 @@
         btn.textContent = "Commit";
       }
     }
+
+    /* Calculator: a small parser for + - * / and brackets. It never uses eval. */
+    function evaluateExpression(text) {
+      const src = String(text).replace(/×/g, "*").replace(/÷/g, "/").replace(/\s+/g, "");
+      if (!/^[0-9.+\-*/()]+$/.test(src)) throw new Error("Only numbers, + - * / and brackets");
+      let i = 0;
+      function peek() { return src[i]; }
+      function parseExpr() {
+        let v = parseTerm();
+        while (peek() === "+" || peek() === "-") {
+          const op = src[i++];
+          const r = parseTerm();
+          v = op === "+" ? v + r : v - r;
+        }
+        return v;
+      }
+      function parseTerm() {
+        let v = parseFactor();
+        while (peek() === "*" || peek() === "/") {
+          const op = src[i++];
+          const r = parseFactor();
+          if (op === "/" && r === 0) throw new Error("Cannot divide by zero");
+          v = op === "*" ? v * r : v / r;
+        }
+        return v;
+      }
+      function parseFactor() {
+        if (peek() === "-") { i++; return -parseFactor(); }
+        if (peek() === "(") {
+          i++;
+          const v = parseExpr();
+          if (peek() !== ")") throw new Error("Missing closing bracket");
+          i++;
+          return v;
+        }
+        const start = i;
+        while (i < src.length && /[0-9.]/.test(src[i])) i++;
+        if (start === i) throw new Error("Expected a number");
+        return parseFloat(src.slice(start, i));
+      }
+      const result = parseExpr();
+      if (i !== src.length) throw new Error("Check the expression");
+      return Number.isFinite(result) ? Math.round(result * 1e10) / 1e10 : (() => { throw new Error("Result is not a number"); })();
+    }
+
+    const calcKeys = ["7", "8", "9", "/", "4", "5", "6", "*", "1", "2", "3", "-", "0", ".", "(", "+", ")", "⌫", "="];
+    let calcExpr = "";
+    function paintCalc(text) { document.getElementById("calcScreen").textContent = text || "0"; }
+    function buildCalcKeys() {
+      const box = document.getElementById("calcKeys");
+      calcKeys.forEach(function (k) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = k === "=" ? "btn primary" : "btn ghost";
+        b.textContent = k === "*" ? "×" : (k === "/" ? "÷" : k);
+        b.onclick = function () {
+          if (k === "⌫") { calcExpr = calcExpr.slice(0, -1); paintCalc(calcExpr); return; }
+          if (k === "=") {
+            try { calcExpr = String(evaluateExpression(calcExpr)); paintCalc(calcExpr); }
+            catch (e) { paintCalc(e.message); calcExpr = ""; }
+            return;
+          }
+          calcExpr += k;
+          paintCalc(calcExpr);
+        };
+        box.appendChild(b);
+      });
+    }
+    buildCalcKeys();
+    document.getElementById("calcClear").onclick = function () { calcExpr = ""; paintCalc("0"); };
+    document.getElementById("calcInsert").onclick = function () {
+      const d = document.getElementById("description");
+      const value = calcExpr && /^-?[0-9.]+$/.test(calcExpr) ? calcExpr : "";
+      if (!value) return;
+      d.value = d.value ? d.value + " " + value : value;
+    };
+    document.getElementById("toggleCalc").onclick = function () {
+      const p = document.getElementById("calcPanel");
+      p.style.display = p.style.display === "none" ? "block" : "none";
+    };
+
+    /* Writing tools: wrap the selected text, or start a line, in the description. */
+    document.getElementById("toggleWrite").onclick = function () {
+      const p = document.getElementById("writePanel");
+      p.style.display = p.style.display === "none" ? "block" : "none";
+    };
+    document.querySelectorAll("#writePanel [data-wrap]").forEach(function (b) {
+      b.onclick = function () {
+        const d = document.getElementById("description");
+        const mark = b.dataset.wrap;
+        const s = d.selectionStart, e = d.selectionEnd, text = d.value;
+        d.value = text.slice(0, s) + mark + text.slice(s, e) + mark + text.slice(e);
+        d.focus();
+        d.setSelectionRange(s + mark.length, e + mark.length);
+      };
+    });
+    document.querySelectorAll("#writePanel [data-line]").forEach(function (b) {
+      b.onclick = function () {
+        const d = document.getElementById("description");
+        const prefix = b.dataset.line;
+        const s = d.selectionStart, text = d.value;
+        const lineStart = text.lastIndexOf("\n", s - 1) + 1;
+        d.value = text.slice(0, lineStart) + prefix + text.slice(lineStart);
+        d.focus();
+        d.setSelectionRange(s + prefix.length, s + prefix.length);
+      };
+    });
   </script>
 </body>
 </html>
