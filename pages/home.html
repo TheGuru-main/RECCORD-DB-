@@ -126,12 +126,20 @@
       <a class="form-cta form-cta-poll" href="/pages/polls.html"><span class="form-cta-tag">POLL</span><strong>Ask a question</strong><small>Share one link</small></a>
       <a class="form-cta form-cta-survey" href="/pages/polls.html"><span class="form-cta-tag">SURVEY</span><strong>Collect answers</strong><small>Several questions</small></a>
     </div>
-    <div class="home-grid">
+    <div class="home-grid" id="homeGrid">
       <div class="home-grid-bar">
-        <select id="homeFaceQuick" aria-label="Home grid face"><option>Loading…</option></select>
-        <a class="btn primary" href="/pages/grid.html">Grid setup</a>
+        <select id="homeFaceQuick" class="home-face-select" aria-label="Home grid face"></select>
+        <a class="home-grid-setup" href="/pages/grid.html">Setup</a>
       </div>
-      <iframe id="homeGridFrame" src="/pages/grid.html?embed=1" title="Your grid"></iframe>
+      <div class="home-grid-scroll"><canvas id="homeCanvas"></canvas></div>
+      <p id="homeGridMsg" class="home-grid-msg"></p>
+    </div>
+    <div id="cellPop" class="cell-pop" hidden>
+      <div class="cell-pop-card">
+        <div class="cell-pop-head"><strong id="cellPopTitle"></strong><button type="button" id="cellPopClose" class="cell-pop-x">✕</button></div>
+        <input id="cellPopFilter" class="cell-pop-input" placeholder="Filter entries in this cell" />
+        <div id="cellPopList" class="cell-pop-list"></div>
+      </div>
     </div>
     <div class="grid-shell" style="display:none;">
       <p class="grid-brand">powered by GuruInnovations🌀</p>
@@ -245,34 +253,6 @@
 <script src="/js/api.js"></script>
 <script>
 (async function () {
-  var sel = document.getElementById("homeFaceQuick");
-  if (!sel) return;
-  if (localStorage.getItem("reccord_account_type") === "worker") sel.disabled = true;
-  try {
-    var f = await api("/grid/faces");
-    sel.innerHTML = "";
-    var full = document.createElement("option");
-    full.value = "full"; full.textContent = "Full grid";
-    sel.appendChild(full);
-    f.presets.forEach(function (p) {
-      var o = document.createElement("option");
-      o.value = p[0] + "x" + p[1]; o.textContent = p[0] + " × " + p[1] + " face";
-      sel.appendChild(o);
-    });
-    sel.value = f.faces.home ? f.faces.home.face_cols + "x" + f.faces.home.face_rows : "full";
-    sel.onchange = async function () {
-      var v = sel.value;
-      var body = v === "full" ? {} : { face_cols: Number(v.split("x")[0]), face_rows: Number(v.split("x")[1]) };
-      try {
-        await api("/grid/faces/home", { method: "PUT", body: body });
-        document.getElementById("homeGridFrame").src = "/pages/grid.html?embed=1&t=" + Date.now();
-      } catch (e) { alert(e.message); }
-    };
-  } catch (e) { sel.innerHTML = "<option>Unavailable</option>"; }
-})();
-</script>
-<script>
-(async function () {
   var org = JSON.parse(localStorage.getItem("reccord_organisation") || "null") || {};
   if (localStorage.getItem("reccord_account_type") !== "organisation" || !org.id) return;
   try {
@@ -281,6 +261,167 @@
     document.getElementById("homeApprovals").style.display = "inline-flex";
     document.getElementById("homePending").textContent = list.length ? "(" + list.length + ")" : "";
   } catch (e) { /* no approvals card when the list cannot load */ }
+})();
+</script>
+<script>
+(async function () {
+  var CYAN = "#22d3ee";
+  var REPLICA_COLORS = ["#14b8a6", "#f59e0b", "#8b5cf6", "#22c55e", "#38bdf8"];
+  var canvas = document.getElementById("homeCanvas");
+  var ctx = canvas.getContext("2d");
+  var msg = document.getElementById("homeGridMsg");
+  var sel = document.getElementById("homeFaceQuick");
+  var meta = null, faces = { home: null }, presets = [];
+
+  function partition(total, parts) {
+    var base = Math.floor(total / parts), extra = total % parts, runs = [], start = 0;
+    for (var i = 0; i < parts; i++) {
+      var size = base + (i < extra ? 1 : 0);
+      runs.push([start, start + size]);
+      start += size;
+    }
+    return runs;
+  }
+  function buildMaps(fc, fr, cols, rows) {
+    var colRuns = partition(cols, fc), rowRuns = partition(rows, fr);
+    var colToFace = new Array(cols), rowToFace = new Array(rows);
+    colRuns.forEach(function (r, i) { for (var c = r[0]; c < r[1]; c++) colToFace[c] = i + 1; });
+    rowRuns.forEach(function (r, i) { for (var x = r[0]; x < r[1]; x++) rowToFace[x] = i + 1; });
+    return { colRuns: colRuns, rowRuns: rowRuns, colToFace: colToFace, rowToFace: rowToFace };
+  }
+  function cellSize(face) {
+    if (!face) return { cw: 28, ch: 14 };
+    return { cw: Math.max(28, Math.floor(640 / face.face_cols)), ch: Math.max(14, Math.floor(640 / face.face_rows)) };
+  }
+  function filled() {
+    return Object.keys(meta.cells || {}).map(function (k) {
+      var idx = Number(k);
+      return { row: Math.floor(idx / meta.cols) + 1, col: idx % meta.cols };
+    });
+  }
+  var current = { face: null, maps: null, size: null };
+
+  function draw() {
+    var face = faces.home;
+    var cols = meta.cols, rows = meta.rows;
+    var size = cellSize(face);
+    current.face = face;
+    current.size = size;
+    current.maps = face ? buildMaps(face.face_cols, face.face_rows, cols, rows) : null;
+    var gw = face ? face.face_cols : cols, gh = face ? face.face_rows : rows;
+    canvas.width = gw * size.cw;
+    canvas.height = gh * size.ch;
+    ctx.fillStyle = "rgba(255,255,255,0.06)";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = CYAN;
+    var lit = {};
+    filled().forEach(function (c) {
+      var fr = face ? current.maps.rowToFace[c.row - 1] : c.row;
+      var fc = face ? current.maps.colToFace[c.col] : c.col + 1;
+      lit[fr + ":" + fc] = true;
+    });
+    Object.keys(lit).forEach(function (key) {
+      var p = key.split(":").map(Number);
+      ctx.fillRect((p[1] - 1) * size.cw, (p[0] - 1) * size.ch, size.cw - 2, size.ch - 2);
+    });
+    msg.textContent = (face ? "Face " + face.face_cols + " × " + face.face_rows : "Full grid") + " · swipe sideways";
+  }
+
+  function entriesFor(cell) {
+    var cells = meta.cells || {};
+    if (!current.face) return cells[String((cell.row - 1) * meta.cols + cell.col)] || [];
+    var out = [], m = current.maps;
+    var r0 = m.rowRuns[cell.fr - 1][0], r1 = m.rowRuns[cell.fr - 1][1];
+    var c0 = m.colRuns[cell.fc - 1][0], c1 = m.colRuns[cell.fc - 1][1];
+    for (var r = r0; r < r1; r++) for (var c = c0; c < c1; c++) {
+      (cells[String(r * meta.cols + c)] || []).forEach(function (e) { out.push(e); });
+    }
+    return out;
+  }
+
+  var popEntries = [];
+  function renderPop(q) {
+    var list = document.getElementById("cellPopList");
+    list.innerHTML = "";
+    var needle = q.toLowerCase();
+    var shown = popEntries.filter(function (e) {
+      return !needle || (e.object_name || "").toLowerCase().indexOf(needle) !== -1 || (e.description || "").toLowerCase().indexOf(needle) !== -1;
+    });
+    if (!shown.length) {
+      var none = document.createElement("p");
+      none.textContent = popEntries.length ? "No entries match." : "Empty cell.";
+      list.appendChild(none);
+      return;
+    }
+    shown.forEach(function (e) {
+      var item = document.createElement("div");
+      item.className = "cell-pop-item";
+      var h = document.createElement("strong");
+      h.textContent = e.object_name || "Entry";
+      var d = document.createElement("p");
+      d.textContent = e.description || "";
+      d.style.margin = "0.2rem 0 0";
+      item.append(h, d);
+      list.appendChild(item);
+    });
+  }
+  function openPop(title, entries) {
+    popEntries = entries;
+    document.getElementById("cellPopTitle").textContent = title;
+    document.getElementById("cellPopFilter").value = "";
+    renderPop("");
+    document.getElementById("cellPop").hidden = false;
+  }
+  document.getElementById("cellPopFilter").addEventListener("input", function (ev) { renderPop(ev.target.value); });
+  document.getElementById("cellPopClose").onclick = function () { document.getElementById("cellPop").hidden = true; };
+  document.getElementById("cellPop").addEventListener("click", function (ev) {
+    if (ev.target.id === "cellPop") ev.target.hidden = true;
+  });
+
+  canvas.addEventListener("click", function (ev) {
+    var rect = canvas.getBoundingClientRect();
+    var x = (ev.clientX - rect.left) * (canvas.width / rect.width);
+    var y = (ev.clientY - rect.top) * (canvas.height / rect.height);
+    var size = current.size;
+    var gx = Math.floor(x / size.cw) + 1, gy = Math.floor(y / size.ch) + 1;
+    if (!current.face) {
+      var cell = { row: gy, col: gx - 1 };
+      openPop("Row " + cell.row + " · Column " + cell.col, entriesFor(cell));
+      return;
+    }
+    openPop("Face row " + gy + " · column " + gx, entriesFor({ fr: gy, fc: gx }));
+  });
+
+  try {
+    meta = await GridAPI.getMine();
+    var data = await api("/grid/faces");
+    presets = data.presets || [];
+    faces = data.faces || { home: null };
+    sel.innerHTML = "";
+    var full = document.createElement("option");
+    full.value = "full"; full.textContent = "Full grid";
+    sel.appendChild(full);
+    presets.forEach(function (p) {
+      var o = document.createElement("option");
+      o.value = p[0] + "x" + p[1]; o.textContent = p[0] + "×" + p[1];
+      sel.appendChild(o);
+    });
+    sel.value = faces.home ? faces.home.face_cols + "x" + faces.home.face_rows : "full";
+    if (localStorage.getItem("reccord_account_type") === "worker") sel.disabled = true;
+    sel.onchange = async function () {
+      var v = sel.value;
+      var body = v === "full" ? {} : { face_cols: Number(v.split("x")[0]), face_rows: Number(v.split("x")[1]) };
+      try {
+        await api("/grid/faces/home", { method: "PUT", body: body });
+        faces.home = v === "full" ? null : { face_cols: body.face_cols, face_rows: body.face_rows };
+        draw();
+      } catch (e) { msg.textContent = e.message; }
+    };
+    draw();
+  } catch (e) {
+    msg.textContent = e.message;
+    sel.innerHTML = "<option>Unavailable</option>";
+  }
 })();
 </script>
 </body>
