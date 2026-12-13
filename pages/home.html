@@ -105,7 +105,7 @@
   <div class="drawer-overlay" id="drawerOverlay" onclick="closeDrawer()"></div>
   <aside class="side-drawer" id="sideDrawer">
     <a href="/pages/home.html" class="active">Workspace</a>
-    <a href="/pages/org-dashboard.html" id="drawerDash" style="display:none;">Dashboard</a>
+    <span id="drawerDash" hidden></span>
     <a href="/pages/lookup.html">Lookup</a>
     <a href="/pages/records.html">Records</a>
     <a href="/pages/profile.html">Profile</a>
@@ -116,16 +116,26 @@
   <div class="page with-chrome">
     <p id="welcomeText">Welcome</p>
 
-    <a class="btn primary" id="orgDashBtn" href="/pages/org-dashboard.html" style="display:none;margin-bottom:1rem;">Dashboard</a>
+    <span id="orgDashBtn" hidden></span>
 
     <div class="section-title" style="margin-top:0.5rem;">64 × cols Wizard grid (rows × cols)</div>
 
     <a class="btn ghost" href="/pages/grid.html" style="display:inline-block;margin-bottom:0.6rem;">Open full grid</a>
-    <a id="homeApprovals" class="btn primary" href="/pages/workers.html" style="display:none;margin-bottom:1rem;">Workers to approve <span id="homePending"></span></a>
-    <div class="form-cta-row">
+        <div class="form-cta-row">
       <a class="form-cta form-cta-poll" href="/pages/polls.html"><span class="form-cta-tag">POLL</span><strong>Ask a question</strong><small>Share one link</small></a>
       <a class="form-cta form-cta-survey" href="/pages/polls.html"><span class="form-cta-tag">SURVEY</span><strong>Collect answers</strong><small>Several questions</small></a>
     </div>
+    <details id="adminDash" class="admin-dash" hidden>
+      <summary>Organisation dashboard</summary>
+      <p id="adminOrgLine" class="admin-line"></p>
+      <p class="admin-line">Credential: <span id="adminCred"></span></p>
+      <h4>Workers to approve (<span id="adminPendingCount">0</span>)</h4>
+      <div id="adminPending" class="admin-list"></div>
+      <h4>Organisation commits</h4>
+      <div id="adminCommits" class="admin-list"></div>
+      <h4>Worker roles</h4>
+      <div id="adminRoles" class="admin-list"></div>
+    </details>
     <div class="home-grid" id="homeGrid">
       <div class="home-grid-bar">
         <select id="homeFaceQuick" class="home-face-select" aria-label="Home grid face"></select>
@@ -422,6 +432,89 @@
     msg.textContent = e.message;
     sel.innerHTML = "<option>Unavailable</option>";
   }
+})();
+</script>
+<script>
+(async function () {
+  var box = document.getElementById("adminDash");
+  if (!box || localStorage.getItem("reccord_account_type") !== "organisation") return;
+  var org = JSON.parse(localStorage.getItem("reccord_organisation") || "null") || {};
+  if (!org.id) return;
+  box.hidden = false;
+  document.getElementById("adminOrgLine").textContent =
+    (org.display_name || org.business_name || "") + (org.phone ? " · " + org.phone : "");
+  document.getElementById("adminCred").textContent =
+    localStorage.getItem("reccord_worker_credential") || "(shown once at signup)";
+
+  async function loadWorkers() {
+    var list = document.getElementById("adminPending");
+    list.innerHTML = "";
+    try {
+      var data = await api("/workers/pending/" + org.id);
+      var arr = Array.isArray(data) ? data : (data.workers || data.pending || []);
+      document.getElementById("adminPendingCount").textContent = arr.length;
+      if (!arr.length) { list.textContent = "No workers waiting."; return; }
+      arr.forEach(function (w) {
+        var row = document.createElement("div");
+        row.className = "admin-row";
+        var label = document.createElement("span");
+        label.textContent = (w.name || w.full_name || "Worker") + (w.role ? " · " + w.role : "");
+        var ok = document.createElement("button");
+        ok.type = "button"; ok.className = "btn primary"; ok.textContent = "Approve";
+        ok.onclick = async function () {
+          try { await api("/workers/approve", { method: "POST", body: { organisation_id: org.id, worker_id: w.id } }); loadWorkers(); }
+          catch (e) { alert(e.message); }
+        };
+        var no = document.createElement("button");
+        no.type = "button"; no.className = "btn ghost"; no.textContent = "Reject";
+        no.onclick = async function () {
+          try { await api("/workers/reject", { method: "POST", body: { organisation_id: org.id, worker_id: w.id } }); loadWorkers(); }
+          catch (e) { alert(e.message); }
+        };
+        row.append(label, ok, no);
+        list.appendChild(row);
+      });
+    } catch (e) { list.textContent = e.message; }
+  }
+
+  async function loadCommits() {
+    var list = document.getElementById("adminCommits");
+    list.innerHTML = "";
+    try {
+      var data = await api("/objects/org");
+      var items = data.commits || [];
+      if (!items.length) { list.textContent = "No commits yet."; return; }
+      items.forEach(function (c) {
+        var row = document.createElement("div");
+        row.className = "admin-row";
+        var name = document.createElement("strong");
+        name.textContent = c.name || "Commit";
+        var who = document.createElement("span");
+        who.textContent = [c.author_name, c.author_role, c.author_department].filter(Boolean).join(" · ") || "Unknown committer";
+        row.append(name, who);
+        list.appendChild(row);
+      });
+    } catch (e) { list.textContent = e.message; }
+  }
+
+  async function loadRoles() {
+    var list = document.getElementById("adminRoles");
+    list.innerHTML = "";
+    try {
+      var data = await api("/roles/" + org.id);
+      var roles = data.roles || [];
+      if (!roles.length) { list.textContent = "No roles yet."; return; }
+      roles.forEach(function (r) {
+        var row = document.createElement("span");
+        row.textContent = r.name || "";
+        list.appendChild(row);
+      });
+    } catch (e) { list.textContent = e.message; }
+  }
+
+  loadWorkers();
+  loadCommits();
+  loadRoles();
 })();
 </script>
 </body>
