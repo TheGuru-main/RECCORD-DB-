@@ -5,9 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Lookup — RECCORD DB</title>
   <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
   <script src="/js/shell.js"></script>
   <style>
-    .lk-search { display: flex; gap: 0.5rem; align-items: center; }
+    .lk-search { display: flex; gap: 0.4rem; align-items: stretch; width: 100%; }
+    .lk-search input { flex: 1 1 auto; min-width: 0; width: 100%; }
     .lk-search input { flex: 1; min-height: 52px; font-size: 1.05rem; border-radius: 14px; }
     .lk-search button { min-height: 52px; border-radius: 14px; padding: 0 1.1rem; }
     .lk-modes { display: flex; gap: 0.4rem; margin: 0.75rem 0 0.25rem; }
@@ -21,6 +23,8 @@
     .lk-chip { font-size: 0.75rem; padding: 0.2rem 0.55rem; border-radius: 999px; background: rgba(224,176,122,0.14); color: #e0b07a; }
     .lk-empty { text-align: center; padding: 1.5rem 0.5rem; opacity: 0.85; }
     .lk-summary { font-size: 0.88rem; opacity: 0.8; margin: 0.5rem 0; }
+    .lk-go { flex: 0 0 52px; width: 52px; min-height: 52px; border-radius: 14px; border: 0; background: #e0b07a; color: #0a0c0f; font-size: 1.1rem; display: inline-flex; align-items: center; justify-content: center; }
+    .lk-go:disabled { opacity: 0.5; }
   </style>
 </head>
 <body>
@@ -35,7 +39,7 @@
     <h2>Lookup</h2>
     <div class="lk-search">
       <input id="q" type="search" placeholder="Name to find" maxlength="120" autocomplete="off" />
-      <button class="btn primary" type="button" id="go">Search</button>
+      <button class="lk-go" type="button" id="go" aria-label="Search" title="Search"><i class="fa fa-magnifying-glass"></i></button>
     </div>
 
     <div class="lk-modes" role="group" aria-label="Match type">
