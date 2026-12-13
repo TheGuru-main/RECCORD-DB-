@@ -8,11 +8,14 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
   <script src="/js/shell.js"></script>
   <style>
+    .cm-box { border-radius: 18px; padding: 0.9rem; margin: 0 0 0.9rem; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.10); }
+    .cm-box h4 { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.12em; color: #e0b07a; margin: 0 0 0.5rem; }
+    .cm-live { font-size: 1.05rem; font-weight: 700; margin-top: 0.5rem; min-height: 1.3em; word-break: break-word; }
     .cm-tools { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.5rem 0; }
     .cm-icon { width: 48px; height: 48px; min-width: 48px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.06); color: #f4efe6; font-size: 1.05rem; display: inline-flex; align-items: center; justify-content: center; }
     .cm-icon:disabled { opacity: 0.4; }
     .cm-icon.on { background: #e0b07a; color: #0a0c0f; }
-    .cm-panel { border-radius: 16px; padding: 0.9rem; margin-bottom: 0.8rem; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08); }
+    .cm-panel { border-radius: 16px; padding: 0.9rem; margin-bottom: 0.8rem; background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.08); }
     .cm-calc-screen { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 1.2rem; text-align: right; padding: 0.6rem; border-radius: 10px; background: rgba(0,0,0,0.3); min-height: 2.4rem; word-break: break-all; }
     .cm-keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.4rem; margin-top: 0.6rem; }
     .cm-keys button { min-height: 52px; border-radius: 12px; font-size: 1.05rem; }
@@ -20,29 +23,49 @@
     .rt-editor:empty::before { content: attr(data-placeholder); opacity: 0.5; }
     .rt-editor h3 { margin: 0.4rem 0; font-size: 1.2rem; }
     .rt-editor ul, .rt-editor ol { margin: 0.3rem 0 0.3rem 1.2rem; }
+    .cm-file-input { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+    .cm-pick { display: inline-flex; align-items: center; gap: 0.5rem; min-height: 52px; padding: 0 1rem; border-radius: 14px; border: 1px dashed rgba(224,176,122,0.6); color: #f4efe6; cursor: pointer; }
+    .cm-preview { margin-top: 0.7rem; }
+    .cm-preview img { max-width: 100%; height: auto; border-radius: 12px; display: block; }
+    .cm-preview audio, .cm-preview video { width: 100%; }
+    .cm-file-meta { font-size: 0.9rem; opacity: 0.85; margin: 0.4rem 0 0; word-break: break-all; }
   </style>
 </head>
 <body>
-  <div class="page with-chrome">
+  <main class="page with-chrome">
     <a class="back-link" href="/pages/home.html">← Back</a>
     <h2>New commit</h2>
-    <label for="objectName">Object name</label>
-    <input id="objectName" placeholder="Title only" maxlength="255" />
 
-    <label>Description</label>
-    <div id="description" class="rt-editor" contenteditable="true" role="textbox" aria-multiline="true" data-placeholder="Write the description"></div>
-    <div class="cm-tools" role="toolbar" aria-label="Formatting">
-      <button type="button" class="cm-icon" data-cmd="bold" title="Bold" aria-label="Bold"><i class="fa fa-bold"></i></button>
-      <button type="button" class="cm-icon" data-cmd="italic" title="Italic" aria-label="Italic"><i class="fa fa-italic"></i></button>
-      <button type="button" class="cm-icon" data-cmd="underline" title="Underline" aria-label="Underline"><i class="fa fa-underline"></i></button>
-      <button type="button" class="cm-icon" data-block="h3" title="Heading" aria-label="Heading"><i class="fa fa-heading"></i></button>
-      <button type="button" class="cm-icon" data-cmd="insertUnorderedList" title="Bulleted list" aria-label="Bulleted list"><i class="fa fa-list-ul"></i></button>
-      <button type="button" class="cm-icon" data-cmd="insertOrderedList" title="Numbered list" aria-label="Numbered list"><i class="fa fa-list-ol"></i></button>
-      <button type="button" class="cm-icon" data-cmd="justifyLeft" title="Align left" aria-label="Align left"><i class="fa fa-align-left"></i></button>
-      <button type="button" class="cm-icon" data-cmd="justifyCenter" title="Centre" aria-label="Centre"><i class="fa fa-align-center"></i></button>
-      <button type="button" class="cm-icon" data-cmd="justifyRight" title="Align right" aria-label="Align right"><i class="fa fa-align-right"></i></button>
-      <button type="button" class="cm-icon" data-cmd="justifyFull" title="Justify" aria-label="Justify"><i class="fa fa-align-justify"></i></button>
-    </div>
+    <section class="cm-box" id="boxName">
+      <h4>Object name</h4>
+      <input id="objectName" placeholder="Title only" maxlength="255" />
+      <div id="nameLive" class="cm-live" aria-live="polite"></div>
+    </section>
+
+    <section class="cm-box" id="boxDesc">
+      <h4>Description</h4>
+      <div id="description" class="rt-editor" contenteditable="true" role="textbox" aria-multiline="true" data-placeholder="Write the description"></div>
+      <div class="cm-tools" role="toolbar" aria-label="Formatting">
+        <button type="button" class="cm-icon" data-cmd="bold" title="Bold" aria-label="Bold"><i class="fa fa-bold"></i></button>
+        <button type="button" class="cm-icon" data-cmd="italic" title="Italic" aria-label="Italic"><i class="fa fa-italic"></i></button>
+        <button type="button" class="cm-icon" data-cmd="underline" title="Underline" aria-label="Underline"><i class="fa fa-underline"></i></button>
+        <button type="button" class="cm-icon" data-block="h3" title="Heading" aria-label="Heading"><i class="fa fa-heading"></i></button>
+        <button type="button" class="cm-icon" data-cmd="insertUnorderedList" title="Bulleted list" aria-label="Bulleted list"><i class="fa fa-list-ul"></i></button>
+        <button type="button" class="cm-icon" data-cmd="insertOrderedList" title="Numbered list" aria-label="Numbered list"><i class="fa fa-list-ol"></i></button>
+        <button type="button" class="cm-icon" data-cmd="justifyLeft" title="Align left" aria-label="Align left"><i class="fa fa-align-left"></i></button>
+        <button type="button" class="cm-icon" data-cmd="justifyCenter" title="Centre" aria-label="Centre"><i class="fa fa-align-center"></i></button>
+        <button type="button" class="cm-icon" data-cmd="justifyRight" title="Align right" aria-label="Align right"><i class="fa fa-align-right"></i></button>
+        <button type="button" class="cm-icon" data-cmd="justifyFull" title="Justify" aria-label="Justify"><i class="fa fa-align-justify"></i></button>
+      </div>
+    </section>
+
+    <section class="cm-box" id="boxMedia">
+      <h4>Media</h4>
+      <input type="file" id="media" class="cm-file-input" accept="image/*,audio/*,video/*,.pdf" />
+      <label for="media" class="cm-pick"><i class="fa fa-paperclip"></i> Choose a file</label>
+      <p id="mediaMeta" class="cm-file-meta"></p>
+      <div id="mediaPreview" class="cm-preview"></div>
+    </section>
 
     <div class="cm-tools" role="group" aria-label="Tools">
       <button type="button" class="cm-icon" id="toggleCalc" title="Calculator" aria-label="Calculator"><i class="fa fa-calculator"></i></button>
@@ -58,17 +81,20 @@
       </div>
     </div>
 
-    <input type="file" id="media" accept="image/*,audio/*,video/*,.pdf" />
     <button class="btn primary" id="submitBtn" onclick="submitCommit()">Commit</button>
     <p class="err" id="error"></p>
-  </div>
+  </main>
 
   <script src="/js/api.js"></script>
   <script>
     if (typeof requireAuth === "function" && !requireAuth()) throw new Error("auth");
 
     const editor = document.getElementById("description");
+    const nameInput = document.getElementById("objectName");
+    const nameLive = document.getElementById("nameLive");
     const ALLOWED = { B: 1, STRONG: 1, I: 1, EM: 1, U: 1, H3: 1, UL: 1, OL: 1, LI: 1, BR: 1, DIV: 1, P: 1, SPAN: 1 };
+
+    nameInput.addEventListener("input", function () { nameLive.textContent = nameInput.value.trim(); });
 
     function cleanHtml(html) {
       const doc = new DOMParser().parseFromString("<div>" + html + "</div>", "text/html");
@@ -95,11 +121,34 @@
       });
     }
 
+    const mediaInput = document.getElementById("media");
+    const mediaMeta = document.getElementById("mediaMeta");
+    const mediaPreview = document.getElementById("mediaPreview");
+    mediaInput.addEventListener("change", function () {
+      mediaPreview.innerHTML = "";
+      const file = mediaInput.files && mediaInput.files[0];
+      if (!file) { mediaMeta.textContent = ""; return; }
+      mediaMeta.textContent = file.name + " · " + Math.max(1, Math.round(file.size / 1024)) + " KB";
+      const url = URL.createObjectURL(file);
+      if (file.type.indexOf("image/") === 0) {
+        const img = document.createElement("img");
+        img.src = url; img.alt = file.name;
+        mediaPreview.appendChild(img);
+      } else if (file.type.indexOf("audio/") === 0) {
+        const audio = document.createElement("audio");
+        audio.controls = true; audio.src = url;
+        mediaPreview.appendChild(audio);
+      } else if (file.type.indexOf("video/") === 0) {
+        const video = document.createElement("video");
+        video.controls = true; video.src = url;
+        mediaPreview.appendChild(video);
+      }
+    });
+
     async function submitCommit() {
-      const name = document.getElementById("objectName").value.trim();
+      const name = nameInput.value.trim();
       const html = cleanHtml(editor.innerHTML).trim();
       const plain = editor.innerText.trim();
-      const fileInput = document.getElementById("media");
       const err = document.getElementById("error");
       const btn = document.getElementById("submitBtn");
       err.textContent = "";
@@ -114,7 +163,7 @@
         if (plain) {
           try { await NarrationsAPI.create(obj.id, plain); } catch (e) {}
         }
-        const file = fileInput.files && fileInput.files[0];
+        const file = mediaInput.files && mediaInput.files[0];
         if (file && typeof MediaAPI !== "undefined") {
           const dataUrl = await readFileAsBase64(file);
           await MediaAPI.upload(obj.id, file.name, file.type || "application/octet-stream", dataUrl);
