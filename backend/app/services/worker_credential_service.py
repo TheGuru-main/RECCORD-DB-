@@ -18,7 +18,7 @@ from app.models.role import Role
 from app.models.user import User
 from app.models.worker import Worker
 from app.services.auth_service import hash_password, verify_password
-from app.services.token_service import create_access_token
+from app.services.session_service import mint_session_token
 
 
 @dataclass(frozen=True)
@@ -264,7 +264,7 @@ def login_worker(
     if organisation is None:
         return None
 
-    access_token = create_access_token(
+    access_token = mint_session_token(db, 
         subject=str(user.id),
         account_type="worker",
         organisation_id=str(organisation.id),

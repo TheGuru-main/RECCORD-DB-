@@ -159,6 +159,8 @@ def regular_signup(payload: RegularSignupRequest, db: Session = Depends(get_db))
             "user": safe_user(result.user),
             "placement": safe_placement(result.placement),
             "access_token": result.access_token,
+
+            "refresh_token": getattr(result.access_token, "refresh_token", ""),
             "token_type": "bearer",
         }
     except ValueError as exc:
@@ -183,6 +185,8 @@ def regular_login(payload: RegularLoginRequest, db: Session = Depends(get_db)):
         "account_type": "regular",
         "user": safe_user(result.user),
         "access_token": result.access_token,
+
+        "refresh_token": getattr(result.access_token, "refresh_token", ""),
         "token_type": "bearer",
     }
 
@@ -212,6 +216,8 @@ def organisation_signup(payload: OrganisationSignupRequest, db: Session = Depend
             "worker_credential": result.worker_credential,
             "placement": safe_placement(result.placement),
             "access_token": result.access_token,
+
+            "refresh_token": getattr(result.access_token, "refresh_token", ""),
             "token_type": "bearer",
         }
     except ValueError as exc:
@@ -231,6 +237,8 @@ def organisation_login(payload: OrganisationLoginRequest, db: Session = Depends(
         "account_type": "organisation",
         "organisation": safe_organisation(result.organisation),
         "access_token": result.access_token,
+
+        "refresh_token": getattr(result.access_token, "refresh_token", ""),
         "token_type": "bearer",
     }
 
@@ -299,5 +307,7 @@ def worker_login(payload: WorkerLoginRequest, db: Session = Depends(get_db)):
         "worker": safe_worker(result.worker),
         "organisation": safe_organisation(result.organisation),
         "access_token": result.access_token,
+
+        "refresh_token": getattr(result.access_token, "refresh_token", ""),
         "token_type": "bearer",
     }

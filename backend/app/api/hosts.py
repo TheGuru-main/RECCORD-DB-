@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 
 from app.services.host_auth_service import login_host, register_host
 from app.services.phone_registry_service import claim_phone
-from app.services.token_service import create_access_token
+from app.services.session_service import mint_session_token
 from app.core.phone import canonical_phone
 
 router = APIRouter(prefix="/hosts", tags=["hosts"])
@@ -39,15 +39,15 @@ def host_register(payload: HostRegisterRequest, db: Session = Depends(get_db)):
             identity_number=payload.identity_number,
         )
         db.commit()
-        token = create_access_token(subject=canonical_phone(payload.host_phone), account_type="host")
-        return {**result, "access_token": token, "token_type": "bearer"}
+        token = mint_session_token(db, subject=canonical_phone(payload.host_phone), account_type="host")
+        return {**result, "access_token": token, "refresh_token": getattr(token, "refresh_token", ""), "token_type": "bearer"}
     except ValueError as exc:
         db.rollback()
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @router.post("/login")
-def host_login(payload: HostLoginRequest):
+def host_login(payload: HostLoginRequest, db: Session = Depends(get_db)):
     try:
         result = login_host(
             host_phone=payload.host_phone,
@@ -55,5 +55,5 @@ def host_login(payload: HostLoginRequest):
         )
     except ValueError as exc:
         raise HTTPException(status_code=401, detail=str(exc)) from exc
-    token = create_access_token(subject=result["host_phone"], account_type="host")
-    return {**result, "access_token": token, "token_type": "bearer"}
+    token = mint_session_token(db, subject=result["host_phone"], account_type="host")
+    return {**result, "access_token": token, "refresh_token": getattr(token, "refresh_token", ""), "token_type": "bearer"}

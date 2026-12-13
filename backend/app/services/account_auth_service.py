@@ -20,7 +20,7 @@ from app.services.placement_service import (
     place_organisation_signup,
     place_regular_user_signup,
 )
-from app.services.token_service import create_access_token
+from app.services.session_service import mint_session_token
 from app.services.worker_credential_service import (
     build_worker_credential_identity,
     generate_worker_id,
@@ -108,7 +108,7 @@ def signup_regular_user(
         full_name=name,
         language=language or "en",
     )
-    access_token = create_access_token(subject=str(user.id), account_type="regular")
+    access_token = mint_session_token(db, subject=str(user.id), account_type="regular")
     return RegularSignupResult(user=user, placement=placement, access_token=access_token)
 
 
@@ -149,7 +149,7 @@ def login_regular_user(
     if user is None or not verify_password(password, user.password_hash):
         return None
 
-    access_token = create_access_token(subject=str(user.id), account_type="regular")
+    access_token = mint_session_token(db, subject=str(user.id), account_type="regular")
     return RegularLoginResult(user=user, access_token=access_token)
 
 
@@ -224,7 +224,7 @@ def signup_organisation(
         language=language,
     )
 
-    access_token = create_access_token(
+    access_token = mint_session_token(db, 
         subject=str(organisation.id),
         account_type="organisation",
         organisation_id=str(organisation.id),
@@ -249,7 +249,7 @@ def login_organisation(
         return None
     if not verify_password(password, organisation.password_hash):
         return None
-    access_token = create_access_token(
+    access_token = mint_session_token(db, 
         subject=str(organisation.id),
         account_type="organisation",
         organisation_id=str(organisation.id),

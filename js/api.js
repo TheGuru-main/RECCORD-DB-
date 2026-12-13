@@ -20,12 +20,35 @@ async function api(path, options = {}) {
   } catch (err) {
     throw new Error("Network error: cannot reach API");
   }
+  if (res.status === 401 && !path.startsWith("/auth/") && !options._retried) {
+    if (await refreshSession()) return api(path, { ...options, _retried: true });
+    clearSession();
+    window.location.href = "/pages/login.html?reason=session";
+    throw new Error("Session ended. Please sign in again.");
+  }
   const data = await res.json().catch(function () { return {}; });
   if (!res.ok) {
     const message = data.detail || data.message || ("HTTP " + res.status);
     throw new Error(typeof message === "string" ? message : JSON.stringify(message));
   }
   return data;
+}
+
+async function refreshSession() {
+  const rt = localStorage.getItem("reccord_refresh");
+  if (!rt) return false;
+  try {
+    const res = await fetch("/auth/refresh", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ refresh_token: rt })
+    });
+    if (!res.ok) return false;
+    const d = await res.json();
+    localStorage.setItem("reccord_token", d.access_token);
+    localStorage.setItem("reccord_refresh", d.refresh_token);
+    return true;
+  } catch (e) { return false; }
 }
 
 const AuthAPI = {
@@ -171,6 +194,7 @@ const ElectionsAPI = {
 
 function saveSession(data) {
   localStorage.setItem("reccord_token", data.access_token || "");
+  if (data.refresh_token) localStorage.setItem("reccord_refresh", data.refresh_token);
   localStorage.setItem("reccord_account_type", data.account_type || "");
   if (data.user) localStorage.setItem("reccord_user", JSON.stringify(data.user));
   if (data.organisation) {
@@ -185,6 +209,7 @@ function saveSession(data) {
 function clearSession() {
   [
     "reccord_token",
+    "reccord_refresh",
     "reccord_account_type",
     "reccord_user",
     "reccord_organisation",

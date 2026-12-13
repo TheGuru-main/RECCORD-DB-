@@ -14,6 +14,7 @@ def create_access_token(
     subject: str,
     account_type: str,
     organisation_id: str | None = None,
+    session_id: str | None = None,
 ) -> str:
     """Create a signed RECCORD DB access token."""
 
@@ -34,6 +35,7 @@ def create_access_token(
         "organisation_id": organisation_id,
         "iat": now,
         "exp": expires_at,
+        "sid": session_id,
     }
 
     return jwt.encode(

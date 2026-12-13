@@ -20,6 +20,7 @@ from app.api.media import router as media_router
 from app.api.entitlements import router as entitlements_router
 from app.api.forms import router as forms_router
 from app.api.notifications import router as notifications_router
+from app.api.sessions import router as sessions_router
 from app.core.schema import initialize_schema
 from app.core.config import settings
 
@@ -64,6 +65,7 @@ app.include_router(media_router)
 app.include_router(entitlements_router)
 app.include_router(forms_router)
 app.include_router(notifications_router)
+app.include_router(sessions_router)
 
 
 @app.get("/health")
