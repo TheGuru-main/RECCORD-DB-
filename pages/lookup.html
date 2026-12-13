@@ -160,6 +160,8 @@
         const chips = ["row " + h.cell.row + " · col " + h.cell.col, "revision " + h.revision];
         if (h.face) chips.push("face " + h.face.row + " · " + h.face.col);
         if (h.marker) chips.push(h.marker);
+        if (typeof h.score === "number") chips.push("score " + h.score.toFixed(2));
+        if (typeof h.distance === "number") chips.push(h.distance + " cells away");
         chips.forEach(function (t) {
           const c = document.createElement("span");
           c.className = "lk-chip";

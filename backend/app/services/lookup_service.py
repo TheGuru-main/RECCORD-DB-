@@ -8,6 +8,9 @@ from sqlalchemy.orm import Session
 from app.core.gsp import GRID_COLS
 from app.core.grid_face import face_cell_for, face_maps
 from app.core.lookup import exact_cells, fuzzy_cells, match, prefix_cells
+from app.core.lookup_geometry import (
+    COL_WEIGHT, DEFAULT_D, DEFAULT_K, ROW_WEIGHT, cell_distance, cloud_score, elastic_radius, lexical_score,
+)
 from app.models.grid import GridEntry, GridInstance
 
 
@@ -61,4 +64,26 @@ def run_lookup(
             fr, fc = face_cell_for(maps, e.start_row, e.start_col)
             hit["face"] = {"row": fr, "col": fc}
         hits[e.placement_id] = hit
-    return {"cells_checked": len(cells), "hits": list(hits.values())}
+    start_row, start_col = exact_cells(query, language)[0]
+    start = (start_row, start_col)
+    scored = []
+    for h in hits.values():
+        cell = (h["cell"]["row"], h["cell"]["col"])
+        lex = lexical_score(mode, query, h["name"])
+        h["lexical"] = lex
+        h["distance"] = round(cell_distance(cell, start, GRID_COLS), 2)
+        h["score"] = round(cloud_score(lex, cell, start, GRID_COLS), 4)
+        scored.append(h)
+    scored.sort(key=lambda h: (-h["score"], h["distance"], h["name"]))
+    return {
+        "cells_checked": len(cells),
+        "hits": scored,
+        "formula": {
+            "start": {"row": start_row, "col": start_col},
+            "row_weight": ROW_WEIGHT,
+            "col_weight": COL_WEIGHT,
+            "d": DEFAULT_D,
+            "k": DEFAULT_K,
+            "elastic_radius": elastic_radius(),
+        },
+    }
