@@ -67,6 +67,17 @@ class B2Service:
             logger.exception("B2 put failed for %s: %s", key, exc)
             return False
 
+    def get_bytes(self, key: str) -> bytes | None:
+        client = self._get_client()
+        if client is None:
+            return None
+        try:
+            resp = client.get_object(Bucket=self.settings.bucket, Key=key)
+            return resp["Body"].read()
+        except Exception as exc:
+            logger.debug("B2 byte fetch miss/fail for %s: %s", key, exc)
+            return None
+
     def get_json(self, key: str) -> dict[str, Any] | None:
         client = self._get_client()
         if client is None:

@@ -135,3 +135,42 @@ def list_media(
         "files": [],
     }
     return manifest
+
+
+@router.get("/object/{object_id}/file")
+def get_media_file(
+    object_id: str,
+    key: str,
+    db: Session = Depends(get_db),
+    principal: AuthenticatedPrincipal = Depends(get_current_principal),
+):
+    from fastapi import Response
+
+    kind, tenant_id = _tenant(principal)
+    owner_user_id = principal.user.id if principal.account_type == "regular" else None
+    organisation_id = principal.organisation.id if principal.account_type == "organisation" else None
+    obj = get_object(
+        db,
+        object_id=uuid.UUID(object_id),
+        owner_user_id=owner_user_id,
+        organisation_id=organisation_id,
+    )
+    if obj is None:
+        raise HTTPException(status_code=404, detail="Object not found")
+    manifest = b2_service.get_json(_manifest_key(_prefix(kind, tenant_id), str(obj.id))) or {"files": []}
+    entry = next((f for f in manifest.get("files", []) if f.get("key") == key), None)
+    if entry is None:
+        raise HTTPException(status_code=404, detail="File not found on this object")
+    body = b2_service.get_bytes(key)
+    if body is None:
+        raise HTTPException(status_code=404, detail="File could not be fetched")
+    filename = str(entry.get("filename") or "file").replace('"', "")
+    return Response(
+        content=body,
+        media_type=entry.get("content_type") or "application/octet-stream",
+        headers={
+            "Content-Disposition": f'inline; filename="{filename}"',
+            "Cache-Control": "private, max-age=300",
+        },
+    )
+
