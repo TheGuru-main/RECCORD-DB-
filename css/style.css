@@ -388,3 +388,31 @@ details.admin-dash h4 { font-family: ui-monospace, Menlo, Consolas, monospace; f
 .admin-list { display: grid; gap: 0.4rem; font-size: 0.92rem; }
 .admin-row { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; justify-content: space-between; padding: 0.5rem 0.6rem; border-radius: 10px; background: rgba(0,0,0,0.25); }
 .admin-row button { min-height: 40px; border-radius: 10px; padding: 0 0.8rem; }
+
+/* === HOME (app shell): header and nav fixed; only the middle scrolls; the grid box scrolls itself === */
+html.screen-home, body.screen-home { height: 100%; overflow: hidden; }
+body.screen-home .home-main { position: fixed; top: 52px; bottom: 96px; left: 0; right: 0; overflow-y: auto; overflow-x: hidden; padding: 0.9rem 1rem 1.2rem; box-sizing: border-box; -webkit-overflow-scrolling: touch; }
+body.screen-home .home-main > * { max-width: 100%; box-sizing: border-box; }
+body.screen-home .hdr-wordbud { margin-left: auto; margin-right: 0.6rem; min-height: 36px; padding: 0 0.7rem; border-radius: 12px; border: 0; background: #e2cba9; color: #000; font-size: 0.8rem; font-weight: 700; display: inline-flex; align-items: center; gap: 0.35rem; white-space: nowrap; }
+body.screen-home .hdr-wordbud:disabled { opacity: 0.85; }
+.home-hello { font-size: 1.1rem; margin: 0 0 0.8rem; }
+.home-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; margin-bottom: 1rem; list-style: none; padding: 0; }
+.home-card { display: flex; flex-direction: column; gap: 0.25rem; min-height: 104px; padding: 0.9rem; border-radius: 18px; text-decoration: none; color: #f4efe6; box-sizing: border-box; list-style: none; }
+.home-card i { font-size: 1.4rem; margin-bottom: 0.2rem; }
+.home-card-title { font-weight: 700; font-size: 1.05rem; }
+.home-card-sub { font-size: 0.8rem; opacity: 0.85; }
+.home-card-poll { background: linear-gradient(135deg, #e0b07a 0%, #a67c52 100%); color: #0a0c0f; }
+.home-card-survey { background: linear-gradient(135deg, #a78bfa 0%, #6d28d9 100%); }
+.home-block { margin: 0 0 1rem; }
+.home-label { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.12em; color: #e0b07a; margin: 0 0 0.45rem; }
+.grid-bar { display: flex; gap: 0.5rem; align-items: center; margin-bottom: 0.5rem; }
+.home-face-select { flex: 1; min-width: 0; min-height: 40px; border-radius: 10px; padding: 0 0.5rem; }
+.home-grid-setup { min-height: 40px; display: inline-flex; align-items: center; padding: 0 0.9rem; border-radius: 10px; border: 1px solid rgba(255,255,255,0.14); color: #f4efe6; text-decoration: none; font-size: 0.85rem; }
+.grid-box { display: block; width: 100%; max-width: 100%; height: 340px; overflow: auto; border: 2px solid #000; border-radius: 12px; background: #14181c; box-sizing: border-box; -webkit-overflow-scrolling: touch; }
+.grid-box canvas { display: block; }
+.home-grid-msg { font-size: 0.8rem; opacity: 0.75; margin: 0.4rem 0 0; }
+.crm-card { display: block; clear: both; margin: 0 0 1rem; padding: 1rem; border-radius: 18px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08); position: static; }
+.crm-card h2 { font-size: 1.1rem; margin: 0 0 0.3rem; }
+.crm-card p { margin: 0; font-size: 0.9rem; opacity: 0.85; }
+body.screen-home .fab { bottom: 6.2rem; right: 1.1rem; }
+

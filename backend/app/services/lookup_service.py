@@ -14,6 +14,19 @@ from app.core.lookup_geometry import (
 from app.models.grid import GridEntry, GridInstance
 
 
+def detect_language(text: str) -> str:
+    """Pick the board from the script of the typed text. Latin text defaults to English."""
+    for ch in text:
+        code = ord(ch)
+        if 0x0600 <= code <= 0x06FF:
+            return "ar"
+        if 0x0370 <= code <= 0x03FF:
+            return "el"
+        if 0x0400 <= code <= 0x04FF:
+            return "ru"
+    return "en"
+
+
 def run_lookup(
     db: Session,
     *,
@@ -24,6 +37,7 @@ def run_lookup(
     face: tuple[int, int] | None,
     rings: int = 0,
 ) -> dict:
+    language = language or detect_language(query)
     if mode == "exact":
         cells = exact_cells(query, language)
     elif mode == "prefix":

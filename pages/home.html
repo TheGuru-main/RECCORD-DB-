@@ -8,10 +8,11 @@
   <link rel="stylesheet" href="/css/style.css" />
   <script src="/js/shell.js"></script>
 </head>
-<body>
+<body class="screen-home">
   <header class="app-header">
     <button class="menu-btn" onclick="openDrawer()" aria-label="Menu"><i class="fa fa-bars"></i></button>
     <span class="title">Workspace</span>
+    <button type="button" class="hdr-wordbud" disabled title="Wordbud opens in its own milestone"><i class="fa fa-file-lines"></i> Wordbud</button>
     <span class="user-label" id="headerName">—</span>
   </header>
   <div class="drawer-overlay" id="drawerOverlay" onclick="closeDrawer()"></div>
@@ -24,34 +25,27 @@
     <a href="#" onclick="logout()" style="color:#fecaca;">Logout</a>
   </aside>
 
-  <main class="page home-page">
-    <section class="home-section" id="sec-welcome">
-      <p id="welcomeText" class="home-hello">Welcome</p>
-    </section>
+  <main class="home-main">
+    <p id="welcomeText" class="home-hello">Welcome</p>
 
-    <section class="home-section" id="sec-actions">
-      <h4 class="home-label">Actions</h4>
-      <div class="home-actions">
-        <a class="home-action home-action-poll" href="/pages/polls.html"><i class="fa fa-square-poll-vertical"></i><span>Poll</span></a>
-        <a class="home-action home-action-survey" href="/pages/polls.html"><i class="fa fa-clipboard-list"></i><span>Survey</span></a>
-      </div>
-    </section>
+    <div class="home-cards">
+      <a class="home-card home-card-poll" href="/pages/polls.html"><i class="fa fa-square-poll-vertical"></i><span class="home-card-title">Poll</span><span class="home-card-sub">Ask a question, share one link</span></a>
+      <a class="home-card home-card-survey" href="/pages/polls.html"><i class="fa fa-clipboard-list"></i><span class="home-card-title">Survey</span><span class="home-card-sub">Several questions, one link</span></a>
+    </div>
 
-    <section class="home-section" id="sec-org" hidden>
-      <details id="adminDash" class="admin-dash" hidden>
-        <summary>Organisation dashboard</summary>
-        <p id="adminOrgLine" class="admin-line"></p>
-        <p class="admin-line">Credential: <span id="adminCred"></span></p>
-        <h4>Workers to approve (<span id="adminPendingCount">0</span>)</h4>
-        <div id="adminPending" class="admin-list"></div>
-        <h4>Organisation commits</h4>
-        <div id="adminCommits" class="admin-list"></div>
-        <h4>Worker roles</h4>
-        <div id="adminRoles" class="admin-list"></div>
-      </details>
-    </section>
+    <details id="adminDash" class="admin-dash" hidden>
+      <summary>Organisation dashboard</summary>
+      <p id="adminOrgLine" class="admin-line"></p>
+      <p class="admin-line">Credential: <span id="adminCred"></span></p>
+      <h4>Workers to approve (<span id="adminPendingCount">0</span>)</h4>
+      <div id="adminPending" class="admin-list"></div>
+      <h4>Organisation commits</h4>
+      <div id="adminCommits" class="admin-list"></div>
+      <h4>Worker roles</h4>
+      <div id="adminRoles" class="admin-list"></div>
+    </details>
 
-    <section class="home-section" id="sec-grid">
+    <section class="home-block" id="sec-grid">
       <h4 class="home-label">Your grid</h4>
       <div class="grid-bar">
         <select id="homeFaceQuick" class="home-face-select" aria-label="Home grid face"></select>
@@ -61,36 +55,28 @@
       <p id="homeGridMsg" class="home-grid-msg"></p>
     </section>
 
-    <div id="cellPop" class="cell-pop" hidden>
-      <div class="cell-pop-card">
-        <div class="cell-pop-head"><strong id="cellPopTitle"></strong><button type="button" id="cellPopClose" class="cell-pop-x" aria-label="Close">✕</button></div>
-        <input id="cellPopFilter" class="cell-pop-input" placeholder="Filter entries in this cell" />
-        <div id="cellPopList" class="cell-pop-list"></div>
-      </div>
-    </div>
-
-    <section class="home-section" id="sec-business">
+    <section class="crm-card">
       <h4 class="home-label">Business</h4>
-      <div class="crm-card read-card">
-        <h2>CRM dashboard</h2>
-        <p>Customers, orders and follow-ups for your business. Coming in the next upgrade.</p>
-      </div>
+      <h2>CRM dashboard</h2>
+      <p>Customers, orders and follow-ups for your business. Coming in the next upgrade.</p>
     </section>
-
-    <section class="home-section" id="sec-wordbud">
-      <button type="button" class="wordbud-cta" disabled title="Wordbud opens in its own milestone"><i class="fa fa-file-lines"></i> Wordbud <small>coming</small></button>
-    </section>
-
-    <p class="err" id="error"></p>
   </main>
+
+  <div id="cellPop" class="cell-pop" hidden>
+    <div class="cell-pop-card">
+      <div class="cell-pop-head"><strong id="cellPopTitle"></strong><button type="button" id="cellPopClose" class="cell-pop-x" aria-label="Close">✕</button></div>
+      <input id="cellPopFilter" class="cell-pop-input" placeholder="Filter entries in this cell" />
+      <div id="cellPopList" class="cell-pop-list"></div>
+    </div>
+  </div>
 
   <a href="/pages/commit.html" class="fab" aria-label="New commit"><i class="fa fa-plus"></i></a>
   <nav class="bottom-nav">
-    <a href="/pages/home.html" class="active"><i class="fa fa-home"></i>Home</a>
-    <a href="/pages/lookup.html"><i class="fa fa-search"></i>Lookup</a>
-    <a href="/pages/messages.html"><i class="fa fa-comments"></i>Messages</a>
-    <a href="/pages/records.html"><i class="fa fa-folder-open"></i>Records</a>
-    <a href="/pages/profile.html"><i class="fa fa-user"></i>Me</a>
+    <a href="/pages/home.html" class="active"><i class="fa fa-home"></i><span>Home</span></a>
+    <a href="/pages/lookup.html"><i class="fa fa-search"></i><span>Lookup</span></a>
+    <a href="/pages/messages.html"><i class="fa fa-comments"></i><span>Messages</span></a>
+    <a href="/pages/records.html"><i class="fa fa-folder-open"></i><span>Records</span></a>
+    <a href="/pages/profile.html"><i class="fa fa-user"></i><span>Me</span></a>
   </nav>
 
   <script src="/js/api.js"></script>
@@ -99,9 +85,6 @@
     const who = getDisplayName();
     document.getElementById("headerName").textContent = who;
     document.getElementById("welcomeText").textContent = "Welcome, " + who;
-    if (localStorage.getItem("reccord_account_type") === "organisation") {
-      document.getElementById("sec-org").hidden = false;
-    }
   </script>
   <script>
 (async function () {
@@ -237,24 +220,17 @@
     });
     for (var r = 1; r <= gh; r++) {
       for (var c = 1; c <= gw; c++) {
-        var on = lit[r + ":" + c];
-        ctx.fillStyle = on ? CYAN : EMPTY;
+        ctx.fillStyle = lit[r + ":" + c] ? CYAN : EMPTY;
         ctx.fillRect((c - 1) * current.cw, (r - 1) * current.ch, current.cw, current.ch);
       }
     }
     ctx.strokeStyle = LINE;
     ctx.lineWidth = 1;
     for (var gx = 0; gx <= gw; gx++) {
-      ctx.beginPath();
-      ctx.moveTo(gx * current.cw + 0.5, 0);
-      ctx.lineTo(gx * current.cw + 0.5, canvas.height);
-      ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(gx * current.cw + 0.5, 0); ctx.lineTo(gx * current.cw + 0.5, canvas.height); ctx.stroke();
     }
     for (var gy = 0; gy <= gh; gy++) {
-      ctx.beginPath();
-      ctx.moveTo(0, gy * current.ch + 0.5);
-      ctx.lineTo(canvas.width, gy * current.ch + 0.5);
-      ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, gy * current.ch + 0.5); ctx.lineTo(canvas.width, gy * current.ch + 0.5); ctx.stroke();
     }
     msg.textContent = (face ? "Face " + face.face_cols + " × " + face.face_rows : "Full grid") + " · scroll inside the box";
   }

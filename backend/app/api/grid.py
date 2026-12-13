@@ -130,7 +130,7 @@ def put_grid_face(
 def grid_lookup(
     q: str,
     mode: str = "exact",
-    language: str = "en",
+    language: str | None = None,
     face: str | None = None,
     rings: int = 0,
     principal: AuthenticatedPrincipal = Depends(get_current_principal),

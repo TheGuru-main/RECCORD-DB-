@@ -8,37 +8,36 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
   <script src="/js/shell.js"></script>
   <style>
-    .lk-search { display: flex; gap: 0.4rem; align-items: stretch; width: 100%; }
-    .lk-search input { flex: 1 1 auto; min-width: 0; width: 100%; }
-    .lk-search input { flex: 1; min-height: 52px; font-size: 1.05rem; border-radius: 14px; }
-    .lk-search button { min-height: 52px; border-radius: 14px; padding: 0 1.1rem; }
+    .lk-search { display: flex; gap: 0.4rem; align-items: stretch; width: 100%; margin-top: 0.6rem; }
+    .lk-search input { flex: 1 1 auto; min-width: 0; width: 100%; min-height: 52px; font-size: 1.05rem; color: #f4efe6; background: #0f0c09; border: 2px solid rgba(224,176,122,0.5); border-radius: 14px; padding: 0 0.8rem; box-sizing: border-box; direction: ltr; text-align: left; unicode-bidi: plaintext; }
+    .lk-search input:focus { outline: none; border-color: #e0b07a; }
+    .lk-go { flex: 0 0 52px; width: 52px; min-height: 52px; border-radius: 14px; border: 0; background: #e0b07a; color: #0a0c0f; font-size: 1.1rem; display: inline-flex; align-items: center; justify-content: center; }
+    .lk-go:disabled { opacity: 0.5; }
     .lk-modes { display: flex; gap: 0.4rem; margin: 0.75rem 0 0.25rem; }
     .lk-modes button { flex: 1; min-height: 44px; border-radius: 12px; }
     .lk-hint { font-size: 0.85rem; opacity: 0.8; margin: 0.25rem 0 0.75rem; min-height: 1.2em; }
     .lk-recent { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.75rem; }
     .lk-recent button { min-height: 36px; border-radius: 999px; padding: 0 0.8rem; font-size: 0.85rem; }
-    .lk-card { border-radius: 16px; padding: 0.9rem 1rem; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08); }
+    .lk-card { border-radius: 16px; padding: 0.9rem 1rem; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08); direction: ltr; text-align: left; unicode-bidi: plaintext; }
     .lk-card h3 { margin: 0 0 0.25rem; font-size: 1.05rem; }
     .lk-meta { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.5rem; }
     .lk-chip { font-size: 0.75rem; padding: 0.2rem 0.55rem; border-radius: 999px; background: rgba(224,176,122,0.14); color: #e0b07a; }
     .lk-empty { text-align: center; padding: 1.5rem 0.5rem; opacity: 0.85; }
     .lk-summary { font-size: 0.88rem; opacity: 0.8; margin: 0.5rem 0; }
-    .lk-go { flex: 0 0 52px; width: 52px; min-height: 52px; border-radius: 14px; border: 0; background: #e0b07a; color: #0a0c0f; font-size: 1.1rem; display: inline-flex; align-items: center; justify-content: center; }
-    .lk-go:disabled { opacity: 0.5; }
   </style>
 </head>
 <body>
   <header class="app-header">
-    <button class="menu-btn" onclick="openDrawer()" aria-label="Menu">☰</button>
+    <button class="menu-btn" onclick="openDrawer()" aria-label="Menu"><i class="fa fa-bars"></i></button>
+    <span class="title">Lookup</span>
     <span class="user-label" id="headerName">—</span>
   </header>
   <div class="drawer-overlay" id="drawerOverlay" onclick="closeDrawer()"></div>
   <aside class="side-drawer" id="sideDrawer"></aside>
 
   <div class="page with-chrome">
-    <h2>Lookup</h2>
     <div class="lk-search">
-      <input id="q" type="search" placeholder="Name to find" maxlength="120" autocomplete="off" />
+      <input id="q" type="search" placeholder="Type a name" maxlength="120" autocomplete="off" dir="ltr" />
       <button class="lk-go" type="button" id="go" aria-label="Search" title="Search"><i class="fa fa-magnifying-glass"></i></button>
     </div>
 
@@ -51,27 +50,6 @@
 
     <div class="lk-recent" id="recent"></div>
 
-    <label>Language board</label>
-    <select id="language">
-      <option value="en">English</option>
-      <option value="fr">French</option>
-      <option value="es">Spanish</option>
-      <option value="pt">Portuguese</option>
-      <option value="de">German</option>
-      <option value="it">Italian</option>
-      <option value="nl">Dutch</option>
-      <option value="tr">Turkish</option>
-      <option value="sw">Swahili</option>
-      <option value="yo">Yoruba</option>
-      <option value="ha">Hausa</option>
-      <option value="ig">Igbo</option>
-      <option value="ru">Russian</option>
-      <option value="el">Greek</option>
-      <option value="ar">Arabic</option>
-    </select>
-    <label>Show results on face</label>
-    <select id="face"></select>
-
     <p class="lk-summary" id="summary"></p>
     <div id="results" style="display:grid;gap:0.6rem;"></div>
     <p class="err" id="error"></p>
@@ -80,15 +58,12 @@
   <script src="/js/api.js"></script>
   <script>
     if (requireAuth()) {
-      const kind = localStorage.getItem("reccord_account_type") || "";
-      const user = JSON.parse(localStorage.getItem("reccord_user") || "null") || {};
-      renderDrawerFor(kind);
-      document.getElementById("headerName").textContent = user.name || "";
+      document.getElementById("headerName").textContent = getDisplayName();
 
       const HINTS = {
         exact: "Finds the same name only, ignoring capitals.",
         prefix: "Finds names that start with what you type.",
-        fuzzy: "Finds names with a typo or a wrong letter. Use when unsure of spelling."
+        fuzzy: "Finds names with a typo or a wrong letter."
       };
       const RECENT_KEY = "reccord_lookup_recent";
       let mode = localStorage.getItem("reccord_lookup_mode") || "exact";
@@ -98,20 +73,6 @@
       const out = document.getElementById("results");
       const summary = document.getElementById("summary");
       const errBox = document.getElementById("error");
-      const faceSel = document.getElementById("face");
-
-      function showError(e) { errBox.textContent = e.message; }
-
-      const none = document.createElement("option");
-      none.value = ""; none.textContent = "No face (logical cells)";
-      faceSel.appendChild(none);
-      api("/grid/faces").then(function (f) {
-        (f.presets || []).forEach(function (p) {
-          const o = document.createElement("option");
-          o.value = p[0] + "x" + p[1]; o.textContent = p[0] + " × " + p[1];
-          faceSel.appendChild(o);
-        });
-      }).catch(function () {});
 
       function setMode(m) {
         mode = m;
@@ -125,9 +86,7 @@
         b.onclick = function () { setMode(b.dataset.mode); };
       });
 
-      function loadRecent() {
-        return JSON.parse(localStorage.getItem(RECENT_KEY) || "[]");
-      }
+      function loadRecent() { return JSON.parse(localStorage.getItem(RECENT_KEY) || "[]"); }
       function saveRecent(term) {
         const list = [term].concat(loadRecent().filter(function (t) { return t !== term; })).slice(0, 6);
         localStorage.setItem(RECENT_KEY, JSON.stringify(list));
@@ -180,13 +139,13 @@
         const box = document.createElement("div");
         box.className = "lk-empty";
         const p = document.createElement("p");
-        p.textContent = "No match for \u201C" + term + "\u201D.";
+        p.textContent = "No match for " + term + ".";
         box.appendChild(p);
         const tip = document.createElement("p");
         tip.style.fontSize = "0.88rem";
         tip.textContent = mode === "exact"
           ? "Try Prefix to search by the start of the name, or Fuzzy if the spelling may be off."
-          : "Check the language board, or try a shorter part of the name.";
+          : "Try a shorter part of the name.";
         box.appendChild(tip);
         return box;
       }
@@ -195,34 +154,20 @@
         const term = q.value.trim();
         out.innerHTML = "";
         errBox.textContent = "";
-        if (!term) {
-          summary.textContent = "Type a name to find.";
-          return;
-        }
+        if (!term) { summary.textContent = "Type a name to find."; return; }
         go.disabled = true;
-        go.textContent = "Searching…";
         summary.textContent = "";
-        const params = new URLSearchParams({
-          q: term,
-          mode: mode,
-          language: document.getElementById("language").value,
-          rings: "1"
-        });
-        if (faceSel.value) params.set("face", faceSel.value);
+        const params = new URLSearchParams({ q: term, mode: mode, rings: "1" });
         try {
           const data = await api("/grid/lookup?" + params.toString());
           summary.textContent = data.hits.length + " match" + (data.hits.length === 1 ? "" : "es") + " · " + data.cells_checked + " cells checked";
-          if (!data.hits.length) {
-            out.appendChild(emptyState(term));
-          } else {
-            data.hits.forEach(function (h) { out.appendChild(resultCard(h)); });
-          }
+          if (!data.hits.length) out.appendChild(emptyState(term));
+          else data.hits.forEach(function (h) { out.appendChild(resultCard(h)); });
           saveRecent(term);
         } catch (e) {
-          showError(e);
+          errBox.textContent = e.message;
         } finally {
           go.disabled = false;
-          go.textContent = "Search";
         }
       }
 
