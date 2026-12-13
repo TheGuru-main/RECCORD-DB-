@@ -239,3 +239,25 @@ document.addEventListener("DOMContentLoaded", function () {
     }
   });
 })();
+
+/* === READ ALOUD: a read button on every card marked read-card === */
+(function () {
+  document.addEventListener("DOMContentLoaded", function () {
+    document.querySelectorAll(".read-card").forEach(function (card) {
+      if (card.querySelector(".read-btn") || !("speechSynthesis" in window)) return;
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "read-btn";
+      b.setAttribute("aria-label", "Read for me");
+      b.title = "Read for me";
+      b.innerHTML = '<i class="fa fa-volume-high"></i>';
+      b.onclick = function () {
+        window.speechSynthesis.cancel();
+        var text = card.innerText.replace(/Read for me/g, "").trim();
+        window.speechSynthesis.speak(new SpeechSynthesisUtterance(text));
+      };
+      card.appendChild(b);
+    });
+  });
+})();
+
