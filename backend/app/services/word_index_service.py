@@ -1,0 +1,77 @@
+"""Word index service: index a commit, and find records by words across the whole grid."""
+
+from __future__ import annotations
+
+import logging
+
+from sqlalchemy import delete, or_, select
+from sqlalchemy.orm import Session
+
+from app.core.word_index import words_of
+from app.models.grid_words import GridWord
+
+log = logging.getLogger("word_index")
+SNIPPET = 240
+
+
+def index_object(db: Session, instance_id, object_id, name: str | None, description: str | None) -> None:
+    db.execute(delete(GridWord).where(GridWord.instance_id == instance_id, GridWord.object_id == object_id))
+    for field, text in (("name", name), ("description", description)):
+        snippet = " ".join(str(text or "").split())[:SNIPPET]
+        for w in set(words_of(text)):
+            db.add(GridWord(instance_id=instance_id, word=w[:64], object_id=object_id,
+                            field=field, snippet=snippet))
+
+
+def index_commit(db: Session, principal, record, data) -> None:
+    """Called inside the commit's own transaction. Never breaks the commit."""
+    try:
+        from app.services.grid_face_service import instance_for
+        if principal.account_type == "regular" and principal.user is not None:
+            kind, tenant = "regular", principal.user.id
+        elif principal.organisation is not None:
+            kind, tenant = "organisation", principal.organisation.id
+        else:
+            return
+        inst = instance_for(db, kind=kind, tenant_id=tenant)
+        index_object(db, inst.id, record.id, record.name, getattr(data, "description", None))
+    except Exception:
+        log.exception("word index skipped for one commit")
+
+
+def word_hits(db: Session, instance_id, query: str) -> list[dict]:
+    """Records whose name or description contains the query's words, ranked by how many words match."""
+    qwords = words_of(query)
+    if not qwords:
+        return []
+    clauses = []
+    for w in qwords:
+        clauses.append(GridWord.word == w)
+        if len(w) >= 3:
+            clauses.append(GridWord.word.like(w + "%"))
+    rows = db.scalars(select(GridWord).where(GridWord.instance_id == instance_id, or_(*clauses))).all()
+    by_obj: dict = {}
+    for r in rows:
+        h = by_obj.setdefault(r.object_id, {"matched": set(), "fields": set(), "name": "", "description": ""})
+        for w in qwords:
+            if r.word == w or (len(w) >= 3 and r.word.startswith(w)):
+                h["matched"].add(w)
+        h["fields"].add(r.field)
+        if r.field == "name" and r.snippet:
+            h["name"] = r.snippet
+        if r.field == "description" and r.snippet:
+            h["description"] = r.snippet
+    out = []
+    for oid, h in by_obj.items():
+        cover = len(h["matched"]) / len(qwords)
+        out.append({
+            "kind": "word",
+            "object_id": str(oid),
+            "name": h["name"] or "(unnamed)",
+            "description": h["description"],
+            "matched": sorted(h["matched"]),
+            "fields": sorted(h["fields"]),
+            "score": round(cover, 4),
+        })
+    out.sort(key=lambda x: (-x["score"], x["name"]))
+    return out

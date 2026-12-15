@@ -12,6 +12,7 @@ from app.core.lookup_geometry import (
     COL_WEIGHT, DEFAULT_D, DEFAULT_K, ROW_WEIGHT, cell_distance, cloud_score, elastic_radius, lexical_score,
 )
 from app.models.grid import GridEntry, GridInstance
+from app.services.word_index_service import word_hits
 
 
 def detect_language(text: str) -> str:
@@ -92,6 +93,9 @@ def run_lookup(
         h["score"] = round(cloud_score(lex, cell, start, GRID_COLS), 4)
         scored.append(h)
     scored.sort(key=lambda h: (-h["score"], h["distance"], h["name"]))
+    words = word_hits(db, inst.id, query)
+    seen = {h.get("object_id") for h in scored}
+    scored = scored + [w for w in words if w["object_id"] not in seen]
     return {
         "cells_checked": len(cells),
         "hits": scored,

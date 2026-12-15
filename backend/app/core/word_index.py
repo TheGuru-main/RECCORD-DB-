@@ -1,0 +1,16 @@
+"""Words for the lookup index: lowercase, Unicode-normalised, no punctuation, no filler words."""
+
+from __future__ import annotations
+
+import re
+import unicodedata
+
+FILLER = frozenset({"a", "an", "the", "and", "or", "of", "to", "in", "on", "at", "for", "is", "it",
+                    "by", "with", "from", "this", "that", "be", "as", "are", "was", "were", "do", "did"})
+MIN_LEN = 2
+_WORD = re.compile(r"[^\W_]+")
+
+
+def words_of(text) -> list[str]:
+    s = unicodedata.normalize("NFC", str(text or "")).lower()
+    return [w for w in _WORD.findall(s) if len(w) >= MIN_LEN and w not in FILLER]

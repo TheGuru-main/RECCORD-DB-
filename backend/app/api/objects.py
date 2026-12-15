@@ -16,6 +16,7 @@ from app.schemas.object import ObjectCreate, ObjectRead
 from app.services.grid_service import GridRuleError, write_object_placement
 from app.models.object import ObjectRecord
 from app.services.object_service import create_object, get_object
+from app.services.word_index_service import index_commit
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/objects", tags=["objects"])
@@ -101,6 +102,7 @@ def create_object_endpoint(
                                               if principal.user is None or w != principal.user.id]
             notify(db, recipients=recipients, kind="commit",
                    params={"who": principal.user.name if principal.user else "A worker", "name": "a record"})
+        index_commit(db, principal, record, data)
         db.commit()
     except GridRuleError as exc:
         db.rollback()

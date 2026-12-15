@@ -108,6 +108,28 @@
       function resultCard(h) {
         const card = document.createElement("div");
         card.className = "lk-card";
+        if (h.kind === "word") {
+          const t = document.createElement("h3");
+          t.textContent = h.name;
+          card.appendChild(t);
+          if (h.description) {
+            const d = document.createElement("p");
+            d.style.margin = "0.2rem 0";
+            d.style.fontSize = "0.95rem";
+            d.textContent = h.description;
+            card.appendChild(d);
+          }
+          const m = document.createElement("div");
+          m.className = "lk-meta";
+          ["matched: " + h.matched.join(", "), "in " + h.fields.join(" and "), "score " + h.score.toFixed(2)].forEach(function (t2) {
+            const c = document.createElement("span");
+            c.className = "lk-chip";
+            c.textContent = t2;
+            m.appendChild(c);
+          });
+          card.appendChild(m);
+          return card;
+        }
         const title = document.createElement("h3");
         title.textContent = h.name;
         card.appendChild(title);
