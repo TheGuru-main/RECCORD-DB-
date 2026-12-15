@@ -448,3 +448,13 @@ body.screen-home .fab { bottom: 6.2rem; right: 1.1rem; }
 .fv-tile { position: relative; cursor: pointer; }
 .fv-tile-dl { position: absolute; top: 0.4rem; right: 0.4rem; min-width: 36px; min-height: 36px; }
 
+/* === FV TYPES: text, code, zip listing, other === */
+.fv-code { margin: 0; padding: 0.8rem; width: 100%; box-sizing: border-box; overflow: auto; white-space: pre-wrap; word-break: break-word; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.85rem; line-height: 1.5; color: #f4efe6; background: #0f0c09; border-radius: 12px; }
+.fv-code-src { color: #e6edf3; }
+.fv-note { font-size: 0.9rem; opacity: 0.85; text-align: center; color: #f4efe6; padding: 0.6rem; }
+.fv-zip { width: 100%; overflow: auto; }
+.fv-zip-row { display: flex; justify-content: space-between; gap: 0.6rem; padding: 0.45rem 0.6rem; border-bottom: 1px solid rgba(255,255,255,0.08); font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.82rem; color: #f4efe6; }
+.fv-zip-name { word-break: break-all; }
+.fv-zip-size { white-space: nowrap; opacity: 0.75; }
+.fv-body { overflow: auto; }
+
