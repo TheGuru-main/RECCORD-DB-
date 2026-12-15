@@ -38,6 +38,9 @@ ranked.sort(key=lambda h: -h["score"])
 checks["near exact ranks first"] = ranked[0]["name"] == "near_exact"
 checks["near fuzzy ranks above far exact"] = [h["name"] for h in ranked].index("near_fuzzy") < [h["name"] for h in ranked].index("far")
 
+checks["crawl budget is 2000 cells"] = len(lg.crawl_budget_cells((5, 10), COLS)) == 2000
+checks["crawl starts at the search start"] = lg.crawl_budget_cells((5, 10), COLS)[0] == (5, 10)
+checks["crawl cells are unique"] = len(set(lg.crawl_budget_cells((5, 10), COLS))) == 2000
 for k, v in checks.items():
     print("PASS" if v else "FAIL", k)
 print("ALL PASS" if all(checks.values()) else "SOME FAIL")

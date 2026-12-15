@@ -61,3 +61,14 @@ def lexical_score(mode: str, query: str, candidate: str) -> float:
             return 0.0
         return round(max(0.0, 1.0 - edits / max(len(q), 1)) * 0.8, 4)
     raise ValueError(f"unknown mode: {mode}")
+
+
+CRAWL_BUDGET = 2000
+
+
+def crawl_budget_cells(start, cols: int, budget: int = CRAWL_BUDGET) -> list:
+    """The grid crawler's candidate cells: the nearest cells to the start, up to the budget."""
+    cells = [(r, c) for r in range(1, GRID_ROWS + 1) for c in range(cols)]
+    cells.sort(key=lambda cell: (cell_distance(cell, start, cols), cell))
+    return cells[:budget]
+

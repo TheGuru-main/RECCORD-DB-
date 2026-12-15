@@ -49,6 +49,9 @@ def run_lookup(
     if inst is None:
         return {"cells_checked": len(cells), "hits": []}
 
+    from app.core.lookup_geometry import CRAWL_BUDGET, crawl_budget_cells
+    budget = crawl_budget_cells(exact_cells(query, language)[0], GRID_COLS, CRAWL_BUDGET)
+    cells = list(dict.fromkeys(list(cells) + budget))
     indexes = sorted({(row - 1) * GRID_COLS + col for row, col in cells})
     entries = db.scalars(
         select(GridEntry).where(GridEntry.instance_id == inst.id, GridEntry.cell_index.in_(indexes))
