@@ -182,6 +182,7 @@ def _run_ocr_jobs(job_ids: list, kind: str, tenant_id: str) -> None:
     import uuid as _uuid
     from datetime import datetime, timezone
     from app.core.ocr import extract
+    from app.core.alphabet_check import clean_text
     from app.services.grid_face_service import instance_for
     from app.services.word_index_service import index_document
 
@@ -197,6 +198,7 @@ def _run_ocr_jobs(job_ids: list, kind: str, tenant_id: str) -> None:
             if data is None:
                 raise RuntimeError("file could not be fetched")
             method, text = extract(job.filename, job.content_type, data)
+            text, _unknown = clean_text(text)
             if text:
                 index_document(db, job.instance_id, job.object_id, text)
             job.method = method

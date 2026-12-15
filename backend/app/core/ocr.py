@@ -1,17 +1,12 @@
-"""OCR and text extraction for placed files. Tesseract and poppler are installed in the Docker image."""
+"""OCR and text extraction for placed files. RapidOCR and pypdfium2 run on Render's free Python runtime."""
 
 from __future__ import annotations
 
 import io
-import shutil
-import subprocess
-import tempfile
-from pathlib import Path
+from functools import lru_cache
 
-OCR_LANGS = "eng+fra+ara+ell+rus+por"
 MAX_BYTES = 25 * 1024 * 1024
 MAX_PAGES = 30
-TIMEOUT = 90
 IMAGE_EXT = {"png", "jpg", "jpeg", "tif", "tiff", "bmp", "gif", "webp"}
 TEXT_EXT = {"txt", "md", "csv", "tsv", "log", "json", "xml", "yaml", "yml", "ini", "cfg", "conf", "env",
             "py", "js", "ts", "jsx", "tsx", "html", "htm", "css", "java", "kt", "c", "h", "cpp", "cs", "go",
@@ -22,14 +17,18 @@ def _ext(name: str) -> str:
     return name.rsplit(".", 1)[-1].lower() if "." in (name or "") else ""
 
 
-def tesseract_ready() -> bool:
-    return shutil.which("tesseract") is not None
+@lru_cache(maxsize=1)
+def _engine():
+    from rapidocr_onnxruntime import RapidOCR
+    return RapidOCR()
 
 
-def _ocr_image(path: Path) -> str:
-    out = subprocess.run(["tesseract", str(path), "stdout", "-l", OCR_LANGS],
-                         capture_output=True, text=True, timeout=TIMEOUT)
-    return out.stdout
+def _ocr_pil(img) -> str:
+    import numpy as np
+    result, _ = _engine()(np.array(img.convert("RGB")))
+    if not result:
+        return ""
+    return "\n".join(item[1] for item in result)
 
 
 def _pdf_text(data: bytes) -> str:
@@ -39,15 +38,12 @@ def _pdf_text(data: bytes) -> str:
 
 
 def _pdf_ocr(data: bytes) -> str:
-    if not shutil.which("pdftoppm"):
-        return ""
-    with tempfile.TemporaryDirectory() as d:
-        src = Path(d) / "in.pdf"
-        src.write_bytes(data)
-        subprocess.run(["pdftoppm", "-r", "200", "-l", str(MAX_PAGES), "-png", str(src), str(Path(d) / "page")],
-                       check=True, timeout=TIMEOUT * 4)
-        parts = [_ocr_image(p) for p in sorted(Path(d).glob("page*.png"))]
-        return "\n".join(parts).strip()
+    import pypdfium2 as pdfium
+    pdf = pdfium.PdfDocument(data)
+    parts = []
+    for i in range(min(len(pdf), MAX_PAGES)):
+        parts.append(_ocr_pil(pdf[i].render(scale=2.5).to_pil()))
+    return "\n".join(parts).strip()
 
 
 def _docx_text(data: bytes) -> str:
@@ -70,18 +66,12 @@ def extract(name: str, content_type: str, data: bytes) -> tuple[str, str]:
         text = _pdf_text(data)
         if text:
             return ("pdf-text", text)
-        if tesseract_ready():
-            return ("pdf-ocr", _pdf_ocr(data))
-        return ("none", "")
+        return ("pdf-ocr", _pdf_ocr(data))
     if ext == "docx":
         return ("docx", _docx_text(data))
     if ext in IMAGE_EXT or ctype.startswith("image/"):
-        if not tesseract_ready():
-            return ("none", "")
-        with tempfile.TemporaryDirectory() as d:
-            p = Path(d) / ("in." + (ext or "png"))
-            p.write_bytes(data)
-            return ("image-ocr", _ocr_image(p))
+        from PIL import Image
+        return ("image-ocr", _ocr_pil(Image.open(io.BytesIO(data))))
     if ext in TEXT_EXT or ctype.startswith("text/"):
         return ("text", data.decode("utf-8", errors="replace"))
     return ("none", "")
