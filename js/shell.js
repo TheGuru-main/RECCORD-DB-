@@ -261,3 +261,25 @@ document.addEventListener("DOMContentLoaded", function () {
   });
 })();
 
+/* === HEADER WORDBUD: the Wordbud button in every app header (disabled until built) === */
+(function () {
+  var OPEN = ["/", "/index.html", "/pages/landing.html", "/pages/register.html", "/pages/register-regular.html",
+    "/pages/register-org.html", "/pages/login.html", "/pages/worker-login.html", "/pages/worker-join.html",
+    "/pages/grid-setup.html", "/pages/org-credential.html", "/pages/form.html"];
+  document.addEventListener("DOMContentLoaded", function () {
+    var page = location.pathname;
+    if (OPEN.indexOf(page) !== -1 || page.indexOf("/pages/e-voting/") === 0) return;
+    document.querySelectorAll(".app-header").forEach(function (h) {
+      if (h.querySelector(".hdr-wordbud")) return;
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "hdr-wordbud";
+      b.disabled = true;
+      b.title = "Wordbud opens in its own milestone";
+      b.innerHTML = '<i class="fa fa-file-lines"></i> Wordbud';
+      var anchor = h.querySelector(".user-label");
+      h.insertBefore(b, anchor || null);
+    });
+  });
+})();
+
