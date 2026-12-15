@@ -133,6 +133,7 @@ def grid_lookup(
     language: str | None = None,
     face: str | None = None,
     rings: int = 0,
+    full: bool = False,
     principal: AuthenticatedPrincipal = Depends(get_current_principal),
     db: Session = Depends(get_db),
 ):
@@ -162,4 +163,5 @@ def grid_lookup(
         mode=mode,
         face=face_pair,
         rings=rings,
+        full=full,
     )

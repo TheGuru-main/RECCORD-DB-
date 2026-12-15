@@ -32,7 +32,8 @@ from app.core.identity import require_phone_uid
 AccountType = Literal["regular", "organisation"]
 
 GRID_ROWS = 64
-GRID_COLS = PLATFORM_COLS          # derived from the boards
+FACE_COLS = 1331                   # the grid face width (Accodite face); boards occupy the first columns
+GRID_COLS = FACE_COLS
 PLACEMENT_VERSION = 3
 
 LEGACY_GRID_COLS = 54              # version 1 only, to read old records

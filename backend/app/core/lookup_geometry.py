@@ -63,7 +63,7 @@ def lexical_score(mode: str, query: str, candidate: str) -> float:
     raise ValueError(f"unknown mode: {mode}")
 
 
-CRAWL_BUDGET = 2000
+CRAWL_BUDGET = 7000
 
 
 def crawl_budget_cells(start, cols: int, budget: int = CRAWL_BUDGET) -> list:
@@ -71,4 +71,12 @@ def crawl_budget_cells(start, cols: int, budget: int = CRAWL_BUDGET) -> list:
     cells = [(r, c) for r in range(1, GRID_ROWS + 1) for c in range(cols)]
     cells.sort(key=lambda cell: (cell_distance(cell, start, cols), cell))
     return cells[:budget]
+
+
+def crawl_slices(start, cols: int, rows: int = GRID_ROWS, k: int = CRAWL_BUDGET) -> list:
+    """The whole face, split into slices of k cells, nearest the start first.
+    Slice 0 is the first crawl. Reading every slice covers the whole face."""
+    cells = [(r, c) for r in range(1, rows + 1) for c in range(cols)]
+    cells.sort(key=lambda cell: (cell_distance(cell, start, cols), cell))
+    return [cells[i:i + k] for i in range(0, len(cells), k)]
 

@@ -15,19 +15,6 @@ from app.models.grid import GridEntry, GridInstance
 from app.services.word_index_service import word_hits
 
 
-def detect_language(text: str) -> str:
-    """Pick the board from the script of the typed text. Latin text defaults to English."""
-    for ch in text:
-        code = ord(ch)
-        if 0x0600 <= code <= 0x06FF:
-            return "ar"
-        if 0x0370 <= code <= 0x03FF:
-            return "el"
-        if 0x0400 <= code <= 0x04FF:
-            return "ru"
-    return "en"
-
-
 def run_lookup(
     db: Session,
     *,
@@ -37,7 +24,13 @@ def run_lookup(
     mode: str,
     face: tuple[int, int] | None,
     rings: int = 0,
+    full: bool = False,
 ) -> dict:
+    from app.core.scripts import detect_language
+    from app.core.word_index import words_of
+    word_cells = []
+    for w in words_of(query) or [query]:
+        word_cells += exact_cells(w, language or detect_language(w))
     language = language or detect_language(query)
     if mode == "exact":
         cells = exact_cells(query, language)
@@ -50,9 +43,10 @@ def run_lookup(
     if inst is None:
         return {"cells_checked": len(cells), "hits": []}
 
-    from app.core.lookup_geometry import CRAWL_BUDGET, crawl_budget_cells
-    budget = crawl_budget_cells(exact_cells(query, language)[0], GRID_COLS, CRAWL_BUDGET)
-    cells = list(dict.fromkeys(list(cells) + budget))
+    from app.core.lookup_geometry import CRAWL_BUDGET, crawl_slices
+    slices = crawl_slices(exact_cells(query, language)[0], GRID_COLS, k=CRAWL_BUDGET)
+    take = slices if full else slices[:1]
+    cells = list(dict.fromkeys(list(cells) + word_cells + [c for sl in take for c in sl]))
     indexes = sorted({(row - 1) * GRID_COLS + col for row, col in cells})
     entries = db.scalars(
         select(GridEntry).where(GridEntry.instance_id == inst.id, GridEntry.cell_index.in_(indexes))

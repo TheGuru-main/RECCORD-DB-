@@ -38,9 +38,11 @@ ranked.sort(key=lambda h: -h["score"])
 checks["near exact ranks first"] = ranked[0]["name"] == "near_exact"
 checks["near fuzzy ranks above far exact"] = [h["name"] for h in ranked].index("near_fuzzy") < [h["name"] for h in ranked].index("far")
 
-checks["crawl budget is 2000 cells"] = len(lg.crawl_budget_cells((5, 10), COLS)) == 2000
+checks["crawl budget is the configured K"] = len(lg.crawl_budget_cells((5, 10), COLS)) == lg.CRAWL_BUDGET
 checks["crawl starts at the search start"] = lg.crawl_budget_cells((5, 10), COLS)[0] == (5, 10)
-checks["crawl cells are unique"] = len(set(lg.crawl_budget_cells((5, 10), COLS))) == 2000
+checks["crawl cells are unique"] = len(set(lg.crawl_budget_cells((5, 10), COLS))) == lg.CRAWL_BUDGET
+checks["slices cover the whole 1331 x 64 face"] = sum(len(sl) for sl in lg.crawl_slices((5, 10), 1331)) == 1331 * 64
+checks["the face takes 13 slices of 7000"] = len(lg.crawl_slices((5, 10), 1331)) == 13
 for k, v in checks.items():
     print("PASS" if v else "FAIL", k)
 print("ALL PASS" if all(checks.values()) else "SOME FAIL")

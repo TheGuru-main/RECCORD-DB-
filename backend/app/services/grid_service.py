@@ -14,6 +14,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
+from app.core.scripts import detect_language
 from app.core.database import SessionLocal
 from app.core.gsp import GRID_COLS, GRID_ROWS, place_vote
 from app.core.grid_rules import (
@@ -112,7 +113,7 @@ def write_object_placement(
     object_id: str,
     object_name: str,
     description: str | None = None,
-    language: str | None = "en",
+    language: str | None = None,
     access_rule: str | None = None,
     parent_placement_id: str | None = None,
     host_phone: str | None = None,
@@ -128,11 +129,11 @@ def write_object_placement(
     validate_entry(object_name, description)
 
     if kind == "host":
-        gsp = place_vote(voter_name=object_name, voter_phone=account_phone_uid, language=language)
+        gsp = place_vote(voter_name=object_name, voter_phone=account_phone_uid, language=language or detect_language(object_name))
     elif kind == "regular":
-        gsp = place_regular_object(user_phone_uid=account_phone_uid, object_name=object_name, language=language)
+        gsp = place_regular_object(user_phone_uid=account_phone_uid, object_name=object_name, language=language or detect_language(object_name))
     else:
-        gsp = place_organisation_object(organisation_phone_uid=account_phone_uid, object_name=object_name, language=language)
+        gsp = place_organisation_object(organisation_phone_uid=account_phone_uid, object_name=object_name, language=language or detect_language(object_name))
 
     prefix = _tenant_prefix(kind, tenant_id, host_phone)
     db, own = _open(session)
