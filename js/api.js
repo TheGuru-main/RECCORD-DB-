@@ -21,7 +21,9 @@ async function api(path, options = {}) {
     throw new Error("Network error: cannot reach API");
   }
   if (res.status === 401 && !path.startsWith("/auth/") && !options._retried) {
-    if (await refreshSession()) return api(path, { ...options, _retried: true });
+    const outcome = await refreshSession();
+    if (outcome === "ok") return api(path, { ...options, _retried: true });
+    if (outcome === "network") throw new Error("No connection. Your session is kept; try again.");
     clearSession();
     window.location.href = "/pages/login.html?reason=session";
     throw new Error("Session ended. Please sign in again.");
@@ -34,21 +36,31 @@ async function api(path, options = {}) {
   return data;
 }
 
-async function refreshSession() {
+let refreshing = null;
+function refreshSession() {
+  if (!refreshing) {
+    refreshing = doRefresh().finally(function () { refreshing = null; });
+  }
+  return refreshing;
+}
+
+async function doRefresh() {
   const rt = localStorage.getItem("reccord_refresh");
-  if (!rt) return false;
+  if (!rt) return "invalid";
+  let res;
   try {
-    const res = await fetch("/auth/refresh", {
+    res = await fetch("/auth/refresh", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ refresh_token: rt })
     });
-    if (!res.ok) return false;
-    const d = await res.json();
-    localStorage.setItem("reccord_token", d.access_token);
-    localStorage.setItem("reccord_refresh", d.refresh_token);
-    return true;
-  } catch (e) { return false; }
+  } catch (e) { return "network"; }
+  if (res.status === 401) return "invalid";
+  if (!res.ok) return "network";
+  const d = await res.json();
+  localStorage.setItem("reccord_token", d.access_token);
+  localStorage.setItem("reccord_refresh", d.refresh_token);
+  return "ok";
 }
 
 const AuthAPI = {

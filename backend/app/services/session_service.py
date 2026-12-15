@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from app.models.session import AccountSession
 from app.services.token_service import create_access_token
 
-SESSION_DAYS = 90
+SESSION_DAYS = 365
 
 
 class TokenStr(str):
