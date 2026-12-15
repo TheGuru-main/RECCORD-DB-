@@ -82,40 +82,54 @@
   }
 
   function renderList(objectId, files, box) {
-    var list = document.createElement("div");
-    list.className = "fv-list";
+    var grid = document.createElement("div");
+    grid.className = "fv-grid";
     if (!files.length) {
       var none = document.createElement("p");
-      none.textContent = "No media files";
-      list.appendChild(none);
+      none.textContent = "No placed files yet.";
+      grid.appendChild(none);
     }
     files.forEach(function (entry) {
       var kind = kindOf(entry.content_type, entry.filename);
-      var card = document.createElement("div");
-      card.className = "fv-card";
-      card.setAttribute("role", "button");
-      card.tabIndex = 0;
+      var tile = document.createElement("button");
+      tile.type = "button";
+      tile.className = "fv-tile";
+      tile.setAttribute("aria-label", "Open " + (entry.filename || "file"));
+      var art = document.createElement("div");
+      art.className = "fv-art";
       var icon = document.createElement("i");
-      icon.className = "fa " + (ICON[kind] || ICON.other) + " fv-icon";
+      icon.className = "fa " + (ICON[kind] || ICON.other) + " fv-glyph";
+      art.appendChild(icon);
       var name = document.createElement("span");
-      name.className = "fv-name";
+      name.className = "fv-tile-name";
       name.textContent = entry.filename || "File";
-      var dl = document.createElement("a");
-      dl.className = "fv-btn";
-      dl.innerHTML = '<i class="fa fa-download"></i>';
-      dl.setAttribute("aria-label", "Download");
-      dl.onclick = function (ev) { ev.stopPropagation(); openFile(objectId, entry).then(function () {
-        var o = document.getElementById("fvOverlay"); if (o) o.querySelector(".fv-btn[download]") && o.querySelector(".fv-btn[download]").click(); }); };
-      card.append(icon, name, dl);
-      card.onclick = function () { openFile(objectId, entry); };
-      card.onkeydown = function (ev) { if (ev.key === "Enter") openFile(objectId, entry); };
-      list.appendChild(card);
+      var meta = document.createElement("span");
+      meta.className = "fv-tile-meta";
+      meta.textContent = kind.toUpperCase();
+      tile.append(art, name, meta);
+      tile.onclick = function () { openFile(objectId, entry); };
+      if (kind === "image") {
+        fetchFile(objectId, entry).then(function (blob) {
+          var img = document.createElement("img");
+          img.className = "fv-thumb";
+          img.alt = entry.filename || "Image";
+          img.src = URL.createObjectURL(blob);
+          art.innerHTML = "";
+          art.appendChild(img);
+        }).catch(function () { });
+      }
+      grid.appendChild(tile);
     });
-    box.appendChild(list);
+    box.appendChild(grid);
   }
 
   function mount() {
-    var box = document.getElementById("mediaBox");
+    var box = document.getElementById("mediaBox") || (function () {
+      var d = document.createElement("section");
+      d.id = "mediaBox";
+      (document.querySelector(".page") || document.body).appendChild(d);
+      return d;
+    })();
     var params = new URLSearchParams(window.location.search);
     var objectId = params.get("id") || params.get("object_id") || params.get("objectId") || sessionStorage.getItem("detail_object_id");
     if (!box || !objectId || typeof api !== "function") return;
