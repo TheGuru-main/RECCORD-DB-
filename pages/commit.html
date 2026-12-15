@@ -14,6 +14,8 @@
     .cm-tools { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.5rem 0; }
     .cm-icon { width: 48px; height: 48px; min-width: 48px; border-radius: 14px; border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.06); color: #f4efe6; font-size: 1.05rem; display: inline-flex; align-items: center; justify-content: center; }
     .cm-icon:disabled { opacity: 0.4; }
+    .cm-icon { width: auto; min-width: 56px; height: auto; min-height: 52px; padding: 6px 6px 4px; flex-direction: column; gap: 2px; }
+    .cm-lbl { font-size: 0.6rem; line-height: 1; letter-spacing: 0.02em; white-space: nowrap; }
     .cm-icon.on { background: #e0b07a; color: #0a0c0f; }
     .rt-editor { min-height: 9rem; padding: 0.8rem; border-radius: 14px; border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.05); color: #f4efe6; line-height: 1.5; outline: none; }
     .rt-editor:empty::before { content: attr(data-placeholder); opacity: 0.5; }
@@ -56,16 +58,16 @@
       <h4>Description</h4>
       <div id="description" class="rt-editor" contenteditable="true" role="textbox" aria-multiline="true" data-placeholder="Write the description"></div>
       <div class="cm-tools" role="toolbar" aria-label="Formatting">
-        <button type="button" class="cm-icon" data-cmd="bold" title="Bold" aria-label="Bold"><i class="fa fa-bold"></i></button>
-        <button type="button" class="cm-icon" data-cmd="italic" title="Italic" aria-label="Italic"><i class="fa fa-italic"></i></button>
-        <button type="button" class="cm-icon" data-cmd="underline" title="Underline" aria-label="Underline"><i class="fa fa-underline"></i></button>
-        <button type="button" class="cm-icon" data-block="h3" title="Heading" aria-label="Heading"><i class="fa fa-heading"></i></button>
-        <button type="button" class="cm-icon" data-cmd="insertUnorderedList" title="Bulleted list" aria-label="Bulleted list"><i class="fa fa-list-ul"></i></button>
-        <button type="button" class="cm-icon" data-cmd="insertOrderedList" title="Numbered list" aria-label="Numbered list"><i class="fa fa-list-ol"></i></button>
-        <button type="button" class="cm-icon" data-cmd="justifyLeft" title="Align left" aria-label="Align left"><i class="fa fa-align-left"></i></button>
-        <button type="button" class="cm-icon" data-cmd="justifyCenter" title="Centre" aria-label="Centre"><i class="fa fa-align-center"></i></button>
-        <button type="button" class="cm-icon" data-cmd="justifyRight" title="Align right" aria-label="Align right"><i class="fa fa-align-right"></i></button>
-        <button type="button" class="cm-icon" data-cmd="justifyFull" title="Justify" aria-label="Justify"><i class="fa fa-align-justify"></i></button>
+        <button type="button" class="cm-icon" data-cmd="bold" title="Bold" aria-label="Bold"><i class="fa fa-bold"></i><span class="cm-lbl">Bold</span></button>
+        <button type="button" class="cm-icon" data-cmd="italic" title="Italic" aria-label="Italic"><i class="fa fa-italic"></i><span class="cm-lbl">Italic</span></button>
+        <button type="button" class="cm-icon" data-cmd="underline" title="Underline" aria-label="Underline"><i class="fa fa-underline"></i><span class="cm-lbl">Underline</span></button>
+        <button type="button" class="cm-icon" data-block="h3" title="Heading" aria-label="Heading"><i class="fa fa-heading"></i><span class="cm-lbl">Heading</span></button>
+        <button type="button" class="cm-icon" data-cmd="insertUnorderedList" title="Bulleted list" aria-label="Bulleted list"><i class="fa fa-list-ul"></i><span class="cm-lbl">Bulleted list</span></button>
+        <button type="button" class="cm-icon" data-cmd="insertOrderedList" title="Numbered list" aria-label="Numbered list"><i class="fa fa-list-ol"></i><span class="cm-lbl">Numbered list</span></button>
+        <button type="button" class="cm-icon" data-cmd="justifyLeft" title="Align left" aria-label="Align left"><i class="fa fa-align-left"></i><span class="cm-lbl">Align left</span></button>
+        <button type="button" class="cm-icon" data-cmd="justifyCenter" title="Centre" aria-label="Centre"><i class="fa fa-align-center"></i><span class="cm-lbl">Centre</span></button>
+        <button type="button" class="cm-icon" data-cmd="justifyRight" title="Align right" aria-label="Align right"><i class="fa fa-align-right"></i><span class="cm-lbl">Align right</span></button>
+        <button type="button" class="cm-icon" data-cmd="justifyFull" title="Justify" aria-label="Justify"><i class="fa fa-align-justify"></i><span class="cm-lbl">Justify</span></button>
       </div>
     </section>
 
@@ -83,22 +85,23 @@
     </section>
 
     <div class="cm-tools" role="group" aria-label="Tools">
-      <button type="button" class="cm-icon" id="toggleCalc" title="Checkout calculator" aria-label="Checkout calculator"><i class="fa fa-cash-register"></i></button>
-      <button type="button" class="cm-icon" disabled title="Wordbud opens in its own milestone" aria-label="Wordbud"><i class="fa fa-file-lines"></i></button>
+      <button type="button" class="cm-icon" id="toggleCalc" title="Checkout calculator" aria-label="Checkout calculator"><i class="fa fa-cash-register"></i><span class="cm-lbl">Checkout calculator</span></button>
+      <button type="button" class="cm-icon" disabled title="Wordbud opens in its own milestone" aria-label="Wordbud"><i class="fa fa-file-lines"></i><span class="cm-lbl">Wordbud</span></button>
     </div>
 
     <section class="cm-box" id="checkoutPanel" style="display:none;">
       <h4>Checkout</h4>
       <p class="co-hint">Tap a field, then use the keys. Keys write into the field you tapped last.</p>
+      <input id="coBuyer" class="co-input" placeholder="Purchaser's name" maxlength="120" style="margin-bottom:0.6rem;" />
       <div id="checkoutLines"></div>
       <div class="cm-tools">
-        <button type="button" class="cm-icon" id="coAdd" title="Add line" aria-label="Add line"><i class="fa fa-plus"></i></button>
-        <button type="button" class="cm-icon" id="coCheckout" title="Check out" aria-label="Check out"><i class="fa fa-receipt"></i></button>
+        <button type="button" class="cm-icon" id="coAdd" title="Add line" aria-label="Add line"><i class="fa fa-plus"></i><span class="cm-lbl">Add line</span></button>
+        <button type="button" class="cm-icon" id="coCheckout" title="Check out" aria-label="Check out"><i class="fa fa-receipt"></i><span class="cm-lbl">Check out</span></button>
       </div>
       <div class="co-total" id="coTotal">Total: 0</div>
       <div class="co-keys" id="coKeys"></div>
       <div class="cm-tools">
-        <button type="button" class="cm-icon" id="coAddSummary" title="Add summary to commit" aria-label="Add summary to commit"><i class="fa fa-arrow-down"></i></button>
+        <button type="button" class="cm-icon" id="coAddSummary" title="Add summary to commit" aria-label="Add summary to commit"><i class="fa fa-arrow-down"></i><span class="cm-lbl">Add summary to commit</span></button>
       </div>
     </section>
 
@@ -306,11 +309,11 @@
       row.className = "co-line";
       row.innerHTML =
         '<input class="co-input co-desc" placeholder="Description" />' +
-        '<input class="co-input co-unit" inputmode="decimal" placeholder="Unit value" />' +
+        '<input class="co-input co-unit" inputmode="decimal" placeholder="Weight/KG" />' +
         '<input class="co-input co-price" inputmode="decimal" placeholder="Price" />' +
         '<input class="co-input co-qty" inputmode="decimal" placeholder="Quantity" value="1" />' +
         '<div class="co-meta"><span>Total: <strong class="co-total-out">0.00</strong></span><span class="co-ratio">value to price —</span>' +
-        '<button type="button" class="co-remove" aria-label="Remove line"><i class="fa fa-trash"></i></button></div>';
+        '<button type="button" class="co-remove" aria-label="Remove line"><i class="fa fa-trash"></i><span class="cm-lbl">Remove line</span></button></div>';
       if (seed) {
         row.querySelector(".co-desc").value = seed.desc || "";
         row.querySelector(".co-unit").value = seed.unit || "";
@@ -368,6 +371,8 @@
         return (i + 1) + ". " + desc + " · " + qty + " × " + money(price) + " = " + money(total) + " · value to price " + ratio;
       });
       out.push("Grand total: " + money(grand));
+      const buyer = document.getElementById("coBuyer").value.trim();
+      if (buyer) out.unshift("PURCHASER: " + buyer.toUpperCase());
       document.getElementById("summaryField").value = out.join("\n");
     };
 
