@@ -23,6 +23,7 @@ from app.models.notifications import Notification, PushSubscription
 from app.models.session import AccountSession
 from app.models.worker_tools import WorkerToolGrant
 from app.models.grid_words import GridWord
+from app.models.ocr_job import OcrJob
 from app.models.regular_commit import RegularCommit
 from app.models.regular_commit_version import RegularCommitVersion
 from app.models.role import Role

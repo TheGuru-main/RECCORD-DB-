@@ -8,12 +8,15 @@ import re
 import uuid
 from datetime import datetime, timezone
 
+from sqlalchemy import select
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.core.authentication import AuthenticatedPrincipal, get_current_principal
-from app.core.database import get_db
+from fastapi import BackgroundTasks
+from app.core.database import SessionLocal, get_db
+from app.models.ocr_job import OcrJob
 from app.core.tenant_paths import media_key, organisation_prefix, regular_prefix
 from app.services.b2_service import b2_service
 from app.services.object_service import get_object
@@ -173,4 +176,80 @@ def get_media_file(
             "Cache-Control": "private, max-age=300",
         },
     )
+
+
+def _run_ocr_jobs(job_ids: list, kind: str, tenant_id: str) -> None:
+    import uuid as _uuid
+    from datetime import datetime, timezone
+    from app.core.ocr import extract
+    from app.services.grid_face_service import instance_for
+    from app.services.word_index_service import index_document
+
+    for jid in job_ids:
+        db = SessionLocal()
+        try:
+            job = db.get(OcrJob, _uuid.UUID(jid))
+            if job is None:
+                continue
+            job.status = "running"
+            db.commit()
+            data = b2_service.get_bytes(job.key)
+            if data is None:
+                raise RuntimeError("file could not be fetched")
+            method, text = extract(job.filename, job.content_type, data)
+            if text:
+                index_document(db, job.instance_id, job.object_id, text)
+            job.method = method
+            job.status = "done"
+            job.finished_at = datetime.now(timezone.utc)
+            db.commit()
+        except Exception as exc:
+            db.rollback()
+            job = db.get(OcrJob, _uuid.UUID(jid))
+            if job is not None:
+                job.status = "failed"
+                job.error = str(exc)[:240]
+                job.finished_at = datetime.now(timezone.utc)
+                db.commit()
+        finally:
+            db.close()
+
+
+@router.post("/object/{object_id}/ocr", status_code=202)
+def queue_ocr(
+    object_id: str,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+    principal: AuthenticatedPrincipal = Depends(get_current_principal),
+):
+    from app.services.grid_face_service import instance_for
+
+    kind, tenant_id = _tenant(principal)
+    owner_user_id = principal.user.id if principal.account_type == "regular" else None
+    organisation_id = principal.organisation.id if principal.account_type == "organisation" else None
+    obj = get_object(db, object_id=uuid.UUID(object_id), owner_user_id=owner_user_id,
+                     organisation_id=organisation_id)
+    if obj is None:
+        raise HTTPException(status_code=404, detail="Object not found")
+    manifest = b2_service.get_json(_manifest_key(_prefix(kind, tenant_id), str(obj.id))) or {"files": []}
+    inst = instance_for(db, kind=kind, tenant_id=tenant_id)
+    job_ids = []
+    for f in manifest.get("files", []):
+        key = f.get("key")
+        if not key:
+            continue
+        already = db.scalar(select(OcrJob.id).where(
+            OcrJob.object_id == obj.id, OcrJob.key == key, OcrJob.status.in_(["queued", "running", "done"])))
+        if already is not None:
+            continue
+        job = OcrJob(instance_id=inst.id, object_id=obj.id, key=key,
+                     filename=str(f.get("filename") or "file")[:255],
+                     content_type=str(f.get("content_type") or "")[:120], status="queued")
+        db.add(job)
+        db.flush()
+        job_ids.append(str(job.id))
+    db.commit()
+    if job_ids:
+        background_tasks.add_task(_run_ocr_jobs, job_ids, kind, str(tenant_id))
+    return {"queued": len(job_ids)}
 

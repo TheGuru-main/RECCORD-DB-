@@ -184,6 +184,7 @@
         if (file && typeof MediaAPI !== "undefined") {
           const dataUrl = await readFileAsBase64(file);
           await MediaAPI.upload(obj.id, file.name, file.type || "application/octet-stream", dataUrl);
+          try { await api("/media/object/" + encodeURIComponent(obj.id) + "/ocr", { method: "POST" }); } catch (e) {}
         }
         window.location.href = "/pages/home.html";
       } catch (e) {

@@ -15,7 +15,8 @@ SNIPPET = 240
 
 
 def index_object(db: Session, instance_id, object_id, name: str | None, description: str | None) -> None:
-    db.execute(delete(GridWord).where(GridWord.instance_id == instance_id, GridWord.object_id == object_id))
+    db.execute(delete(GridWord).where(GridWord.instance_id == instance_id, GridWord.object_id == object_id,
+                                      GridWord.field.in_(("name", "description"))))
     for field, text in (("name", name), ("description", description)):
         snippet = " ".join(str(text or "").split())[:SNIPPET]
         for w in set(words_of(text)):
@@ -75,3 +76,16 @@ def word_hits(db: Session, instance_id, query: str) -> list[dict]:
         })
     out.sort(key=lambda x: (-x["score"], x["name"]))
     return out
+
+
+def index_document(db: Session, instance_id, object_id, text: str) -> int:
+    """Index the words of a file's extracted or OCR text. Replaces that file's earlier document words."""
+    db.execute(delete(GridWord).where(GridWord.instance_id == instance_id, GridWord.object_id == object_id,
+                                      GridWord.field == "document"))
+    snippet = " ".join(str(text or "").split())[:SNIPPET]
+    words = sorted(set(words_of(text)))[:5000]
+    for w_ in words:
+        db.add(GridWord(instance_id=instance_id, word=w_[:64], object_id=object_id,
+                        field="document", snippet=snippet))
+    return len(words)
+
