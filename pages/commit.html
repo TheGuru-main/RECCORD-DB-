@@ -101,7 +101,7 @@
       <div class="co-total" id="coTotal">Total: 0</div>
       <div class="co-keys" id="coKeys"></div>
       <div class="cm-tools">
-        <button type="button" class="cm-icon" id="coAddSummary" title="Add item" aria-label="Add item"><i class="fa fa-plus"></i><span class="cm-lbl">Add item</span></button>
+        <button type="button" class="cm-icon" id="coAddSummary" title="Add item" aria-label="Add item"><i class="fa fa-plus"></i></button>
       </div>
     </section>
 
@@ -383,6 +383,15 @@
       p.style.display = p.style.display === "none" ? "block" : "none";
       if (p.style.display === "block" && !lineBox.children.length) addLine();
     };
+  </script>
+  <script>
+    document.querySelectorAll(".cm-icon[aria-label]").forEach(function (b) {
+      if (b.querySelector(".cm-lbl")) return;
+      const t = document.createElement("span");
+      t.className = "cm-lbl";
+      t.textContent = b.getAttribute("aria-label");
+      b.appendChild(t);
+    });
   </script>
 </body>
 </html>
