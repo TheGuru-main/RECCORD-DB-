@@ -430,3 +430,13 @@ body.screen-home .fab { bottom: 6.2rem; right: 1.1rem; }
 .app-header .hdr-wordbud { margin-left: auto; margin-right: 0.5rem; min-height: 36px; padding: 0 0.7rem; border-radius: 12px; border: 0; background: #e2cba9; color: #000; font-size: 0.8rem; font-weight: 700; display: inline-flex; align-items: center; gap: 0.35rem; white-space: nowrap; }
 .app-header .hdr-wordbud:disabled { opacity: 0.85; }
 
+/* === RICH TEXT: compact bar inside the box; popup on selection === */
+.rt-wrap { border: 1px solid rgba(255,255,255,0.14); border-radius: 14px; background: rgba(255,255,255,0.05); overflow: hidden; margin-bottom: 0.4rem; }
+.rt-bar { display: flex; flex-wrap: wrap; gap: 2px; padding: 4px; border-bottom: 1px solid rgba(255,255,255,0.10); background: rgba(0,0,0,0.25); }
+.rt-btn { width: 32px; height: 32px; min-width: 32px; border-radius: 8px; border: 0; background: transparent; color: #f4efe6; font-size: 0.82rem; display: inline-flex; align-items: center; justify-content: center; }
+.rt-btn:active { background: #e0b07a; color: #0a0c0f; }
+.rt-wrap .rt-editor { border: 0; border-radius: 0; background: transparent; min-height: 6.5rem; }
+.rt-pop { position: fixed; z-index: 500; display: flex; gap: 2px; padding: 4px; border-radius: 10px; background: #1e1812; border: 1px solid rgba(224,176,122,0.5); box-shadow: 0 6px 18px rgba(0,0,0,0.4); }
+.rt-pop[hidden] { display: none; }
+.rt-pop .rt-btn { width: 30px; height: 30px; min-width: 30px; }
+

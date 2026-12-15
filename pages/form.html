@@ -27,6 +27,7 @@
     <p class="ok" id="ok"></p>
   </div>
 
+  <script src="/js/rich-text.js"></script>
   <script src="/js/api.js"></script>
   <script>
     const token = new URLSearchParams(window.location.search).get("t") || "";
@@ -37,7 +38,7 @@
 
     function render(form) {
       document.getElementById("title").textContent = form.title;
-      document.getElementById("desc").textContent = form.description || "";
+      document.getElementById("desc").innerHTML = RICH.clean(form.description || "");
       questions = form.questions;
       qs.innerHTML = "";
       questions.forEach(function (q, i) {

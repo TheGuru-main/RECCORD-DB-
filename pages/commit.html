@@ -57,19 +57,7 @@
     <section class="cm-box" id="boxDesc">
       <h4>Description</h4>
       <div id="description" class="rt-editor" contenteditable="true" role="textbox" aria-multiline="true" data-placeholder="Write the description"></div>
-      <div class="cm-tools" role="toolbar" aria-label="Formatting">
-        <button type="button" class="cm-icon" data-cmd="bold" title="Bold" aria-label="Bold"><i class="fa fa-bold"></i><span class="cm-lbl">Bold</span></button>
-        <button type="button" class="cm-icon" data-cmd="italic" title="Italic" aria-label="Italic"><i class="fa fa-italic"></i><span class="cm-lbl">Italic</span></button>
-        <button type="button" class="cm-icon" data-cmd="underline" title="Underline" aria-label="Underline"><i class="fa fa-underline"></i><span class="cm-lbl">Underline</span></button>
-        <button type="button" class="cm-icon" data-block="h3" title="Heading" aria-label="Heading"><i class="fa fa-heading"></i><span class="cm-lbl">Heading</span></button>
-        <button type="button" class="cm-icon" data-cmd="insertUnorderedList" title="Bulleted list" aria-label="Bulleted list"><i class="fa fa-list-ul"></i><span class="cm-lbl">Bulleted list</span></button>
-        <button type="button" class="cm-icon" data-cmd="insertOrderedList" title="Numbered list" aria-label="Numbered list"><i class="fa fa-list-ol"></i><span class="cm-lbl">Numbered list</span></button>
-        <button type="button" class="cm-icon" data-cmd="justifyLeft" title="Align left" aria-label="Align left"><i class="fa fa-align-left"></i><span class="cm-lbl">Align left</span></button>
-        <button type="button" class="cm-icon" data-cmd="justifyCenter" title="Centre" aria-label="Centre"><i class="fa fa-align-center"></i><span class="cm-lbl">Centre</span></button>
-        <button type="button" class="cm-icon" data-cmd="justifyRight" title="Align right" aria-label="Align right"><i class="fa fa-align-right"></i><span class="cm-lbl">Align right</span></button>
-        <button type="button" class="cm-icon" data-cmd="justifyFull" title="Justify" aria-label="Justify"><i class="fa fa-align-justify"></i><span class="cm-lbl">Justify</span></button>
-      </div>
-    </section>
+          </section>
 
     <section class="cm-box" id="boxMedia">
       <h4>Media</h4>
@@ -109,6 +97,7 @@
     <p class="err" id="error"></p>
   </main>
 
+  <script src="/js/rich-text.js"></script>
   <script src="/js/api.js"></script>
   <script>
     if (typeof requireAuth === "function" && !requireAuth()) throw new Error("auth");
@@ -204,23 +193,7 @@
       }
     }
 
-    document.querySelectorAll("[data-cmd]").forEach(function (b) {
-      b.addEventListener("mousedown", function (ev) { ev.preventDefault(); });
-      b.onclick = function () { editor.focus(); document.execCommand(b.dataset.cmd, false, null); refreshTools(); };
-    });
-    document.querySelectorAll("[data-block]").forEach(function (b) {
-      b.addEventListener("mousedown", function (ev) { ev.preventDefault(); });
-      b.onclick = function () { editor.focus(); document.execCommand("formatBlock", false, b.dataset.block); };
-    });
-    function refreshTools() {
-      ["bold", "italic", "underline"].forEach(function (cmd) {
-        const btn = document.querySelector('[data-cmd="' + cmd + '"]');
-        if (btn) btn.classList.toggle("on", document.queryCommandState(cmd));
-      });
-    }
-    document.addEventListener("selectionchange", function () {
-      if (document.activeElement === editor) refreshTools();
-    });
+    RICH.attach(editor);
 
     function evaluateExpression(text) {
       const src = String(text).replace(/×/g, "*").replace(/÷/g, "/").replace(/\s+/g, "");

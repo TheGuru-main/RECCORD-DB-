@@ -40,7 +40,7 @@
       <label>Title</label>
       <input id="title" maxlength="200" />
       <label>Description (optional)</label>
-      <textarea id="description" rows="2"></textarea>
+      <div id="description" class="rt-editor" contenteditable="true" data-placeholder="Description"></div>
       <div id="questions"></div>
       <div class="pl-actions">
         <button type="button" class="btn ghost" id="addQ">Add question</button>
@@ -55,6 +55,7 @@
     <p class="err" id="error"></p>
   </div>
 
+  <script src="/js/rich-text.js"></script>
   <script src="/js/api.js"></script>
   <script>
     if (requireAuth()) {
@@ -75,7 +76,7 @@
         document.getElementById("newSurvey").className = "btn " + (k === "survey" ? "primary" : "ghost");
         document.getElementById("builder").style.display = "block";
         document.getElementById("title").value = "";
-        document.getElementById("description").value = "";
+        document.getElementById("description").innerHTML = "";
         qBox.innerHTML = "";
         addQuestion();
       }
@@ -136,7 +137,7 @@
         const body = {
           kind: formKind,
           title: document.getElementById("title").value.trim(),
-          description: document.getElementById("description").value.trim(),
+          description: RICH.clean(document.getElementById("description").innerHTML).trim(),
           questions: collectQuestions()
         };
         try {
@@ -232,6 +233,7 @@
         } catch (e) { showError(e); }
       }
 
+      RICH.attach(document.getElementById("description"));
       loadList();
     }
   </script>
