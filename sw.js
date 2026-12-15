@@ -1,6 +1,6 @@
 /* RECCORD DB service worker. Caches the app shell and static files.
    API calls are always network-only, so no records, tokens, or results are ever cached. */
-const VERSION = "reccord-v4";
+const VERSION = "reccord-v6";
 const SHELL = [
   "/",
   "/css/style.css",
@@ -57,7 +57,8 @@ self.addEventListener("fetch", (event) => {
 
   const isStatic = url.pathname.startsWith("/css/") || url.pathname.startsWith("/js/") || url.pathname.startsWith("/assets/");
   if (isStatic) {
-    event.respondWith(cacheFirst(request));
+    const fresh = url.pathname.startsWith("/css/") || url.pathname.startsWith("/js/");
+    event.respondWith(fresh ? networkFirst(request) : cacheFirst(request));
     return;
   }
   if (request.mode === "navigate") {
