@@ -4,116 +4,145 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Workers — RECCORD DB</title>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
   <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <script src="/js/shell.js"></script>
+  <style>
+    .wk-card { border-radius: 16px; padding: 0.8rem 0.9rem; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08); margin-bottom: 0.6rem; }
+    .wk-row { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; justify-content: space-between; }
+    .wk-tools { margin-top: 0.6rem; display: grid; gap: 0.4rem; }
+    .wk-switch { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; min-height: 44px; padding: 0 0.6rem; border-radius: 12px; background: rgba(0,0,0,0.25); }
+    .wk-switch input { width: 22px; height: 22px; accent-color: #e0b07a; }
+    .wk-btn { min-height: 40px; border-radius: 10px; padding: 0 0.8rem; border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.06); color: #f4efe6; }
+    .wk-pill { font-size: 0.72rem; padding: 0.15rem 0.5rem; border-radius: 999px; background: rgba(224,176,122,0.16); color: #e0b07a; }
+  </style>
 </head>
 <body>
   <header class="app-header">
-    <button class="menu-btn" onclick="openDrawer()"><i class="fa fa-bars"></i></button>
+    <button class="menu-btn" onclick="openDrawer()" aria-label="Menu"><i class="fa fa-bars"></i></button>
     <span class="title">Workers</span>
-    <span class="user-label" id="headerName"></span>
+    <span class="user-label" id="headerName">—</span>
   </header>
   <div class="drawer-overlay" id="drawerOverlay" onclick="closeDrawer()"></div>
-  <aside class="side-drawer" id="sideDrawer">
-    <a href="/pages/home.html">Workspace</a>
-    
-    <a href="/pages/workers.html" class="active">Workers</a>
-    <a href="/pages/roles.html">Roles</a>
-    <a href="/pages/profile.html">Profile</a>
-    <a href="#" onclick="logout()" style="color:#fecaca;">Logout</a>
-  </aside>
+  <aside class="side-drawer" id="sideDrawer"></aside>
 
-  <div class="page with-chrome">
-    <h2 style="font-size:1.1rem;">Worker status</h2>
-    <p style="font-size:0.9rem;opacity:0.85;">Approve to allow login. Reject blocks login.</p>
+  <main class="page with-chrome">
+    <a class="back-link" href="/pages/home.html">← Back</a>
+    <h2>Pending approval</h2>
+    <div id="pendingList"></div>
 
-    <div class="section-title">Pending</div>
-    <div id="pendingList"><p style="opacity:0.8;">Loading…</p></div>
-
-    <div class="section-title">All workers</div>
-    <div id="allList"></div>
+    <h2 style="margin-top:1.2rem;">Workers</h2>
+    <div id="workerList"></div>
     <p class="err" id="error"></p>
-  </div>
-
-  <nav class="bottom-nav">
-    <a href="/pages/home.html"><i class="fa fa-home"></i>Home</a>
-    <a href="/pages/lookup.html"><i class="fa fa-search"></i>Lookup</a>
-    <a href="/pages/messages.html"><i class="fa fa-comments"></i>Messages</a>
-    <a href="/pages/records.html"><i class="fa fa-folder-open"></i>Records</a>
-    <a href="/pages/profile.html"><i class="fa fa-user"></i>Me</a>
-  </nav>
+  </main>
 
   <script src="/js/api.js"></script>
-  <script src="/js/shell.js"></script>
   <script>
-    if (!requireAuth()) throw new Error("auth");
-    if ((localStorage.getItem("reccord_account_type") || "") !== "organisation") {
-      window.location.href = "/pages/home.html";
-    }
-    document.getElementById("headerName").textContent = getDisplayName();
-    const org = JSON.parse(localStorage.getItem("reccord_organisation") || "null");
-    const orgId = org && org.id;
+    if (requireAuth()) {
+      const kind = localStorage.getItem("reccord_account_type") || "";
+      const org = JSON.parse(localStorage.getItem("reccord_organisation") || "null") || {};
+      renderDrawerFor(kind);
+      document.getElementById("headerName").textContent = getDisplayName();
+      const errBox = document.getElementById("error");
 
-    function escapeHtml(s) {
-      return String(s || "").replace(/&/g,"&amp;").replace(/</g,"&lt;");
-    }
-
-    async function load() {
-      const err = document.getElementById("error");
-      err.textContent = "";
-      if (!orgId) {
-        err.textContent = "Organisation session missing";
-        return;
+      function esc(t) {
+        const d = document.createElement("div");
+        d.textContent = t == null ? "" : String(t);
+        return d.innerHTML;
       }
-      try {
-        const pending = await api("/workers/pending/" + orgId);
-        const all = await api("/workers/organisation/" + orgId);
-        const p = pending.workers || [];
-        const a = all.workers || [];
 
-        document.getElementById("pendingList").innerHTML = p.length
-          ? p.map(function (w) {
-              return (
-                '<div class="card">' +
-                "<strong>" + escapeHtml(w.role) + "</strong>" +
-                '<p style="margin:0.3rem 0;font-size:0.85rem;opacity:0.8;">Status: ' +
-                escapeHtml(w.status) + " · id " + escapeHtml(String(w.id).slice(0, 8)) + "…</p>" +
-                '<div class="stack" style="margin-top:0.5rem;">' +
-                '<button class="btn primary" type="button" onclick="act(\'approve\',\'' + w.id + '\')">Approve (allow login)</button>' +
-                '<button class="btn danger" type="button" onclick="act(\'reject\',\'' + w.id + '\')">Reject (block login)</button>' +
-                "</div></div>"
-              );
-            }).join("")
-          : '<div class="card"><p style="margin:0;opacity:0.85;">No pending workers</p></div>';
-
-        document.getElementById("allList").innerHTML = a.length
-          ? a.map(function (w) {
-              return (
-                '<div class="card"><strong>' + escapeHtml(w.role) + "</strong>" +
-                '<p style="margin:0.3rem 0 0;font-size:0.85rem;opacity:0.8;">' +
-                escapeHtml(w.status) + "</p></div>"
-              );
-            }).join("")
-          : '<div class="card"><p style="margin:0;opacity:0.85;">No workers yet</p></div>';
-      } catch (e) {
-        err.textContent = e.message;
+      async function act(action, workerId) {
+        errBox.textContent = "";
+        try {
+          await api("/workers/" + action, { method: "POST", body: { organisation_id: org.id, worker_id: workerId } });
+          load();
+        } catch (e) { errBox.textContent = e.message; }
       }
-    }
 
-    async function act(kind, workerId) {
-      const err = document.getElementById("error");
-      err.textContent = "";
-      try {
-        await api("/workers/" + kind, {
-          method: "POST",
-          body: { organisation_id: orgId, worker_id: workerId }
-        });
-        load();
-      } catch (e) {
-        err.textContent = e.message;
+      async function toolsPanel(workerId, box) {
+        if (box.dataset.loaded === "1") { box.hidden = !box.hidden; return; }
+        box.dataset.loaded = "1";
+        box.hidden = false;
+        box.innerHTML = "<p style='margin:0;opacity:0.8;'>Loading tools…</p>";
+        try {
+          const data = await api("/workers/" + workerId + "/tools");
+          box.innerHTML = "";
+          data.tools.forEach(function (t) {
+            const row = document.createElement("label");
+            row.className = "wk-switch";
+            const span = document.createElement("span");
+            span.textContent = t.label;
+            const input = document.createElement("input");
+            input.type = "checkbox";
+            input.checked = !!data.enabled[t.key];
+            input.onchange = async function () {
+              try {
+                await api("/workers/" + workerId + "/tools/" + t.key, { method: "PUT", body: { enabled: input.checked } });
+              } catch (e) {
+                input.checked = !input.checked;
+                errBox.textContent = e.message;
+              }
+            };
+            row.append(span, input);
+            box.appendChild(row);
+          });
+        } catch (e) {
+          box.innerHTML = "";
+          errBox.textContent = e.message;
+          box.dataset.loaded = "0";
+        }
       }
+
+      async function load() {
+        const pendingBox = document.getElementById("pendingList");
+        const listBox = document.getElementById("workerList");
+        pendingBox.innerHTML = "";
+        listBox.innerHTML = "";
+        try {
+          const pending = await api("/workers/pending/" + org.id);
+          const pList = Array.isArray(pending) ? pending : (pending.workers || pending.pending || []);
+          if (!pList.length) pendingBox.innerHTML = "<div class='wk-card'><p style='margin:0;opacity:0.85;'>No workers waiting.</p></div>";
+          pList.forEach(function (w) {
+            const card = document.createElement("div");
+            card.className = "wk-card";
+            card.innerHTML = "<div class='wk-row'><strong>" + esc(w.name || w.full_name || "Worker") + "</strong><span class='wk-pill'>" + esc(w.role) + "</span></div>" +
+              "<div class='wk-row' style='margin-top:0.5rem;'><button class='wk-btn' data-act='approve'><i class='fa fa-check'></i> Approve</button>" +
+              "<button class='wk-btn' data-act='reject'><i class='fa fa-ban'></i> Reject</button></div>";
+            card.querySelector("[data-act='approve']").onclick = function () { act("approve", w.id); };
+            card.querySelector("[data-act='reject']").onclick = function () { act("reject", w.id); };
+            pendingBox.appendChild(card);
+          });
+
+          const all = await api("/workers/organisation/" + org.id);
+          const aList = Array.isArray(all) ? all : (all.workers || []);
+          const approved = aList.filter(function (w) { return w.status !== "pending" && w.status !== "rejected"; });
+          if (!approved.length) listBox.innerHTML = "<div class='wk-card'><p style='margin:0;opacity:0.85;'>No workers yet.</p></div>";
+          approved.forEach(function (w) {
+            const card = document.createElement("div");
+            card.className = "wk-card";
+            const head = document.createElement("div");
+            head.className = "wk-row";
+            head.innerHTML = "<div><strong>" + esc(w.name || w.full_name || "Worker") + "</strong><div style='font-size:0.85rem;opacity:0.8;'>" +
+              esc(w.role) + (w.department ? " · " + esc(w.department) : "") + " · " + esc(w.status) + "</div></div>";
+            const toggle = document.createElement("button");
+            toggle.type = "button";
+            toggle.className = "wk-btn";
+            toggle.innerHTML = "<i class='fa fa-sliders'></i> Tools";
+            const box = document.createElement("div");
+            box.className = "wk-tools";
+            box.hidden = true;
+            toggle.onclick = function () { toolsPanel(w.id, box); };
+            head.appendChild(toggle);
+            card.append(head, box);
+            listBox.appendChild(card);
+          });
+        } catch (e) {
+          errBox.textContent = e.message;
+        }
+      }
+
+      load();
     }
-    load();
   </script>
 </body>
 </html>
