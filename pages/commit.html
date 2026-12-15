@@ -101,7 +101,7 @@
       <div class="co-total" id="coTotal">Total: 0</div>
       <div class="co-keys" id="coKeys"></div>
       <div class="cm-tools">
-        <button type="button" class="cm-icon" id="coAddSummary" title="Add summary to commit" aria-label="Add summary to commit"><i class="fa fa-arrow-down"></i><span class="cm-lbl">Add summary to commit</span></button>
+        <button type="button" class="cm-icon" id="coAddSummary" title="Add item" aria-label="Add item"><i class="fa fa-plus"></i><span class="cm-lbl">Add item</span></button>
       </div>
     </section>
 
@@ -376,9 +376,7 @@
       document.getElementById("summaryField").value = out.join("\n");
     };
 
-    document.getElementById("coAddSummary").onclick = function () {
-      document.getElementById("boxSummary").scrollIntoView({ behavior: "smooth", block: "center" });
-    };
+    document.getElementById("coAddSummary").onclick = function () { const r = addLine(); r.querySelector(".co-desc").focus(); };
 
     document.getElementById("toggleCalc").onclick = function () {
       const p = document.getElementById("checkoutPanel");
