@@ -117,7 +117,7 @@
   function mount() {
     var box = document.getElementById("mediaBox");
     var params = new URLSearchParams(window.location.search);
-    var objectId = params.get("id") || params.get("object_id") || params.get("objectId");
+    var objectId = params.get("id") || params.get("object_id") || params.get("objectId") || sessionStorage.getItem("detail_object_id");
     if (!box || !objectId || typeof api !== "function") return;
     var busy = false;
     async function paint() {

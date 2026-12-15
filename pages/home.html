@@ -212,16 +212,29 @@
     current.ch = face ? Math.max(18, Math.floor(360 / face.face_rows)) : 18;
     canvas.width = gw * current.cw;
     canvas.height = gh * current.ch;
+    var REPLICA = ["#14b8a6", "#f59e0b", "#8b5cf6", "#22c55e", "#d9c7a1"];
     var lit = {};
-    filledCells().forEach(function (c) {
-      var fr = face ? current.maps.rowToFace[c.row - 1] : c.row;
-      var fc = face ? current.maps.colToFace[c.col] : c.col + 1;
-      lit[fr + ":" + fc] = true;
+    Object.keys(meta.cells || {}).forEach(function (k) {
+      var idx = Number(k), row = Math.floor(idx / meta.cols) + 1, col = idx % meta.cols;
+      var fr = face ? current.maps.rowToFace[row - 1] : row;
+      var fc = face ? current.maps.colToFace[col] : col + 1;
+      var key = fr + ":" + fc;
+      lit[key] = lit[key] || {};
+      (meta.cells[k] || []).forEach(function (e) { lit[key][Number(e.replica_k) || 0] = true; });
     });
     for (var r = 1; r <= gh; r++) {
       for (var c = 1; c <= gw; c++) {
-        ctx.fillStyle = lit[r + ":" + c] ? CYAN : EMPTY;
-        ctx.fillRect((c - 1) * current.cw, (r - 1) * current.ch, current.cw, current.ch);
+        var x = (c - 1) * current.cw, y = (r - 1) * current.ch, rep = lit[r + ":" + c];
+        ctx.fillStyle = rep ? CYAN : EMPTY;
+        ctx.fillRect(x, y, current.cw, current.ch);
+        if (rep) {
+          var seg = current.cw / 5, bar = Math.max(3, Math.floor(current.ch * 0.22));
+          for (var k = 0; k < 5; k++) {
+            if (!rep[k]) continue;
+            ctx.fillStyle = REPLICA[k];
+            ctx.fillRect(x + k * seg, y + current.ch - bar, Math.ceil(seg), bar);
+          }
+        }
       }
     }
     ctx.strokeStyle = LINE;
