@@ -1,6 +1,6 @@
 /* File viewer: placed files open in place.
-   Images full size. PDF and text inline. Audio and video playable. Download beside each.
-   Word and other formats open through download, because browsers cannot show them inline. */
+   Images full size. PDF inline, with an Open in PDF app fallback. Text inline.
+   Audio and video playable. Download saves the file directly. */
 (function () {
   var ICON = { image: "fa-image", pdf: "fa-file-pdf", audio: "fa-music", video: "fa-film", text: "fa-file-lines", other: "fa-file" };
 
@@ -19,13 +19,34 @@
     var token = localStorage.getItem("reccord_token") || "";
     var res = await fetch("/media/object/" + encodeURIComponent(objectId) + "/file?key=" + encodeURIComponent(entry.key),
       { headers: { Authorization: "Bearer " + token } });
+    if (res.status === 401) throw new Error("Your session ended. Please sign in again.");
     if (!res.ok) throw new Error("Could not open this file");
-    return res.blob();
+    var blob = await res.blob();
+    if (kindOf(entry.content_type, entry.filename) === "pdf" && blob.type !== "application/pdf") {
+      blob = new Blob([blob], { type: "application/pdf" });
+    }
+    return blob;
   }
 
   function closeViewer() {
     var old = document.getElementById("fvOverlay");
     if (old) old.remove();
+  }
+
+  function saveBlob(blob, name) {
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = name || "file";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+  }
+
+  async function downloadFile(objectId, entry) {
+    try { saveBlob(await fetchFile(objectId, entry), entry.filename); }
+    catch (e) { alert(e.message); }
   }
 
   async function openFile(objectId, entry) {
@@ -35,48 +56,89 @@
     var url = URL.createObjectURL(blob);
     var kind = kindOf(entry.content_type, entry.filename);
     closeViewer();
+
     var wrap = document.createElement("div");
     wrap.id = "fvOverlay";
     wrap.className = "fv-overlay";
+
     var head = document.createElement("div");
     head.className = "fv-head";
     var title = document.createElement("strong");
     title.textContent = entry.filename || "File";
-    var download = document.createElement("a");
-    download.className = "fv-btn";
-    download.href = url;
-    download.download = entry.filename || "file";
-    download.innerHTML = '<i class="fa fa-download"></i> Download';
+
+    var dl = document.createElement("button");
+    dl.type = "button";
+    dl.className = "fv-btn";
+    dl.setAttribute("aria-label", "Download");
+    dl.innerHTML = '<i class="fa fa-download"></i>';
+    dl.onclick = function () { saveBlob(blob, entry.filename); };
+
+    var ext = document.createElement("button");
+    ext.type = "button";
+    ext.className = "fv-btn";
+    ext.setAttribute("aria-label", "Open in another app");
+    ext.innerHTML = '<i class="fa fa-arrow-up-right-from-square"></i>';
+    ext.onclick = function () { window.open(url, "_blank"); };
+
     var close = document.createElement("button");
     close.type = "button";
     close.className = "fv-btn";
     close.setAttribute("aria-label", "Close");
     close.innerHTML = '<i class="fa fa-xmark"></i>';
     close.onclick = function () { URL.revokeObjectURL(url); closeViewer(); };
-    head.append(title, download, close);
+
+    head.append(title, dl, ext, close);
+
     var body = document.createElement("div");
     body.className = "fv-body";
+
     if (kind === "image") {
       var img = document.createElement("img");
-      img.src = url; img.alt = entry.filename || "Image"; img.className = "fv-image";
+      img.src = url;
+      img.alt = entry.filename || "Image";
+      img.className = "fv-image";
       body.appendChild(img);
-    } else if (kind === "pdf" || kind === "text") {
+    } else if (kind === "pdf") {
+      var obj = document.createElement("object");
+      obj.data = url;
+      obj.type = "application/pdf";
+      obj.className = "fv-frame";
+      var fallback = document.createElement("div");
+      fallback.className = "fv-fallback";
+      var msg = document.createElement("p");
+      msg.textContent = "This phone cannot show the PDF here.";
+      var openBtn = document.createElement("button");
+      openBtn.type = "button";
+      openBtn.className = "btn primary";
+      openBtn.innerHTML = '<i class="fa fa-file-pdf"></i> Open PDF';
+      openBtn.onclick = function () { window.open(url, "_blank"); };
+      fallback.append(msg, openBtn);
+      obj.appendChild(fallback);
+      body.appendChild(obj);
+    } else if (kind === "text") {
       var frame = document.createElement("iframe");
-      frame.src = url; frame.className = "fv-frame"; frame.title = entry.filename || "Document";
+      frame.src = url;
+      frame.className = "fv-frame";
+      frame.title = entry.filename || "Document";
       body.appendChild(frame);
     } else if (kind === "audio") {
       var audio = document.createElement("audio");
-      audio.controls = true; audio.src = url; audio.className = "fv-media";
+      audio.controls = true;
+      audio.src = url;
+      audio.className = "fv-media";
       body.appendChild(audio);
     } else if (kind === "video") {
       var video = document.createElement("video");
-      video.controls = true; video.src = url; video.className = "fv-media";
+      video.controls = true;
+      video.src = url;
+      video.className = "fv-media";
       body.appendChild(video);
     } else {
       var note = document.createElement("p");
-      note.textContent = "This format opens in its own app. Use Download.";
+      note.textContent = "This format opens in its own app. Use the Open button.";
       body.appendChild(note);
     }
+
     wrap.append(head, body);
     document.body.appendChild(wrap);
   }
@@ -91,10 +153,10 @@
     }
     files.forEach(function (entry) {
       var kind = kindOf(entry.content_type, entry.filename);
-      var tile = document.createElement("button");
-      tile.type = "button";
+      var tile = document.createElement("div");
       tile.className = "fv-tile";
-      tile.setAttribute("aria-label", "Open " + (entry.filename || "file"));
+      tile.setAttribute("role", "button");
+      tile.tabIndex = 0;
       var art = document.createElement("div");
       art.className = "fv-art";
       var icon = document.createElement("i");
@@ -106,8 +168,15 @@
       var meta = document.createElement("span");
       meta.className = "fv-tile-meta";
       meta.textContent = kind.toUpperCase();
-      tile.append(art, name, meta);
+      var dl = document.createElement("button");
+      dl.type = "button";
+      dl.className = "fv-btn fv-tile-dl";
+      dl.setAttribute("aria-label", "Download " + (entry.filename || "file"));
+      dl.innerHTML = '<i class="fa fa-download"></i>';
+      dl.onclick = function (ev) { ev.stopPropagation(); downloadFile(objectId, entry); };
+      tile.append(art, name, meta, dl);
       tile.onclick = function () { openFile(objectId, entry); };
+      tile.onkeydown = function (ev) { if (ev.key === "Enter") openFile(objectId, entry); };
       if (kind === "image") {
         fetchFile(objectId, entry).then(function (blob) {
           var img = document.createElement("img");
@@ -124,15 +193,15 @@
   }
 
   function mount() {
+    var params = new URLSearchParams(window.location.search);
+    var objectId = params.get("id") || params.get("object_id") || params.get("objectId") || sessionStorage.getItem("detail_object_id");
     var box = document.getElementById("mediaBox") || (function () {
       var d = document.createElement("section");
       d.id = "mediaBox";
       (document.querySelector(".page") || document.body).appendChild(d);
       return d;
     })();
-    var params = new URLSearchParams(window.location.search);
-    var objectId = params.get("id") || params.get("object_id") || params.get("objectId") || sessionStorage.getItem("detail_object_id");
-    if (!box || !objectId || typeof api !== "function") return;
+    if (!objectId || typeof api !== "function") return;
     var busy = false;
     async function paint() {
       if (busy) return;
@@ -148,11 +217,11 @@
       }
     }
     new MutationObserver(function () {
-      if (!busy && !box.querySelector(".fv-list")) paint();
+      if (!busy && !box.querySelector(".fv-grid")) paint();
     }).observe(box, { childList: true });
     paint();
   }
 
-  window.RECCORD_FILES = { renderList: renderList, openFile: openFile, mount: mount };
+  window.RECCORD_FILES = { renderList: renderList, openFile: openFile, downloadFile: downloadFile, mount: mount };
   document.addEventListener("DOMContentLoaded", mount);
 })();
