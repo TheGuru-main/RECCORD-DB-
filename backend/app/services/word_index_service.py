@@ -7,7 +7,8 @@ import logging
 from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import Session
 
-from app.core.word_index import words_of
+from app.core.word_index import plain_text, words_of
+from app.core.lookup_phases import word_forms, word_quality
 from app.models.grid_words import GridWord
 
 log = logging.getLogger("word_index")
@@ -15,6 +16,7 @@ SNIPPET = 240
 
 
 def index_object(db: Session, instance_id, object_id, name: str | None, description: str | None) -> None:
+    description = plain_text(description)
     db.execute(delete(GridWord).where(GridWord.instance_id == instance_id, GridWord.object_id == object_id,
                                       GridWord.field.in_(("name", "description"))))
     for field, text in (("name", name), ("description", description)):
@@ -88,4 +90,39 @@ def index_document(db: Session, instance_id, object_id, text: str) -> int:
         db.add(GridWord(instance_id=instance_id, word=w_[:64], object_id=object_id,
                         field="document", snippet=snippet))
     return len(words)
+
+
+def reindex_owner(db: Session, instance_id, objects) -> int:
+    """Rebuild name and description words for the owner's objects. Document words come from OCR jobs."""
+    n = 0
+    for obj in objects:
+        index_object(db, instance_id, obj.id, obj.name, getattr(obj, "description", None))
+        n += 1
+    return n
+
+
+def phrase_candidates(db: Session, instance_id, qwords: list) -> dict:
+    """Per record: which query words it holds (best quality per word), the fields matched, and its snippets."""
+    if not qwords:
+        return {}
+    clauses = []
+    for q in qwords:
+        for form in word_forms(q):
+            clauses.append(GridWord.word == form)
+            if len(form) >= 3:
+                clauses.append(GridWord.word.like(form + "%"))
+    rows = db.scalars(select(GridWord).where(GridWord.instance_id == instance_id, or_(*clauses))).all()
+    out: dict = {}
+    for r in rows:
+        h = out.setdefault(r.object_id, {"words": {}, "fields": set(), "name": "", "description": ""})
+        for q in qwords:
+            quality = word_quality(q, r.word)
+            if quality > h["words"].get(q, 0):
+                h["words"][q] = quality
+        h["fields"].add(r.field)
+        if r.field == "name" and r.snippet:
+            h["name"] = r.snippet
+        if r.field == "description" and r.snippet:
+            h["description"] = r.snippet
+    return out
 

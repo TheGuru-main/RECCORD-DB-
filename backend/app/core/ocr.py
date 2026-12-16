@@ -25,7 +25,9 @@ def _engine():
 
 def _ocr_pil(img) -> str:
     import numpy as np
-    result, _ = _engine()(np.array(img.convert("RGB")))
+    img = img.convert("RGB")
+    img.thumbnail((1600, 1600))
+    result, _ = _engine()(np.array(img))
     if not result:
         return ""
     return "\n".join(item[1] for item in result)
@@ -42,7 +44,7 @@ def _pdf_ocr(data: bytes) -> str:
     pdf = pdfium.PdfDocument(data)
     parts = []
     for i in range(min(len(pdf), MAX_PAGES)):
-        parts.append(_ocr_pil(pdf[i].render(scale=2.5).to_pil()))
+        parts.append(_ocr_pil(pdf[i].render(scale=1.6).to_pil()))
     return "\n".join(parts).strip()
 
 

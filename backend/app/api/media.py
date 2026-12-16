@@ -241,7 +241,7 @@ def queue_ocr(
         if not key:
             continue
         already = db.scalar(select(OcrJob.id).where(
-            OcrJob.object_id == obj.id, OcrJob.key == key, OcrJob.status.in_(["queued", "running", "done"])))
+            OcrJob.object_id == obj.id, OcrJob.key == key, OcrJob.status.in_(["queued", "done"])))
         if already is not None:
             continue
         job = OcrJob(instance_id=inst.id, object_id=obj.id, key=key,

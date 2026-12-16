@@ -14,3 +14,10 @@ _WORD = re.compile(r"[^\W_]+")
 def words_of(text) -> list[str]:
     s = unicodedata.normalize("NFC", str(text or "")).lower()
     return [w for w in _WORD.findall(s) if len(w) >= MIN_LEN and w not in FILLER]
+
+
+def plain_text(text) -> str:
+    """Strip HTML tags and entities, so markup never becomes index words."""
+    import html as _html
+    return _html.unescape(re.sub(r"<[^>]+>", " ", str(text or "")))
+

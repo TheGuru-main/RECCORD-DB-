@@ -165,3 +165,27 @@ def grid_lookup(
         rings=rings,
         full=full,
     )
+
+
+@router.post("/lookup/reindex")
+def reindex_lookup(
+    principal: AuthenticatedPrincipal = Depends(get_current_principal),
+    db: Session = Depends(get_db),
+):
+    from sqlalchemy import select as _select
+    from app.models.object import ObjectRecord
+    from app.services.grid_face_service import instance_for
+    from app.services.word_index_service import reindex_owner
+
+    kind, tenant_id, owner = _tenant_for(principal)
+    if not owner:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Only the owner can rebuild the index")
+    inst = instance_for(db, kind=kind, tenant_id=tenant_id)
+    if kind == "regular":
+        rows = db.scalars(_select(ObjectRecord).where(ObjectRecord.owner_user_id == tenant_id)).all()
+    else:
+        rows = db.scalars(_select(ObjectRecord).where(ObjectRecord.organisation_id == tenant_id)).all()
+    n = reindex_owner(db, inst.id, rows)
+    db.commit()
+    return {"reindexed": n}
+

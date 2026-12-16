@@ -1,4 +1,4 @@
-"""Lookup over a grid instance: exact, prefix, or fuzzy, with optional face cells."""
+"""Lookup: one pass over the grid. Full phrase, single word and alphabet phases are scored together."""
 
 from __future__ import annotations
 
@@ -7,98 +7,112 @@ from sqlalchemy.orm import Session
 
 from app.core.gsp import GRID_COLS
 from app.core.grid_face import face_cell_for, face_maps
-from app.core.lookup import exact_cells, fuzzy_cells, match, prefix_cells
-from app.core.lookup_geometry import (
-    COL_WEIGHT, DEFAULT_D, DEFAULT_K, ROW_WEIGHT, cell_distance, cloud_score, elastic_radius, lexical_score,
-)
+from app.core.lookup import exact_cells, fuzzy_cells, prefix_cells
+from app.core.lookup_geometry import CRAWL_BUDGET, cell_distance, crawl_slices, elastic_radius
+from app.core.lookup_phases import WEIGHTS, alphabet_score, combine, phrase_score, pull_for, word_best
+from app.core.scripts import detect_language
+from app.core.word_index import words_of
 from app.models.grid import GridEntry, GridInstance
-from app.services.word_index_service import word_hits
+from app.services.word_index_service import phrase_candidates
+
+MODE_CELLS = {"exact": exact_cells, "prefix": prefix_cells, "fuzzy": fuzzy_cells}
 
 
-def run_lookup(
-    db: Session,
-    *,
-    tenant_key: str,
-    query: str,
-    language: str | None,
-    mode: str,
-    face: tuple[int, int] | None,
-    rings: int = 0,
-    full: bool = False,
-) -> dict:
-    from app.core.scripts import detect_language
-    from app.core.word_index import words_of
+def run_lookup(db: Session, *, tenant_key: str, query: str, language, mode: str, face, rings: int = 0,
+               full: bool = False) -> dict:
+    if mode not in MODE_CELLS:
+        raise ValueError(f"unknown lookup mode: {mode}")
+    qwords = words_of(query) or [query.strip().lower()]
+    primary = language or detect_language(query)
+    start = exact_cells(query, primary)[0]
+
     word_cells = []
-    for w in words_of(query) or [query]:
-        word_cells += exact_cells(w, language or detect_language(w))
-    language = language or detect_language(query)
-    if mode == "exact":
-        cells = exact_cells(query, language)
-    elif mode == "prefix":
-        cells = prefix_cells(query, language)
-    else:
-        cells = fuzzy_cells(query, language)
+    for w in qwords:
+        word_cells += MODE_CELLS[mode](w, language or detect_language(w))
+    slices = crawl_slices(start, GRID_COLS, k=CRAWL_BUDGET)
+    take = slices if full else slices[:1]
+    cells = list(dict.fromkeys(word_cells + [c for sl in take for c in sl]))
+    indexes = sorted({(r - 1) * GRID_COLS + c for r, c in cells})
 
     inst = db.scalar(select(GridInstance).where(GridInstance.tenant_key == tenant_key))
-    if inst is None:
-        return {"cells_checked": len(cells), "hits": []}
-
-    from app.core.lookup_geometry import CRAWL_BUDGET, crawl_slices
-    slices = crawl_slices(exact_cells(query, language)[0], GRID_COLS, k=CRAWL_BUDGET)
-    take = slices if full else slices[:1]
-    cells = list(dict.fromkeys(list(cells) + word_cells + [c for sl in take for c in sl]))
-    indexes = sorted({(row - 1) * GRID_COLS + col for row, col in cells})
-    entries = db.scalars(
-        select(GridEntry).where(GridEntry.instance_id == inst.id, GridEntry.cell_index.in_(indexes))
-    ).all()
+    entries = []
+    found: dict = {}
+    if inst is not None:
+        entries = db.scalars(select(GridEntry).where(GridEntry.instance_id == inst.id,
+                                                     GridEntry.cell_index.in_(indexes))).all()
+        found = phrase_candidates(db, inst.id, qwords)
 
     parents = {e.parent_placement_id for e in entries if e.parent_placement_id}
     maps = face_maps(face[0], face[1], GRID_COLS) if face else None
+    radius = elastic_radius()
 
-    hits: dict[str, dict] = {}
+    hits: dict = {}
     for e in entries:
-        if e.placement_id in parents:
-            continue  # superseded by a later revision
-        if e.placement_id in hits:
+        key = str(e.placement_id)
+        if e.placement_id in parents or key in hits:
             continue
-        if not match(mode, query, e.object_name):
+        hits[key] = {"name": e.object_name, "description": e.description or "", "revision": e.revision,
+                     "marker": e.marker or "", "cell": (e.start_row, e.start_col)}
+    for key, h in found.items():
+        k = str(key)
+        if k not in hits:
+            hits[k] = {"name": h["name"] or "(unnamed)", "description": h["description"], "revision": None,
+                       "marker": "", "cell": None}
+
+    out = []
+    for key, h in hits.items():
+        f = found.get(key) or found.get(_uuid_or_str(key), {})
+        words = f.get("words", {}) if f else {}
+        fields = sorted(f.get("fields", [])) if f else []
+        name = h["name"]
+        cell = h["cell"]
+        alpha = alphabet_score(mode, query, name) if name and name != "(unnamed)" else 0.0
+        phrase = phrase_score(qwords, words)
+        word = word_best(words)
+        pull = pull_for(cell, start, GRID_COLS, radius)
+        score = combine(phrase, word, alpha, pull)
+        if score <= 0:
             continue
-        hit = {
-            "placement_id": e.placement_id,
-            "name": e.object_name,
-            "description": e.description,
-            "revision": e.revision,
-            "marker": e.marker,
-            "cell": {"row": e.start_row, "col": e.start_col},
+        row = {
+            "kind": "record" if cell else "word",
+            "placement_id": key,
+            "object_id": key,
+            "name": name,
+            "description": h["description"],
+            "revision": h["revision"],
+            "marker": h["marker"],
+            "cell": ({"row": cell[0], "col": cell[1]} if cell else None),
             "face": None,
+            "matched": sorted(words.keys()),
+            "fields": fields,
+            "phrase": round(phrase, 4),
+            "word": round(word, 4),
+            "alphabet": round(alpha, 4),
+            "distance": round(cell_distance(cell, start, GRID_COLS), 2) if cell else None,
+            "score": score,
         }
-        if maps:
-            fr, fc = face_cell_for(maps, e.start_row, e.start_col)
-            hit["face"] = {"row": fr, "col": fc}
-        hits[e.placement_id] = hit
-    start_row, start_col = exact_cells(query, language)[0]
-    start = (start_row, start_col)
-    scored = []
-    for h in hits.values():
-        cell = (h["cell"]["row"], h["cell"]["col"])
-        lex = lexical_score(mode, query, h["name"])
-        h["lexical"] = lex
-        h["distance"] = round(cell_distance(cell, start, GRID_COLS), 2)
-        h["score"] = round(cloud_score(lex, cell, start, GRID_COLS), 4)
-        scored.append(h)
-    scored.sort(key=lambda h: (-h["score"], h["distance"], h["name"]))
-    words = word_hits(db, inst.id, query)
-    seen = {h.get("object_id") for h in scored}
-    scored = scored + [w for w in words if w["object_id"] not in seen]
+        if maps and cell:
+            fr, fc = face_cell_for(maps, cell[0], cell[1])
+            row["face"] = {"row": fr, "col": fc}
+        out.append(row)
+
+    out.sort(key=lambda x: (-x["score"], x["distance"] if x["distance"] is not None else 1e9, x["name"]))
     return {
         "cells_checked": len(cells),
-        "hits": scored,
+        "hits": out,
         "formula": {
-            "start": {"row": start_row, "col": start_col},
-            "row_weight": ROW_WEIGHT,
-            "col_weight": COL_WEIGHT,
-            "d": DEFAULT_D,
-            "k": DEFAULT_K,
-            "elastic_radius": elastic_radius(),
+            "phases": ["full phrase", "single word", "alphabet"],
+            "weights": WEIGHTS,
+            "start": {"row": start[0], "col": start[1]},
+            "d": 3,
+            "k": 5,
+            "crawl_budget": CRAWL_BUDGET,
+            "slices_read": len(take),
+            "elastic_radius": radius,
+            "no_cell_pull": 0.8,
         },
     }
+
+
+def _uuid_or_str(key):
+    return key
