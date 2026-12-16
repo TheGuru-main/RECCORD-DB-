@@ -36,6 +36,10 @@ async function api(path, options = {}) {
   return data;
 }
 
+function recordRefresh(outcome, detail) {
+  localStorage.setItem("reccord_refresh_status", JSON.stringify({ at: Date.now(), outcome: outcome, detail: detail || "" }));
+}
+
 let refreshing = null;
 function refreshSession() {
   if (!refreshing) {
@@ -46,7 +50,7 @@ function refreshSession() {
 
 async function doRefresh() {
   const rt = localStorage.getItem("reccord_refresh");
-  if (!rt) return "invalid";
+  if (!rt) { recordRefresh("missing", "no renewal key stored"); return "invalid"; }
   let res;
   try {
     res = await fetch("/auth/refresh", {
@@ -55,11 +59,16 @@ async function doRefresh() {
       body: JSON.stringify({ refresh_token: rt })
     });
   } catch (e) { return "network"; }
-  if (res.status === 401) return "invalid";
+  if (res.status === 401) {
+    const body = await res.json().catch(function () { return {}; });
+    recordRefresh("rejected", body.detail || "session ended");
+    return "invalid";
+  }
   if (!res.ok) return "network";
   const d = await res.json();
   localStorage.setItem("reccord_token", d.access_token);
   localStorage.setItem("reccord_refresh", d.refresh_token);
+  recordRefresh("renewed", "");
   return "ok";
 }
 

@@ -283,3 +283,39 @@ document.addEventListener("DOMContentLoaded", function () {
   });
 })();
 
+/* === SESSION PANEL: drawer footer shows whether the sign-in is kept === */
+(function () {
+  function claims() {
+    try {
+      var p = (localStorage.getItem("reccord_token") || "").split(".")[1];
+      if (!p) return null;
+      return JSON.parse(atob(p.replace(/-/g, "+").replace(/_/g, "/")));
+    } catch (e) { return null; }
+  }
+  function render(el) {
+    var c = claims();
+    var st = JSON.parse(localStorage.getItem("reccord_refresh_status") || "null");
+    var hasKey = !!localStorage.getItem("reccord_refresh");
+    var left = c && c.exp ? Math.round((c.exp * 1000 - Date.now()) / 60000) : null;
+    el.innerHTML = "";
+    [
+      "Access: " + (c ? (left > 0 ? "valid, " + left + " min left" : "expired, renews on next use") : "not stored"),
+      "Renewal key: " + (hasKey ? "stored" : "missing, sign in once more"),
+      "Last renewal: " + (st ? new Date(st.at).toLocaleString() + " · " + st.outcome + (st.detail ? " (" + st.detail + ")" : "") : "none yet")
+    ].forEach(function (t) {
+      var d = document.createElement("div");
+      d.textContent = t;
+      el.appendChild(d);
+    });
+  }
+  document.addEventListener("DOMContentLoaded", function () {
+    var drawer = document.getElementById("sideDrawer");
+    if (!drawer || drawer.querySelector(".drawer-session")) return;
+    var box = document.createElement("div");
+    box.className = "drawer-session";
+    drawer.appendChild(box);
+    render(box);
+    setInterval(function () { render(box); }, 30000);
+  });
+})();
+

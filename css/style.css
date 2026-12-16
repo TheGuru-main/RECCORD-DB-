@@ -458,3 +458,6 @@ body.screen-home .fab { bottom: 6.2rem; right: 1.1rem; }
 .fv-zip-size { white-space: nowrap; opacity: 0.75; }
 .fv-body { overflow: auto; }
 
+/* === SESSION PANEL (drawer footer) === */
+.drawer-session { margin-top: auto; padding: 0.8rem 1.1rem; font-size: 0.75rem; line-height: 1.5; opacity: 0.8; border-top: 1px solid rgba(255,255,255,0.1); }
+
