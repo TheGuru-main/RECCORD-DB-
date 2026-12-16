@@ -44,6 +44,7 @@
     <a href="/pages/profile.html"><i class="fa fa-user"></i>Me</a>
   </nav>
 
+  <script src="/js/rich-text.js"></script>
   <script src="/js/api.js"></script>
   <script src="/js/shell.js"></script>
   <script>
@@ -81,7 +82,7 @@
             '<div class="card" style="cursor:pointer;" onclick="openRec(\'' +
             escapeHtml(p.object_id) + '\',\'' + escapeHtml(p.object_name) + '\')">' +
             "<strong>" + escapeHtml(p.object_name) + "</strong>" +
-            (desc ? '<div class="desc-box">' + escapeHtml(desc) + "</div>" : "") +
+            (desc ? '<div class="desc-box">' + RICH.clean(desc) + "</div>" : "") +
             '<p style="margin:0.35rem 0 0;font-size:0.8rem;opacity:0.75;">' +
             (p.created_at ? new Date(p.created_at).toLocaleString() : "") +
             "</p></div>"
