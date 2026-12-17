@@ -27,19 +27,17 @@ router = APIRouter(prefix="/narrations", tags=["narrations"])
 def _require_account_context(
     principal: AuthenticatedPrincipal,
 ) -> tuple[uuid.UUID | None, uuid.UUID | None]:
-    """Return the authenticated account's ownership context."""
+    """Ownership context: regular owns personal; org admin and worker use organisation."""
 
     if principal.account_type == "regular" and principal.user is not None:
         return principal.user.id, None
 
     if (
-        principal.account_type == "organisation"
+        principal.account_type in ("organisation", "worker")
         and principal.organisation is not None
     ):
         return None, principal.organisation.id
 
-    # Workers remain blocked until their organisation's role permissions
-    # are checked by an authoritative backend permission service.
     raise HTTPException(
         status_code=status.HTTP_403_FORBIDDEN,
         detail="Narration access is not enabled for this account role",
@@ -56,7 +54,7 @@ def create_narration_endpoint(
     db: Session = Depends(get_db),
     principal: AuthenticatedPrincipal = Depends(get_current_principal),
 ) -> NarrationRead:
-    """Create a narration attached to an object owned by the account."""
+    """Create a narration on an object in the account's grid/org."""
 
     owner_user_id, organisation_id = _require_account_context(principal)
 
@@ -99,8 +97,6 @@ def get_narration_endpoint(
     db: Session = Depends(get_db),
     principal: AuthenticatedPrincipal = Depends(get_current_principal),
 ) -> NarrationRead:
-    """Retrieve narration only within the authenticated account context."""
-
     owner_user_id, organisation_id = _require_account_context(principal)
 
     record = get_narration(
