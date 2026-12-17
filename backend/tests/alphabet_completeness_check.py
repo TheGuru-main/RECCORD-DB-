@@ -42,8 +42,9 @@ for code, spec_text in b.BOARDS:
     all_idx += [off + i for i in range(len(spec_text.split()))]
 for code, pairs in b.EXT_INDEX.items():
     all_idx += [i for _, i in pairs]
+checks["extension ends inside the 1331-column face"] = b.EXT_END <= 1331
 checks["no two letters share an index"] = len(all_idx) == len(set(all_idx))
-checks["every language on the face has a board"] = set(face_letters) <= set(code for code, _ in b.BOARDS)
+checks["every face language is addressable"] = set(face_letters) <= set(b._MATCHERS)
 
 for k, v in checks.items():
     print("PASS" if v else "FAIL", k)

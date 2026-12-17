@@ -1,18 +1,22 @@
 """Language boards for the platform grid.
 
-Each board lists its base letters in alphabetical order, separated by spaces. A letter can be a
+Each base board lists its letters in alphabetical order, separated by spaces. A letter can be a
 digraph (ch, gb, sh, ts, ...) and counts as one letter.
 
 Indices: base letters take their board offset plus their position. Digits take DIGIT_BASE + d.
-OTHER_INDEX takes symbols and unlisted characters. The EXTENSION block takes the accented and
-loan letters the face carries but the base boards lack. Extension indices start after OTHER, so
-no existing index moves. Index numbers only identify a letter; they need not match any other grid.
-No folding: letters match exactly after NFC normalisation and lowercasing.
+OTHER_INDEX takes symbols and unlisted characters.
+
+Extension block: every letter the grid face carries for a language but the base board lacks, and
+every letter of the alphabets that have no base board. These come from face_spec.json at import
+time, sorted by code point, and take indices after OTHER. No existing index moves. Index numbers
+only identify a letter; they need not match any other grid. No folding.
 """
 
 from __future__ import annotations
 
+import json
 import unicodedata
+from pathlib import Path
 
 LATIN_26 = "a b c d e f g h i j k l m n o p q r s t u v w x y z"
 
@@ -32,18 +36,6 @@ BOARDS: tuple[tuple[str, str], ...] = (
     ("ru", "а б в г д е ё ж з и й к л м н о п р с т у ф х ц ч ш щ ъ ы ь э ю я"),
     ("el", "α β γ δ ε ζ η θ ι κ λ μ ν ξ ο π ρ σ τ υ φ χ ψ ω"),
     ("ar", "ا ب ت ث ج ح خ د ذ ر ز س ش ص ض ط ظ ع غ ف ق ك ل م ن ه و ي"),
-)
-
-EXTENSION: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ("fr", ("à", "â", "ä", "æ", "ç", "è", "é", "ê", "ë", "î", "ï", "ô", "ù", "û", "ü", "ÿ", "œ")),
-    ("es", ("á", "é", "í", "ó", "ú", "ü")),
-    ("pt", ("à", "á", "â", "ã", "ç", "é", "ê", "í", "ó", "ô", "õ", "ú")),
-    ("it", ("à", "è", "é", "ì", "í", "î", "ò", "ó", "ù", "ú")),
-    ("sw", ("c", "q", "x")),
-    ("yo", ("c", "q", "v", "x", "z", "à", "á", "è", "é", "ì", "í", "ò", "ó", "ù", "ú", "ń")),
-    ("ha", ("p", "q", "v", "x", "ƴ")),
-    ("ig", ("c", "q", "x", "ñ")),
-    ("ar", ("ء", "آ", "أ", "ؤ", "إ", "ئ", "ة", "ى")),
 )
 
 
@@ -71,12 +63,30 @@ PLATFORM_COLS = OTHER_INDEX + 1      # base letters, digits and OTHER
 EXT_BASE = PLATFORM_COLS             # the extension block starts after OTHER
 
 
-def _build_extension() -> dict[str, list[tuple[str, int]]]:
+def _norm(ch: str) -> str:
+    return unicodedata.normalize("NFC", ch).lower()
+
+
+def _build_extension() -> tuple[tuple[str, tuple[str, ...]], ...]:
+    face_path = Path(__file__).with_name("face_spec.json")
+    face = json.loads(face_path.read_text(encoding="utf-8"))["letters"]
+    base = {code: {_norm(t) for t in spec.split()} for code, spec in BOARDS}
+    out = []
+    for lang in sorted(face):
+        want = {_norm(ch) for ch in face[lang]}
+        extra = sorted(want - base.get(lang, set()))
+        if extra:
+            out.append((lang, tuple(extra)))
+    return tuple(out)
+
+
+EXTENSION: tuple[tuple[str, tuple[str, ...]], ...] = _build_extension()
+
+
+def _build_extension_index() -> dict[str, list[tuple[str, int]]]:
     out: dict[str, list[tuple[str, int]]] = {}
     pos = EXT_BASE
     for code, letters in EXTENSION:
-        if len(set(letters)) != len(letters):
-            raise ValueError(f"extension for {code} has duplicate letters")
         out.setdefault(code, [])
         for tok in letters:
             out[code].append((tok, pos))
@@ -84,10 +94,8 @@ def _build_extension() -> dict[str, list[tuple[str, int]]]:
     return out
 
 
-EXT_INDEX = _build_extension()
+EXT_INDEX = _build_extension_index()
 EXT_END = EXT_BASE + sum(len(letters) for _, letters in EXTENSION)
-
-_LETTERS = {code: tuple(spec.split()) for code, spec in BOARDS}
 
 
 def _build_matchers() -> dict[str, list[tuple[str, int]]]:
@@ -101,11 +109,14 @@ def _build_matchers() -> dict[str, list[tuple[str, int]]]:
 
 
 _MATCHERS = _build_matchers()
+_LETTERS = {code: tuple(spec.split()) for code, spec in BOARDS}
+for _code, _letters in EXTENSION:
+    _LETTERS.setdefault(_code, tuple(_letters))
 
 
 def board_for_language(language: str | None) -> tuple[str, tuple[str, ...]]:
     lang = (language or "en").lower().split("-")[0]
-    if lang in _LETTERS:
+    if lang in _MATCHERS:
         return lang, _LETTERS[lang]
     return "en", _LETTERS["en"]
 
