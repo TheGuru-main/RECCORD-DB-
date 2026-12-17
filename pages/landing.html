@@ -227,5 +227,321 @@
     });
     document.querySelectorAll(".car").forEach(initCarousel);
   </script>
+
+<!-- RECCORD_LANDING_PLATFORM_REDESIGN_V1 -->
+<style id="reccord-platform-redesign">
+    body {
+        background: #edf0f3 !important;
+        color: #202936 !important;
+    }
+
+    .lp {
+        max-width: 1160px !important;
+        padding: 30px 24px 70px !important;
+    }
+
+    .hero {
+        padding-top: 38px !important;
+        padding-bottom: 48px !important;
+    }
+
+    .hero h1 {
+        max-width: 900px;
+        font-family: Arial, sans-serif !important;
+        font-size: clamp(2.2rem, 5vw, 4rem) !important;
+        line-height: 1.12 !important;
+        letter-spacing: -0.045em;
+        color: #172333 !important;
+    }
+
+    .hero h4 {
+        color: #526174 !important;
+        letter-spacing: 0.08em;
+    }
+
+    .hero p {
+        max-width: 760px;
+        color: #596777 !important;
+        font-size: 1.08rem;
+        line-height: 1.8;
+    }
+
+    .platform-section {
+        margin: 38px 0;
+        padding: clamp(22px, 4vw, 42px);
+        border: 1px solid #dce2e8;
+        border-radius: 22px;
+        background: #f8fafb;
+        box-shadow: 0 12px 36px rgba(25, 39, 55, 0.055);
+    }
+
+    .platform-section h2 {
+        margin: 0 0 12px;
+        color: #172333;
+        font-family: Arial, sans-serif;
+        font-size: clamp(1.55rem, 3vw, 2.2rem);
+        line-height: 1.25;
+    }
+
+    .platform-intro {
+        max-width: 780px;
+        margin: 0 0 28px;
+        color: #627083;
+        font-size: 1rem;
+        line-height: 1.75;
+    }
+
+    .platform-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 18px;
+    }
+
+    .platform-card {
+        min-width: 0;
+        padding: 25px;
+        border: 1px solid #e0e5eb;
+        border-radius: 17px;
+        background: #ffffff;
+        box-shadow: 0 5px 18px rgba(25, 39, 55, 0.035);
+    }
+
+    .platform-card h3 {
+        margin: 0 0 12px;
+        color: #1c2b3c;
+        font-family: Arial, sans-serif;
+        font-size: 1.2rem;
+        line-height: 1.4;
+    }
+
+    .platform-card p {
+        margin: 0;
+        color: #647184;
+        font-size: 0.96rem;
+        line-height: 1.75;
+    }
+
+    .platform-label {
+        display: inline-block;
+        margin-bottom: 13px;
+        color: #64748b;
+        font-size: 0.72rem;
+        font-weight: 700;
+        letter-spacing: 0.11em;
+        text-transform: uppercase;
+    }
+
+    @media (max-width: 680px) {
+        .lp {
+            padding: 18px 15px 45px !important;
+        }
+
+        .hero {
+            padding-top: 25px !important;
+            padding-bottom: 30px !important;
+        }
+
+        .platform-section {
+            margin: 25px 0;
+            padding: 22px 17px;
+            border-radius: 17px;
+        }
+
+        .platform-grid {
+            grid-template-columns: 1fr;
+            gap: 13px;
+        }
+
+        .platform-card {
+            padding: 21px;
+        }
+    }
+</style>
+
+<script>
+(function () {
+    "use strict";
+
+    if (document.documentElement.dataset.reccordPlatformRedesign === "v1") {
+        return;
+    }
+
+    document.documentElement.dataset.reccordPlatformRedesign = "v1";
+
+    // Update the main landing-page identity.
+    const hero = document.querySelector(".hero");
+
+    if (hero) {
+        const brandLine = hero.querySelector("h4");
+        const heading = hero.querySelector("h1");
+        const description = hero.querySelector("p");
+
+        if (brandLine) {
+            brandLine.textContent = "RECCORD DB · CONNECTED RECORDS AND WORKSPACES";
+        }
+
+        if (heading) {
+            heading.textContent =
+                "Relationship, Business Operations and Accountability Platform.";
+        }
+
+        if (description) {
+            description.textContent =
+                "A connected platform for managing customer relationships, " +
+                "business operations, institutional accountability and everyday " +
+                "personal workspaces — with organised digital records and " +
+                "intelligent access to information.";
+        }
+    }
+
+    // Build reusable feature sections without replacing existing carousels.
+    function createSection(id, title, intro, cards) {
+        const section = document.createElement("section");
+        section.id = id;
+        section.className = "platform-section";
+
+        const heading = document.createElement("h2");
+        heading.textContent = title;
+
+        const paragraph = document.createElement("p");
+        paragraph.className = "platform-intro";
+        paragraph.textContent = intro;
+
+        const grid = document.createElement("div");
+        grid.className = "platform-grid";
+
+        cards.forEach(function (item) {
+            const card = document.createElement("article");
+            card.className = "platform-card";
+
+            const label = document.createElement("span");
+            label.className = "platform-label";
+            label.textContent = item.label || "WORKSPACE";
+
+            const cardHeading = document.createElement("h3");
+            cardHeading.textContent = item.title;
+
+            const cardText = document.createElement("p");
+            cardText.textContent = item.description;
+
+            card.append(label, cardHeading, cardText);
+            grid.appendChild(card);
+        });
+
+        section.append(heading, paragraph, grid);
+        return section;
+    }
+
+    const coreSection = createSection(
+        "reccord-core-platform",
+        "One platform. Four connected pillars.",
+        "RECCORD brings relationships, operational workflows, accountability " +
+        "and digital information into a unified working environment.",
+        [
+            {
+                label: "RELATIONSHIPS",
+                title: "Customer Relationships",
+                description:
+                    "Organise customer records, contacts, enquiries and business " +
+                    "relationships. Maintain a clearer history of interactions, " +
+                    "responsibilities and ongoing business relationships."
+            },
+            {
+                label: "OPERATIONS",
+                title: "Business Operations",
+                description:
+                    "Coordinate departmental workflows, worker permissions, " +
+                    "approval chains, inventory, procurement, commercial records " +
+                    "and management dashboards."
+            },
+            {
+                label: "ACCOUNTABILITY",
+                title: "Institutional Accountability",
+                description:
+                    "Support auditable commitments, financial and operational " +
+                    "records, approval histories, evidence attachments, project " +
+                    "accountability and management reporting."
+            },
+            {
+                label: "DIGITAL WORKSPACE",
+                title: "Cloud Access & Digital Assets",
+                description:
+                    "Build an organised digital workspace for documents, images, " +
+                    "voice notes and other records. Access authorised assets " +
+                    "across devices, with intelligent lookup, organisation, " +
+                    "placement and sharing."
+            }
+        ]
+    );
+
+    const personalSection = createSection(
+        "reccord-personal-workspaces",
+        "Your personal and everyday workspaces.",
+        "Beyond organisational operations, RECCORD is designed to support " +
+        "personal organisation, learning, planning and everyday productivity.",
+        [
+            {
+                label: "PERSONAL",
+                title: "Diaries & Journals",
+                description:
+                    "Keep personal diaries, journals, reflections and organised " +
+                    "records of important moments and experiences."
+            },
+            {
+                label: "LIFE MANAGEMENT",
+                title: "Personal Affairs Tracker",
+                description:
+                    "Keep track of personal responsibilities, important matters, " +
+                    "follow-ups and everyday affairs in one organised workspace."
+            },
+            {
+                label: "LEARNING",
+                title: "Assignments & Study",
+                description:
+                    "Organise assignments, study materials, learning activities " +
+                    "and academic responsibilities."
+            },
+            {
+                label: "PLANNING",
+                title: "Schedules & Activity Tracker",
+                description:
+                    "Plan schedules, track activities, manage tasks and keep " +
+                    "important dates and responsibilities visible."
+            },
+            {
+                label: "RECREATION",
+                title: "Fun, Trivia & Games",
+                description:
+                    "Make room for interactive trivia, games and recreational " +
+                    "experiences alongside everyday work."
+            },
+            {
+                label: "AI-ASSISTED PRODUCTIVITY",
+                title: "Intelligent Workspaces",
+                description:
+                    "Use AI-assisted experiences for writing, planning, " +
+                    "organising information, learning and everyday productivity."
+            }
+        ]
+    );
+
+    // Insert the new sections after the existing feature carousel.
+    // The original carousel and its JavaScript remain untouched.
+    const existingCarousel = document.querySelector("#carSlides");
+    const insertionPoint = existingCarousel
+        ? (existingCarousel.closest("section") || existingCarousel.parentElement)
+        : null;
+
+    if (insertionPoint && insertionPoint.parentNode) {
+        insertionPoint.insertAdjacentElement("afterend", coreSection);
+        coreSection.insertAdjacentElement("afterend", personalSection);
+    } else {
+        const container = document.querySelector(".lp") || document.body;
+        container.append(coreSection, personalSection);
+    }
+
+})();
+</script>
+
 </body>
 </html>
