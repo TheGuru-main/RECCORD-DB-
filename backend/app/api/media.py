@@ -20,6 +20,7 @@ from app.models.ocr_job import OcrJob
 from app.core.tenant_paths import media_key, organisation_prefix, regular_prefix
 from app.services.b2_service import b2_service
 from app.services.object_service import get_object
+from app.services.permission_service import require_worker_tool
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/media", tags=["media"])
@@ -35,9 +36,18 @@ class MediaUploadRequest(BaseModel):
 def _tenant(principal: AuthenticatedPrincipal) -> tuple[str, str]:
     if principal.account_type == "regular" and principal.user is not None:
         return "regular", str(principal.user.id)
-    if principal.account_type == "organisation" and principal.organisation is not None:
+    if principal.account_type in ("organisation", "worker") and principal.organisation is not None:
         return "organisation", str(principal.organisation.id)
     raise HTTPException(status_code=403, detail="Media not enabled for this role")
+
+
+def _ownership(principal: AuthenticatedPrincipal):
+    """Owner filter for get_object: regular = user; org/worker = organisation."""
+    if principal.account_type == "regular" and principal.user is not None:
+        return principal.user.id, None
+    if principal.organisation is not None:
+        return None, principal.organisation.id
+    return None, None
 
 
 def _prefix(kind: str, tenant_id: str) -> str:
@@ -54,11 +64,9 @@ def upload_media(
     db: Session = Depends(get_db),
     principal: AuthenticatedPrincipal = Depends(get_current_principal),
 ):
+    require_worker_tool(db, principal, "media_upload")
     kind, tenant_id = _tenant(principal)
-    owner_user_id = principal.user.id if principal.account_type == "regular" else None
-    organisation_id = (
-        principal.organisation.id if principal.account_type == "organisation" else None
-    )
+    owner_user_id, organisation_id = _ownership(principal)
 
     obj = get_object(
         db,
@@ -119,10 +127,7 @@ def list_media(
     principal: AuthenticatedPrincipal = Depends(get_current_principal),
 ):
     kind, tenant_id = _tenant(principal)
-    owner_user_id = principal.user.id if principal.account_type == "regular" else None
-    organisation_id = (
-        principal.organisation.id if principal.account_type == "organisation" else None
-    )
+    owner_user_id, organisation_id = _ownership(principal)
     obj = get_object(
         db,
         object_id=uuid.UUID(object_id),
@@ -150,8 +155,7 @@ def get_media_file(
     from fastapi import Response
 
     kind, tenant_id = _tenant(principal)
-    owner_user_id = principal.user.id if principal.account_type == "regular" else None
-    organisation_id = principal.organisation.id if principal.account_type == "organisation" else None
+    owner_user_id, organisation_id = _ownership(principal)
     obj = get_object(
         db,
         object_id=uuid.UUID(object_id),
@@ -226,9 +230,9 @@ def queue_ocr(
 ):
     from app.services.grid_face_service import instance_for
 
+    require_worker_tool(db, principal, "media_upload")
     kind, tenant_id = _tenant(principal)
-    owner_user_id = principal.user.id if principal.account_type == "regular" else None
-    organisation_id = principal.organisation.id if principal.account_type == "organisation" else None
+    owner_user_id, organisation_id = _ownership(principal)
     obj = get_object(db, object_id=uuid.UUID(object_id), owner_user_id=owner_user_id,
                      organisation_id=organisation_id)
     if obj is None:

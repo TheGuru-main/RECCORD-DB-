@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+# (key, label, default_enabled_after_approve)
+# commit + media_upload default ON; wordbud is always-on in permission_service.
 TOOLS: tuple[tuple[str, str, bool], ...] = (
     ("commit", "Commit records", True),
+    ("media_upload", "Media upload and file opening", True),
     ("checkout", "Checkout calculator", False),
-    ("media_upload", "Media upload and file opening", False),
-    ("wordbud", "Wordbud", False),
+    ("wordbud", "Wordbud", True),
     ("export_print", "Print and export summaries", False),
     ("polls_surveys", "Polls and surveys", False),
     ("lookup_org", "Lookup across the whole organisation", False),
