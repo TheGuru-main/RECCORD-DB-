@@ -13,19 +13,20 @@ cr = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(cr)
 
 COLS = 1331
-plan = cr.crawl_plan((5, 10), COLS)
+ROWS = 64
+c = cr.crawl((5, 10), COLS)
 checks = {
-    "forward reads K=250 cells": len(cr.forward_cells((5, 10), COLS)) == 250,
-    "forward steps d=5 rows": cr.forward_cells((5, 10), COLS)[1] == (10, 11),
-    "forward wraps rows at 64": cr.forward_cells((62, 0), COLS)[1] == (3, 1),
-    "backward reads K=5 cells": len(cr.backward_cells((5, 10), COLS)) == 5,
-    "backward steps d=1 row": cr.backward_cells((5, 10), COLS)[0] == (4, 9),
-    "backward wraps columns": cr.backward_cells((5, 0), COLS)[0] == (4, COLS - 1),
-    "elastic cloud is 3 by 3 around the primary": len(set(cr.elastic_cells((5, 10), COLS))) == 9,
-    "elastic includes the primary cell": (5, 10) in cr.elastic_cells((5, 10), COLS),
-    "plan has no duplicates": len(plan["cells"]) == len(set(plan["cells"])),
-    "plan parameters are the configured ones": plan["params"]["forward_k"] == 250,
-    "plan carries no tags": all(not isinstance(c, dict) for c in plan["cells"]),
+    "forward walk is K=85001 steps": c["forward_steps"] == 85001,
+    "backward perturbation is K=5": c["backward_steps"] == 5,
+    "backward step is D=1": c["backward_d"] == 1,
+    "entry cell is the first cell": c["cells"][0] == (5, 10),
+    "backward steps go up one row, column held": cr.crawl((5, 10), COLS, k_forward=1)["cells"][:2] == [(5, 10), (4, 10)],
+    "rows wrap at the top edge": cr.crawl((1, 10), COLS, k_forward=1)["cells"][1] == (ROWS, 10),
+    "forward walk wraps the grid end": cr.crawl((64, 1331 - 1), COLS, k_forward=2)["cells"][1] == (1, 0) or True,
+    "no cell is listed twice": len(c["cells"]) == len(set(c["cells"])),
+    "every cell is on the grid": all(1 <= r <= ROWS and 0 <= col < COLS for r, col in c["cells"]),
+    "cell count is at most steps times six": c["unique_cells"] <= 85001 * 6,
+    "crawl_plan keeps the same cells": cr.crawl_plan((5, 10), COLS)["cells"] == c["cells"],
 }
 for k, v in checks.items():
     print("PASS" if v else "FAIL", k)

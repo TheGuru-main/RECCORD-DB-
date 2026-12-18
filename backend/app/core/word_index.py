@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 import unicodedata
 
-FILLER = frozenset({"a", "an", "the", "and", "or", "of", "to", "in", "on", "at", "for", "is", "it",
+FILLER = frozenset({"how", "much", "many", "who", "what", "when", "where", "which", "is", "are", "was", "a", "an", "the", "and", "or", "of", "to", "in", "on", "at", "for", "is", "it",
                     "by", "with", "from", "this", "that", "be", "as", "are", "was", "were", "do", "did"})
 MIN_LEN = 2
 _WORD = re.compile(r"[^\W_]+")

@@ -1,66 +1,51 @@
-"""Grid crawler: forward traversal, backward perturbation and elastic cloud around the entry cell.
+"""Grid crawler: one forward walk plus a backward perturbation per forward step. Pure logic.
 
-Pure logic. Width comes from the grid face (1331 columns); rows are 64.
-Forward walks away from the entry in steps of FORWARD_D rows and one column.
-Backward steps back from the entry by BACKWARD_D rows per step, for BACKWARD_K steps.
-Elastic cloud covers the entry's neighbourhood: rows within ELASTIC_RADIUS and columns within
-ELASTIC_FIRST_LETTER_RADIUS.
+Forward: K_FORWARD = 85,001 steps from the entry, in row-major order, wrapping over the whole grid.
+Backward: from every forward cell, K_BACK = 5 steps of D_BACK = 1 row, wrapping at the top and
+bottom edges, with the column held fixed. A cell reached twice counts once.
+
+Assumptions awaiting confirmation: row-major forward order, rows as the backward axis, row wrap,
+and overlap counted once. Placement (5 splits, D = 3) is separate and unchanged.
 """
 
 from __future__ import annotations
 
 GRID_ROWS = 64
-FORWARD_K = 250
-FORWARD_D = 5
-BACKWARD_K = 5
-BACKWARD_D = 1
-ELASTIC_RADIUS = 1
-ELASTIC_FIRST_LETTER_RADIUS = 1
+K_FORWARD = 85001
+K_BACK = 5
+D_BACK = 1
 
 
-def _row(r: int, rows: int = GRID_ROWS) -> int:
-    return (r - 1) % rows + 1
-
-
-def _col(c: int, cols: int) -> int:
-    return c % cols
-
-
-def forward_cells(start, cols: int, rows: int = GRID_ROWS, k: int = FORWARD_K, d: int = FORWARD_D) -> list:
+def crawl(start, cols: int, rows: int = GRID_ROWS, k_forward: int = K_FORWARD,
+          k_back: int = K_BACK, d_back: int = D_BACK) -> dict:
     r0, c0 = start
-    return [(_row(r0 + i * d, rows), _col(c0 + i, cols)) for i in range(k)]
-
-
-def backward_cells(start, cols: int, rows: int = GRID_ROWS, k: int = BACKWARD_K, d: int = BACKWARD_D) -> list:
-    r0, c0 = start
-    return [(_row(r0 - i * d, rows), _col(c0 - i, cols)) for i in range(1, k + 1)]
-
-
-def elastic_cells(primary, cols: int, rows: int = GRID_ROWS,
-                  radius: int = ELASTIC_RADIUS, first_radius: int = ELASTIC_FIRST_LETTER_RADIUS) -> list:
-    r0, c0 = primary
-    out = []
-    for dr in range(-radius, radius + 1):
-        for dc in range(-first_radius, first_radius + 1):
-            out.append((_row(r0 + dr, rows), _col(c0 + dc, cols)))
-    return out
+    total = rows * cols
+    base = (r0 - 1) * cols + c0
+    steps = min(k_forward, total)
+    seen: set = set()
+    cells: list = []
+    for i in range(steps):
+        flat = (base + i) % total
+        fr = flat // cols + 1
+        fc = flat % cols
+        for dr in range(0, k_back + 1):
+            br = (fr - dr * d_back - 1) % rows + 1
+            cell = (br, fc)
+            if cell not in seen:
+                seen.add(cell)
+                cells.append(cell)
+    return {
+        "cells": cells,
+        "forward_steps": steps,
+        "backward_steps": k_back,
+        "backward_d": d_back,
+        "unique_cells": len(cells),
+    }
 
 
 def crawl_plan(start, cols: int, rows: int = GRID_ROWS) -> dict:
-    """Every cell the default lookup reads, in order, without duplicates, with the crawl parameters."""
-    cells = list(dict.fromkeys(elastic_cells(start, cols, rows)
-                               + forward_cells(start, cols, rows)
-                               + backward_cells(start, cols, rows)))
-    return {
-        "cells": cells,
-        "counts": {
-            "elastic": len(elastic_cells(start, cols, rows)),
-            "forward": len(forward_cells(start, cols, rows)),
-            "backward": len(backward_cells(start, cols, rows)),
-        },
-        "params": {
-            "forward_k": FORWARD_K, "forward_d": FORWARD_D,
-            "backward_k": BACKWARD_K, "backward_d": BACKWARD_D,
-            "elastic_radius": ELASTIC_RADIUS, "elastic_first_letter_radius": ELASTIC_FIRST_LETTER_RADIUS,
-        },
-    }
+    """Compatibility wrapper: same result as crawl(), with the parameters the lookup reports."""
+    out = crawl(start, cols, rows)
+    out["params"] = {"forward_k": K_FORWARD, "backward_k": K_BACK, "backward_d": D_BACK}
+    out["counts"] = {"forward": out["forward_steps"], "backward": out["unique_cells"] - out["forward_steps"]}
+    return out

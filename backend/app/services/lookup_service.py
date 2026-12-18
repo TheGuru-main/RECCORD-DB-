@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.core.gsp import GRID_COLS
 from app.core.grid_face import face_cell_for, face_maps
 from app.core.lookup import exact_cells, fuzzy_cells, prefix_cells
-from app.core.lookup_geometry import CRAWL_BUDGET, cell_distance, crawl_slices, elastic_radius
+from app.core.lookup_geometry import cell_distance, elastic_radius
 from app.core.lookup_phases import WEIGHTS, alphabet_score, combine, phrase_score, pull_for, word_best
 from app.core.scripts import detect_language
 from app.core.word_index import words_of
@@ -38,8 +38,8 @@ def run_lookup(db: Session, *, tenant_key: str, query: str, language, mode: str,
     entries = []
     found: dict = {}
     if inst is not None:
-        entries = db.scalars(select(GridEntry).where(GridEntry.instance_id == inst.id,
-                                                     GridEntry.cell_index.in_(indexes))).all()
+        entries = [e for e in db.scalars(select(GridEntry).where(GridEntry.instance_id == inst.id)).all()
+                   if e.cell_index in indexes]
         found = phrase_candidates(db, inst.id, qwords)
 
     parents = {e.parent_placement_id for e in entries if e.parent_placement_id}
