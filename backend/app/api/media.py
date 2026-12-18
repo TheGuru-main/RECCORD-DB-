@@ -241,7 +241,9 @@ def queue_ocr(
     if obj is None:
         raise HTTPException(status_code=404, detail="Object not found")
     manifest = b2_service.get_json(_manifest_key(_prefix(kind, tenant_id), str(obj.id))) or {"files": []}
-    inst = instance_for(db, kind=kind, tenant_id=tenant_id)
+    from app.models.grid import GridEntry
+    placed_in = db.scalar(select(GridEntry.instance_id).where(GridEntry.placement_id == obj.id).limit(1))
+    instance_id = placed_in or instance_for(db, kind=kind, tenant_id=tenant_id).id
     job_ids = []
     for f in manifest.get("files", []):
         key = f.get("key")
@@ -251,7 +253,7 @@ def queue_ocr(
             OcrJob.object_id == obj.id, OcrJob.key == key, OcrJob.status.in_(["queued", "done"])))
         if already is not None:
             continue
-        job = OcrJob(instance_id=inst.id, object_id=obj.id, key=key,
+        job = OcrJob(instance_id=instance_id, object_id=obj.id, key=key,
                      filename=str(f.get("filename") or "file")[:255],
                      content_type=str(f.get("content_type") or "")[:120], status="queued")
         db.add(job)
