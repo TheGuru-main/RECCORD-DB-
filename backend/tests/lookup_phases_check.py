@@ -32,11 +32,7 @@ checks = {
     "unrelated word scores 0": lp.word_quality("discount", "rice") == 0.0,
     "phrase: half the words gives 0.5": lp.phrase_score(["a", "b"], {"a": 1.0}) == 0.5,
     "phrase: every word gives 1.0": lp.phrase_score(["a", "b"], {"a": 1.0, "b": 0.9}) == 1.0,
-    "combined full score at the start": lp.combine(1.0, 1.0, 1.0, 1.0) == 1.0,
-    "pull halves the score": lp.combine(1.0, 1.0, 1.0, 0.5) == 0.5,
-    "no grid cell uses the fixed pull": lp.pull_for(None, (5, 10), 1331) == 0.8,
-    "start cell has full pull": lp.pull_for((5, 10), (5, 10), 1331) == 1.0,
-    "far cell has lower pull": lp.pull_for((60, 200), (5, 10), 1331) < lp.pull_for((6, 10), (5, 10), 1331),
+    "combined full score at the start": lp.combine(1.0, 1.0, 1.0) == 1.0,
 }
 for k, v in checks.items():
     print("PASS" if v else "FAIL", k)
