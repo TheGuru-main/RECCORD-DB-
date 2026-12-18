@@ -171,43 +171,62 @@
       }
     });
 
+    let pendingObj = null;
+    const done = { narration: false, summary: false, media: false };
+
     async function submitCommit() {
       const name = nameInput.value.trim();
-      const html = cleanHtml(editor.innerHTML).trim();
+      const html = RICH.clean(editor.innerHTML).trim();
       const plain = editor.innerText.trim();
       const summary = document.getElementById("summaryField").value.trim();
+      const view = document.getElementById("gridView").value || null;
       const err = document.getElementById("error");
       const btn = document.getElementById("submitBtn");
       err.textContent = "";
-      if (!name) { err.textContent = "Object name required"; return; }
+      if (!pendingObj && !name) { err.textContent = "Object name required"; return; }
       btn.disabled = true;
       btn.textContent = "Committing…";
+      const problems = [];
       try {
-        const obj = await api("/objects", {
-          method: "POST",
-          body: { name: name, description: html || null, grid_view: document.getElementById("gridView").value || null }
-        });
-        if (plain) {
-          try { await NarrationsAPI.create(obj.id, plain); } catch (e) {}
+        if (!pendingObj) {
+          pendingObj = await api("/objects", {
+            method: "POST",
+            body: { name: name, description: html || null, grid_view: view }
+          });
         }
-        if (summary) {
-          try { await NarrationsAPI.create(obj.id, "Checkout summary\n" + summary); } catch (e) {}
+        if (plain && !done.narration) {
+          try { await NarrationsAPI.create(pendingObj.id, plain); done.narration = true; }
+          catch (e) { problems.push("description: " + e.message); }
+        }
+        if (summary && !done.summary) {
+          try { await NarrationsAPI.create(pendingObj.id, "Checkout summary\n" + summary); done.summary = true; }
+          catch (e) { problems.push("checkout summary: " + e.message); }
         }
         const file = mediaInput.files && mediaInput.files[0];
-        if (file && typeof MediaAPI !== "undefined") {
-          const dataUrl = await readFileAsBase64(file);
-          await MediaAPI.upload(obj.id, file.name, file.type || "application/octet-stream", dataUrl);
-          try { await api("/media/object/" + encodeURIComponent(obj.id) + "/ocr", { method: "POST" }); } catch (e) {}
+        if (!file) {
+          done.media = true;
+        } else if (!done.media) {
+          try {
+            const dataUrl = await readFileAsBase64(file);
+            await MediaAPI.upload(pendingObj.id, file.name, file.type || "application/octet-stream", dataUrl);
+            done.media = true;
+            api("/media/object/" + encodeURIComponent(pendingObj.id) + "/ocr", { method: "POST" }).catch(function () {});
+          } catch (e) { problems.push("file: " + e.message); }
+        }
+        if (problems.length) {
+          err.textContent = "Object is on the grid, but not everything was saved: " + problems.join("; ") +
+            ". Press Retry to save only the parts that failed.";
+          btn.disabled = false;
+          btn.textContent = "Retry failed parts";
+          return;
         }
         window.location.href = "/pages/home.html";
       } catch (e) {
-        err.textContent = e.message;
+        err.textContent = (pendingObj ? "Object is on the grid, but: " : "Not saved: ") + e.message;
         btn.disabled = false;
-        btn.textContent = "Commit";
+        btn.textContent = pendingObj ? "Retry failed parts" : "Commit";
       }
     }
-
-    RICH.attach(editor);
 
     function evaluateExpression(text) {
       const src = String(text).replace(/×/g, "*").replace(/÷/g, "/").replace(/\s+/g, "");
