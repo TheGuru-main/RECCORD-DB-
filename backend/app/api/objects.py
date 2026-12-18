@@ -63,6 +63,7 @@ def create_object_endpoint(
             record.grid_view = validate_target(principal.account_type, getattr(data, "grid_view", None))
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
+        record.description = (getattr(data, "description", None) or None)
         for _field, _value in _author_fields(principal).items():
             setattr(record, _field, _value)
         db.flush()

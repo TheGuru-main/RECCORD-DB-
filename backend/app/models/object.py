@@ -20,6 +20,7 @@ class ObjectRecord(Base):
     author_phone: Mapped[str | None] = mapped_column(String(32), nullable=True)
     author_role: Mapped[str | None] = mapped_column(String(120), nullable=True)
     author_department: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    description: Mapped[str | None] = mapped_column(String(60000), nullable=True)
     grid_view: Mapped[str] = mapped_column(String(24), nullable=False, default="full")
 
     author_user_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True, index=True)
