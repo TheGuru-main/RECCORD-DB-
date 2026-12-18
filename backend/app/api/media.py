@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+
 import base64
 import logging
 import re
@@ -204,7 +206,8 @@ def _run_ocr_jobs(job_ids: list, kind: str, tenant_id: str) -> None:
             method, text = extract(job.filename, job.content_type, data)
             text, _unknown = clean_text(text)
             if text:
-                index_document(db, job.instance_id, job.object_id, text)
+                index_document(db, job.instance_id, job.object_id, text,
+                               attachment=hashlib.sha256(job.key.encode("utf-8")).hexdigest()[:32])
             job.method = method
             job.status = "done"
             job.finished_at = datetime.now(timezone.utc)

@@ -80,15 +80,15 @@ def word_hits(db: Session, instance_id, query: str) -> list[dict]:
     return out
 
 
-def index_document(db: Session, instance_id, object_id, text: str) -> int:
-    """Index the words of a file's extracted or OCR text. Replaces that file's earlier document words."""
+def index_document(db: Session, instance_id, object_id, text: str, attachment: str = "") -> int:
+    """Index one attachment's words. Replaces only that attachment's earlier words on the object."""
     db.execute(delete(GridWord).where(GridWord.instance_id == instance_id, GridWord.object_id == object_id,
-                                      GridWord.field == "document"))
+                                      GridWord.field == "document", GridWord.attachment == attachment))
     snippet = " ".join(str(text or "").split())[:SNIPPET]
     words = sorted(set(words_of(text)))[:5000]
     for w_ in words:
         db.add(GridWord(instance_id=instance_id, word=w_[:64], object_id=object_id,
-                        field="document", snippet=snippet))
+                        field="document", snippet=snippet, attachment=attachment[:64]))
     return len(words)
 
 
