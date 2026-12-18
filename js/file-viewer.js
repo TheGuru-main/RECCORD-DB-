@@ -302,5 +302,7 @@
   }
 
   window.RECCORD_FILES = { renderList: renderList, openFile: openFile, downloadFile: downloadFile, mount: mount, kindOf: kindOf };
-  document.addEventListener("DOMContentLoaded", mount);
+  document.addEventListener("DOMContentLoaded", function () {
+    if (document.getElementById("mediaBox")) mount();
+  });
 })();

@@ -29,6 +29,7 @@
   <main class="home-main">
     <p id="welcomeText" class="home-hello">Welcome</p>
     <div class="home-actions-row">
+      <a class="wordbud-cta" href="/pages/wordbud.html"><i class="fa fa-file-lines"></i> Wordbud</a>
       <a class="home-commit-btn" href="/pages/commit.html"><i class="fa fa-cube"></i> Commit to grid</a>
     </div>
 
@@ -40,39 +41,41 @@
     <details id="adminDash" class="admin-dash" hidden>
       <summary>Organisation dashboard</summary>
       <p class="err" id="adminError"></p>
-
-      <h4>Overview</h4>
-      <div id="adminOverview" class="admin-list"></div>
-
-      <h4>Organisation details</h4>
-      <div class="admin-form" id="adminDetails"></div>
-
-      <h4>Worker credential</h4>
-      <p class="admin-line">Workers sign up with this credential. Rotating it stops the old one working.</p>
-      <div class="admin-add"><button type="button" class="btn ghost" id="rotateCred">Rotate credential</button></div>
-      <div id="credBox" class="admin-cred" hidden></div>
-
-      <h4>Roles</h4>
-      <div id="adminRoles" class="admin-list"></div>
-      <div class="admin-add"><input id="newRole" placeholder="New role name" maxlength="120" /><button type="button" class="btn primary" id="addRole">Add role</button></div>
-
-      <h4>Departments</h4>
-      <div id="adminDepts" class="admin-list"></div>
-      <div class="admin-add"><input id="newDept" placeholder="New department name" maxlength="120" /><button type="button" class="btn primary" id="addDept">Add department</button></div>
-
-      <h4>Workers to approve (<span id="adminPendingCount">0</span>)</h4>
-      <div id="adminPending" class="admin-list"></div>
-
-      <h4>All workers</h4>
-      <div id="adminWorkers" class="admin-list"></div>
-
-      <h4>Organisation commits</h4>
-      <div id="adminCommits" class="admin-list"></div>
-
-      <h4>Modules</h4>
-      <div class="admin-list">
-        <span>Registry, personnel, workflow, projects, meetings, voting, reports, administration, finance records, correspondence and inventory: coming.</span>
-        <span>Audit view and two-step approval: coming with the consent and audit log.</span>
+      <div class="adm-grid">
+        <section class="adm-card tone-1"><h5 class="adm-title">Overview</h5><div id="adminOverview" class="adm-body"></div></section>
+        <section class="adm-card tone-2"><h5 class="adm-title">Organisation details</h5><div id="adminDetails" class="adm-body admin-form"></div></section>
+        <section class="adm-card tone-3">
+          <h5 class="adm-title">Worker credential</h5>
+          <div class="adm-body">
+            <p class="adm-note">Workers sign up with this credential. Rotating it stops the old one working.</p>
+            <button type="button" class="btn ghost" id="rotateCred">Rotate credential</button>
+            <div id="credBox" class="admin-cred" hidden></div>
+          </div>
+        </section>
+        <section class="adm-card tone-4">
+          <h5 class="adm-title">Roles</h5>
+          <div class="adm-body">
+            <div id="adminRoles" class="adm-list"></div>
+            <div class="admin-add"><input id="newRole" placeholder="New role name" maxlength="120" /><button type="button" class="btn primary" id="addRole">Add role</button></div>
+          </div>
+        </section>
+        <section class="adm-card tone-5">
+          <h5 class="adm-title">Departments</h5>
+          <div class="adm-body">
+            <div id="adminDepts" class="adm-list"></div>
+            <div class="admin-add"><input id="newDept" placeholder="New department name" maxlength="120" /><button type="button" class="btn primary" id="addDept">Add department</button></div>
+          </div>
+        </section>
+        <section class="adm-card tone-1"><h5 class="adm-title">Workers to approve (<span id="adminPendingCount">0</span>)</h5><div id="adminPending" class="adm-body adm-list"></div></section>
+        <section class="adm-card tone-2"><h5 class="adm-title">All workers</h5><div id="adminWorkers" class="adm-body adm-list"></div></section>
+        <section class="adm-card tone-3"><h5 class="adm-title">Organisation commits</h5><div id="adminCommits" class="adm-body adm-list"></div></section>
+        <section class="adm-card tone-4">
+          <h5 class="adm-title">Modules</h5>
+          <div class="adm-body adm-list">
+            <span>Registry, personnel, workflow, projects, meetings, voting, reports, administration, finance records, correspondence and inventory: coming.</span>
+            <span>Audit view and two-step approval: coming with the consent and audit log.</span>
+          </div>
+        </section>
       </div>
     </details>
 

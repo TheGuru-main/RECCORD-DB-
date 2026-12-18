@@ -47,6 +47,7 @@
   </div>
 
   <script src="/js/rich-text.js"></script>
+  <script src="/js/file-viewer.js"></script>
   <script src="/js/api.js"></script>
   <script>
     if (requireAuth()) {
@@ -102,6 +103,22 @@
           meta.appendChild(s);
         });
         c.appendChild(meta);
+        if (h.sources && h.sources.length) {
+          const srcRow = document.createElement("div");
+          srcRow.className = "lk-sources";
+          h.sources.forEach(function (src) {
+            const b = document.createElement("button");
+            b.type = "button";
+            b.className = "lk-src";
+            b.innerHTML = '<i class="fa fa-file"></i> ';
+            b.appendChild(document.createTextNode(src.filename || "Source"));
+            b.onclick = function () {
+              RECCORD_FILES.openFile(src.object_id, { key: src.key, filename: src.filename, content_type: src.content_type });
+            };
+            srcRow.appendChild(b);
+          });
+          c.appendChild(srcRow);
+        }
         return c;
       }
 

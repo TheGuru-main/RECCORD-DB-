@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Wordbud · RECCORD DB</title>
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <script src="/js/shell.js"></script>
+  <style>
+    body.wb { min-height: 100vh; margin: 0; }
+    body.wb-sandy { background: #e2cba9; color: #000; }
+    body.wb-dark { background: #111; color: #f4efe6; }
+    body.wb-light { background: #fff; color: #000; }
+    .wb-actions { position: absolute; right: 0.4rem; display: flex; gap: 0.3rem; }
+    .wb-icon { width: 40px; height: 40px; border-radius: 12px; border: 1px solid rgba(0,0,0,0.2); background: rgba(255,255,255,0.45); color: inherit; font-size: 0.95rem; display: inline-flex; align-items: center; justify-content: center; }
+    body.wb-dark .wb-icon { border-color: rgba(255,255,255,0.2); background: rgba(255,255,255,0.08); }
+    .wb-main { padding: 4.5rem 0.9rem 2.5rem; max-width: 760px; margin: 0 auto; box-sizing: border-box; }
+    .wb-bar { display: flex; gap: 0.6rem; align-items: center; margin-bottom: 0.9rem; }
+    .wb-project { font-weight: 700; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .wb-status { font-size: 0.8rem; opacity: 0.75; }
+    .wb-face { margin: 0 0 1rem; padding: 0.9rem; border-radius: 4px; background: #fff; color: #111; box-shadow: 0 2px 10px rgba(0,0,0,0.15); }
+    body.wb-dark .wb-face { background: #1d1d1d; color: #f4efe6; }
+    .wb-face-head { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0.4rem; font-size: 0.78rem; opacity: 0.85; margin-bottom: 0.5rem; }
+    .wb-warn { color: #b45309; font-weight: 700; }
+    .wb-text { width: 100%; min-height: 60vh; border: 0; outline: none; background: transparent; color: inherit; font: 1rem/1.6 Georgia, "Times New Roman", serif; resize: vertical; box-sizing: border-box; }
+  </style>
+</head>
+<body class="wb wb-sandy">
+  <header class="app-header">
+    <button class="menu-btn" onclick="openDrawer()" aria-label="Menu"><i class="fa fa-bars"></i></button>
+    <img class="hdr-logo" src="/assets/icons/icon-192.png" alt="RECCORD" />
+    <div class="wb-actions">
+      <button id="wbPlus" class="wb-icon" type="button" title="Add face" aria-label="Add face"><i class="fa fa-plus"></i></button>
+      <button id="wbImport" class="wb-icon" type="button" title="Import file" aria-label="Import file"><i class="fa fa-file-import"></i></button>
+      <button id="wbProject" class="wb-icon" type="button" title="Create project" aria-label="Create project"><i class="fa fa-folder-plus"></i></button>
+    </div>
+  </header>
+  <div class="drawer-overlay" id="drawerOverlay" onclick="closeDrawer()"></div>
+  <aside class="side-drawer" id="sideDrawer"></aside>
+
+  <main class="wb-main">
+    <div class="wb-bar">
+      <span id="wbProjectName" class="wb-project"></span>
+      <span id="wbStatus" class="wb-status">Draft</span>
+      <button id="wbBg" class="wb-icon" type="button" title="Toggle background" aria-label="Toggle background"><i class="fa fa-circle-half-stroke"></i></button>
+    </div>
+    <div id="faces"></div>
+    <input type="file" id="wbFile" accept=".txt,.md,text/plain,text/markdown" hidden />
+  </main>
+
+  <script src="/js/api.js"></script>
+  <script>
+    if (requireAuth()) {
+      renderDrawerFor(localStorage.getItem("reccord_account_type") || "");
+      const WL = 100000, LL = 7500, WARN = 0.9, DELAY = 3500;
+      const BG = ["wb-sandy", "wb-dark", "wb-light"];
+      const $ = function (id) { return document.getElementById(id); };
+      let faces = [""];
+      let project = localStorage.getItem("wordbud:project") || "Untitled";
+      let timer = null;
+
+      function count(t) {
+        const trimmed = t.trim();
+        return { w: trimmed ? trimmed.split(/\s+/).length : 0, l: t === "" ? 0 : t.split("\n").length };
+      }
+      function status(t) {
+        const c = count(t);
+        return { w: c.w, l: c.l, warn: c.w >= WL * WARN || c.l >= LL * WARN, full: c.w >= WL || c.l >= LL };
+      }
+      function splitText(t) {
+        const out = [];
+        let cur = [], words = 0;
+        t.split("\n").forEach(function (line) {
+          const lw = line.trim() ? line.trim().split(/\s+/).length : 0;
+          if (cur.length && (words + lw > WL || cur.length + 1 > LL)) { out.push(cur.join("\n")); cur = []; words = 0; }
+          cur.push(line);
+          words += lw;
+        });
+        if (cur.length || !out.length) out.push(cur.join("\n"));
+        return out;
+      }
+      function fmt(s) { return s.w.toLocaleString() + " / 100,000 words · " + s.l.toLocaleString() + " / 7,500 lines"; }
+
+      const draftKey = function () { return "wordbud:draft:" + project; };
+      function loadDraft() {
+        try {
+          const d = JSON.parse(localStorage.getItem(draftKey()) || "null");
+          faces = d && d.faces && d.faces.length ? d.faces : [""];
+        } catch (e) { faces = [""]; }
+      }
+      function writeDraft() {
+        localStorage.setItem(draftKey(), JSON.stringify({ faces: faces, updated: Date.now() }));
+        $("wbStatus").textContent = "Draft saved";
+      }
+      function touched() {
+        $("wbStatus").textContent = "Unsaved";
+        clearTimeout(timer);
+        timer = setTimeout(writeDraft, DELAY);
+      }
+
+      function render(focusIdx) {
+        const box = $("faces");
+        box.innerHTML = "";
+        faces.forEach(function (text, i) {
+          const s = status(text);
+          const sec = document.createElement("section");
+          sec.className = "wb-face";
+          const head = document.createElement("div");
+          head.className = "wb-face-head";
+          const label = document.createElement("span");
+          label.textContent = "Face " + (i + 1);
+          const cnt = document.createElement("span");
+          cnt.className = "wb-count";
+          cnt.textContent = fmt(s);
+          head.append(label, cnt);
+          if (s.warn) {
+            const w = document.createElement("span");
+            w.className = "wb-warn";
+            w.textContent = s.full ? "Full" : "Nearly full";
+            head.appendChild(w);
+          }
+          const ta = document.createElement("textarea");
+          ta.className = "wb-text";
+          ta.rows = 12;
+          ta.value = text;
+          ta.setAttribute("aria-label", "Face " + (i + 1));
+          ta.addEventListener("input", function () { onInput(i, ta); });
+          sec.append(head, ta);
+          box.appendChild(sec);
+        });
+        if (focusIdx != null) {
+          const t = box.querySelectorAll("textarea")[focusIdx];
+          if (t) { t.focus(); t.setSelectionRange(t.value.length, t.value.length); }
+        }
+      }
+
+      function onInput(i, ta) {
+        faces[i] = ta.value;
+        const s = status(faces[i]);
+        touched();
+        if (s.full) {
+          const parts = splitText(faces[i]);
+          faces[i] = parts[0];
+          parts.slice(1).forEach(function (p, k) { faces.splice(i + 1 + k, 0, p); });
+          render(Math.min(i + 1, faces.length - 1));
+          return;
+        }
+        const head = ta.parentElement.querySelector(".wb-face-head");
+        head.querySelector(".wb-count").textContent = fmt(s);
+        let w = head.querySelector(".wb-warn");
+        if (s.warn) {
+          if (!w) { w = document.createElement("span"); w.className = "wb-warn"; head.appendChild(w); }
+          w.textContent = "Nearly full";
+        } else if (w) {
+          w.remove();
+        }
+      }
+
+      function paintProject() { $("wbProjectName").textContent = project; }
+
+      $("wbPlus").onclick = function () {
+        faces.push("");
+        touched();
+        render(faces.length - 1);
+      };
+      $("wbImport").onclick = function () { $("wbFile").click(); };
+      $("wbFile").onchange = function () {
+        const file = this.files && this.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function () {
+          const parts = splitText(String(reader.result || ""));
+          faces = faces.length === 1 && faces[0] === "" ? parts : faces.concat(parts);
+          touched();
+          render(faces.length - 1);
+        };
+        reader.readAsText(file);
+        this.value = "";
+      };
+      $("wbProject").onclick = function () {
+        const name = (prompt("Name this project:", project) || "").trim().slice(0, 80);
+        if (!name || name === project) return;
+        project = name;
+        localStorage.setItem("wordbud:project", project);
+        loadDraft();
+        paintProject();
+        render(null);
+        $("wbStatus").textContent = "Draft";
+      };
+      $("wbBg").onclick = function () {
+        const current = BG.find(function (c) { return document.body.classList.contains(c); }) || BG[0];
+        const next = BG[(BG.indexOf(current) + 1) % BG.length];
+        BG.forEach(function (c) { document.body.classList.remove(c); });
+        document.body.classList.add(next);
+        localStorage.setItem("wordbud:bg", next);
+      };
+      document.addEventListener("keydown", function (e) {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+          e.preventDefault();
+          clearTimeout(timer);
+          writeDraft();
+        }
+      });
+
+      const savedBg = localStorage.getItem("wordbud:bg") || "wb-sandy";
+      document.body.classList.remove("wb-sandy", "wb-dark", "wb-light");
+      document.body.classList.add(savedBg);
+      loadDraft();
+      paintProject();
+      render(null);
+    }
+  </script>
+</body>
+</html>

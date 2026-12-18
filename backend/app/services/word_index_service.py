@@ -76,12 +76,14 @@ def phrase_candidates(db: Session, instance_id, qwords: list) -> dict:
     rows = db.scalars(select(GridWord).where(GridWord.instance_id == instance_id, or_(*clauses))).all()
     out: dict = {}
     for r in rows:
-        h = out.setdefault(r.object_id, {"words": {}, "fields": set(), "name": "", "description": ""})
+        h = out.setdefault(r.object_id, {"words": {}, "fields": set(), "attachments": set(), "name": "", "description": ""})
         for q in qwords:
             quality = word_quality(q, r.word)
             if quality > h["words"].get(q, 0):
                 h["words"][q] = quality
         h["fields"].add(r.field)
+        if r.attachment:
+            h["attachments"].add(r.attachment)
         if r.field == "name" and r.snippet:
             h["name"] = r.snippet
         if r.field == "description" and r.snippet:

@@ -33,6 +33,33 @@ def _best(qwords: list, words: set) -> dict:
     return out
 
 
+def _source_map(db, doc_found: dict) -> dict:
+    """For each matched object, the original file of every document whose words matched."""
+    import hashlib
+    from uuid import UUID
+    from sqlalchemy import select
+    from app.models.ocr_job import OcrJob
+
+    wanted = {k: (f.get("attachments") or set()) for k, f in doc_found.items() if f.get("attachments")}
+    ids = []
+    for k in wanted:
+        try:
+            ids.append(UUID(k))
+        except ValueError:
+            pass
+    if not ids:
+        return {}
+    jobs = db.scalars(select(OcrJob).where(OcrJob.object_id.in_(ids), OcrJob.status == "done")).all()
+    out: dict = {}
+    for job in jobs:
+        att = hashlib.sha256(job.key.encode("utf-8")).hexdigest()[:32]
+        okey = str(job.object_id)
+        if att in wanted.get(okey, set()):
+            out.setdefault(okey, []).append({"object_id": okey, "key": job.key,
+                                             "filename": job.filename, "content_type": job.content_type})
+    return out
+
+
 def run_lookup(db: Session, *, tenant_key: str, query: str, language=None, mode=None, face=None,
                **_unused) -> dict:
     mode = mode or DEFAULT_MODE
@@ -78,10 +105,12 @@ def run_lookup(db: Session, *, tenant_key: str, query: str, language=None, mode=
         for w, q in f.get("words", {}).items():
             slot["words"][w] = max(slot["words"].get(w, 0), q)
         slot["fields"] |= set(f.get("fields", []))
+        slot.setdefault("attachments", set()).update(f.get("attachments", set()))
         if key not in hits:
             hits[key] = {"name": f.get("name") or "(unnamed)", "description": f.get("description", ""),
                          "revision": None, "marker": ""}
 
+    source_map = _source_map(db, doc_found)
     scored = []
     for key, h in hits.items():
         f = found.get(key, {"words": {}, "fields": set()})
@@ -100,6 +129,7 @@ def run_lookup(db: Session, *, tenant_key: str, query: str, language=None, mode=
             "marker": h["marker"],
             "matched": sorted(words.keys()),
             "fields": sorted(f["fields"]),
+            "sources": source_map.get(key, []) if "document" in f["fields"] else [],
         }))
     scored.sort(key=lambda t: (-t[0], t[1]["name"]))
     return {"hits": [row for _, row in scored]}

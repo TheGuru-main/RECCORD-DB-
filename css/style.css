@@ -492,3 +492,20 @@ body.screen-home .fab { bottom: 6.2rem; right: 1.1rem; }
 .home-actions-row .home-commit-btn { margin: 0; }
 .home-actions-row .wordbud-cta { margin: 0; width: auto; min-width: 150px; min-height: 52px; }
 
+/* === ADMIN DASHBOARD: segmented cards === */
+.adm-grid { display: grid; gap: 0.75rem; margin-top: 0.7rem; }
+.adm-card { border-radius: 16px; padding: 0.85rem 0.95rem; border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 6px 18px rgba(0,0,0,0.18); }
+.adm-card.tone-1 { background: linear-gradient(135deg, #3a2418 0%, #24160f 100%); }
+.adm-card.tone-2 { background: linear-gradient(135deg, #1f2d3a 0%, #142029 100%); }
+.adm-card.tone-3 { background: linear-gradient(135deg, #2c2a18 0%, #1b1a10 100%); }
+.adm-card.tone-4 { background: linear-gradient(135deg, #2a1d33 0%, #1b1222 100%); }
+.adm-card.tone-5 { background: linear-gradient(135deg, #1e2f24 0%, #132018 100%); }
+.adm-title { margin: 0 0 0.55rem; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.12em; color: #e0b07a; }
+.adm-body { display: grid; gap: 0.45rem; }
+.adm-note { margin: 0; font-size: 0.82rem; opacity: 0.8; }
+.adm-list { font-size: 0.9rem; }
+
+/* === LOOKUP SOURCES === */
+.lk-sources { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.6rem; }
+.lk-src { min-height: 36px; padding: 0 0.7rem; border-radius: 10px; border: 1px solid rgba(224,176,122,0.5); background: rgba(224,176,122,0.12); color: #e0b07a; font-size: 0.8rem; }
+
