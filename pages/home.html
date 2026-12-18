@@ -49,7 +49,7 @@
     <section class="home-block" id="sec-grid">
       <h4 class="home-label">Your grid</h4>
       <div class="grid-bar">
-        <select id="homeFaceQuick" class="home-face-select" aria-label="Home grid face"></select>
+        <span id="homeViewLabel" class="home-view-label"></span>
         <a class="home-grid-setup" href="/pages/grid.html">Setup</a>
       </div>
       <div class="grid-box"><canvas id="homeCanvas"></canvas></div>
@@ -175,7 +175,7 @@
   var canvas = document.getElementById("homeCanvas");
   var ctx = canvas.getContext("2d");
   var msg = document.getElementById("homeGridMsg");
-  var sel = document.getElementById("homeFaceQuick");
+  var label = document.getElementById("homeViewLabel");
   var meta = null, faces = { home: null }, presets = [];
   var current = { face: null, maps: null, cw: 36, ch: 18 };
 
@@ -314,32 +314,17 @@
   try {
     meta = await GridAPI.getMine();
     var data = await api("/grid/faces");
-    presets = data.presets || [];
     faces = data.faces || { home: null };
-    sel.innerHTML = "";
-    var full = document.createElement("option");
-    full.value = "full"; full.textContent = "Full grid";
-    sel.appendChild(full);
-    presets.forEach(function (p) {
-      var o = document.createElement("option");
-      o.value = p[0] + "x" + p[1]; o.textContent = p[0] + "×" + p[1];
-      sel.appendChild(o);
+    var vs = await api("/grid/views");
+    var match = (vs.views || []).find(function (v) {
+      return faces.home ? (v.face && v.face[0] === faces.home.face_cols && v.face[1] === faces.home.face_rows) : v.key === "full";
     });
-    sel.value = faces.home ? faces.home.face_cols + "x" + faces.home.face_rows : "full";
-    if (localStorage.getItem("reccord_account_type") === "worker") sel.disabled = true;
-    sel.onchange = async function () {
-      var v = sel.value;
-      var body = v === "full" ? {} : { face_cols: Number(v.split("x")[0]), face_rows: Number(v.split("x")[1]) };
-      try {
-        await api("/grid/faces/home", { method: "PUT", body: body });
-        faces.home = v === "full" ? null : { face_cols: body.face_cols, face_rows: body.face_rows };
-        draw();
-      } catch (e) { msg.textContent = e.message; }
-    };
+    var size = faces.home ? " \u00b7 " + faces.home.face_cols + " \u00d7 " + faces.home.face_rows : "";
+    label.textContent = (match ? match.label.split(" \u00b7 ")[0] : (faces.home ? "Custom" : "Full grid")) + size;
     draw();
   } catch (e) {
     msg.textContent = e.message;
-    sel.innerHTML = "<option>Unavailable</option>";
+    label.textContent = "View unavailable";
   }
 })();
   </script>

@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from fastapi import HTTPException
+from app.core.grid_to_scope import validate_target
+
 import logging
 import uuid
 
@@ -56,6 +59,10 @@ def create_object_endpoint(
     )
     try:
         record = create_object(db, data=data)
+        try:
+            record.grid_view = validate_target(principal.account_type, getattr(data, "grid_view", None))
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
         for _field, _value in _author_fields(principal).items():
             setattr(record, _field, _value)
         db.flush()

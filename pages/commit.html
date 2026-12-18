@@ -48,6 +48,10 @@
     <a class="back-link" href="/pages/home.html">← Back</a>
     <h2>New commit</h2>
 
+    <section class="cm-box" id="boxView">
+      <h4>Grid view</h4>
+      <select id="gridView" class="co-input"></select>
+    </section>
     <section class="cm-box" id="boxName">
       <h4>Object name</h4>
       <input id="objectName" placeholder="Title only" maxlength="255" />
@@ -107,6 +111,15 @@
     const nameLive = document.getElementById("nameLive");
     const ALLOWED = { B: 1, STRONG: 1, I: 1, EM: 1, U: 1, H3: 1, UL: 1, OL: 1, LI: 1, BR: 1, DIV: 1, P: 1, SPAN: 1 };
 
+    api("/grid/views").then(function (d) {
+      const sel = document.getElementById("gridView");
+      sel.innerHTML = "";
+      (d.views || []).forEach(function (v) {
+        const o = document.createElement("option");
+        o.value = v.key; o.textContent = v.label;
+        sel.appendChild(o);
+      });
+    }).catch(function () {});
     nameInput.addEventListener("input", function () { nameLive.textContent = nameInput.value.trim(); });
 
     function cleanHtml(html) {
@@ -172,7 +185,7 @@
       try {
         const obj = await api("/objects", {
           method: "POST",
-          body: { name: name, description: html || null }
+          body: { name: name, description: html || null, grid_view: document.getElementById("gridView").value || null }
         });
         if (plain) {
           try { await NarrationsAPI.create(obj.id, plain); } catch (e) {}

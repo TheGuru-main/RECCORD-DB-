@@ -8,5 +8,6 @@ class ObjectCreateRequest(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
     description: str | None = None
+    grid_view: str | None = None
 
     name: str = Field(min_length=1, max_length=255)

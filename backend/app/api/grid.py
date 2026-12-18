@@ -189,3 +189,9 @@ def reindex_lookup(
     db.commit()
     return {"reindexed": n}
 
+
+@router.get("/views")
+def grid_views(principal: AuthenticatedPrincipal = Depends(get_current_principal)):
+    from app.core.grid_to_scope import views_for
+    return {"views": views_for(principal.account_type)}
+
