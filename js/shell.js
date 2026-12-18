@@ -298,19 +298,47 @@ document.addEventListener("DOMContentLoaded", function () {
   });
 })();
 
-/* === HEADER LOGO: logo centred, hamburger at the left edge, no title, no header Wordbud === */
+/* === HEADER: one hamburger (left), one logo (centre), notifications (right). Built on every screen. === */
 (function () {
+  function buildHeader(h) {
+    h.innerHTML = "";
+    h.classList.add("app-header");
+
+    var menu = document.createElement("button");
+    menu.type = "button";
+    menu.className = "hdr-btn hdr-menu";
+    menu.setAttribute("aria-label", "Menu");
+    menu.innerHTML = '<i class="fa fa-bars"></i>';
+    menu.onclick = function () { if (typeof window.openDrawer === "function") window.openDrawer(); };
+
+    var logo = document.createElement("img");
+    logo.className = "hdr-logo";
+    logo.src = "/assets/icons/icon-192.png";
+    logo.alt = "RECCORD";
+
+    var bell = document.createElement("a");
+    bell.className = "hdr-btn hdr-bell";
+    bell.href = "/pages/notifications.html";
+    bell.setAttribute("aria-label", "Notifications");
+    bell.innerHTML = '<i class="fa fa-bell"></i>';
+    var badge = document.createElement("span");
+    badge.className = "hdr-badge";
+    badge.hidden = true;
+    bell.appendChild(badge);
+
+    h.append(menu, logo, bell);
+
+    if (typeof window.api === "function" && localStorage.getItem("reccord_token")) {
+      window.api("/notifications/unread-count").then(function (d) {
+        var n = (d && (d.count || d.unread || d.unread_count)) || 0;
+        if (n > 0) {
+          badge.textContent = n > 99 ? "99+" : String(n);
+          badge.hidden = false;
+        }
+      }).catch(function () {});
+    }
+  }
   document.addEventListener("DOMContentLoaded", function () {
-    document.querySelectorAll(".app-header").forEach(function (h) {
-      h.querySelectorAll(".title, .hdr-wordbud, .user-label").forEach(function (el) { el.remove(); });
-      if (!h.querySelector(".hdr-logo")) {
-        var img = document.createElement("img");
-        img.className = "hdr-logo";
-        img.src = "/assets/icons/icon-192.png";
-        img.alt = "RECCORD";
-        h.insertBefore(img, h.firstChild);
-      }
-    });
+    document.querySelectorAll(".app-header").forEach(buildHeader);
   });
 })();
-

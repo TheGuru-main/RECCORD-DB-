@@ -509,3 +509,16 @@ body.screen-home .fab { bottom: 6.2rem; right: 1.1rem; }
 .lk-sources { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.6rem; }
 .lk-src { min-height: 36px; padding: 0 0.7rem; border-radius: 10px; border: 1px solid rgba(224,176,122,0.5); background: rgba(224,176,122,0.12); color: #e0b07a; font-size: 0.8rem; }
 
+/* === HEADER (distinct, one logo, three controls) === */
+.app-header { position: fixed; top: 0; left: 0; right: 0; height: 52px; z-index: 200; display: flex; align-items: center; justify-content: space-between; padding: 0 0.6rem; background: linear-gradient(90deg, #2a1a10 0%, #4a2e1a 50%, #2a1a10 100%); border-bottom: 2px solid #e0b07a; box-shadow: 0 4px 14px rgba(0,0,0,0.35); max-width: 480px; margin: 0 auto; }
+.app-header .hdr-logo { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 34px; height: 34px; border-radius: 10px; object-fit: cover; pointer-events: none; }
+.app-header .hdr-btn { position: relative; width: 40px; height: 40px; border-radius: 12px; border: 1px solid rgba(224,176,122,0.4); background: rgba(255,255,255,0.06); color: #f4efe6; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; font-size: 1rem; }
+.app-header .hdr-badge { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: #e0b07a; color: #0a0c0f; font-size: 0.68rem; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+.app-header .hdr-badge[hidden] { display: none; }
+
+/* === HOME ACTION BUTTONS: fit inside their boxes, no underline === */
+.home-actions-row { grid-template-columns: 1fr 1fr !important; }
+.home-commit-btn, .wordbud-cta { text-decoration: none !important; font-size: 0.9rem; line-height: 1.2; min-height: 56px; min-width: 0; width: 100%; padding: 0 0.5rem; text-align: center; display: flex; align-items: center; justify-content: center; gap: 0.4rem; box-sizing: border-box; }
+.home-commit-btn i, .wordbud-cta i { flex: 0 0 auto; }
+.wordbud-cta small { display: none; }
+
