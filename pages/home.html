@@ -37,9 +37,18 @@
 
     <details id="adminDash" class="admin-dash" hidden>
       <summary>Organisation dashboard</summary>
-      <p id="adminOrgLine" class="admin-line"></p>
-      <p class="admin-line">Credential: <span id="adminCred"></span></p>
       <p class="err" id="adminError"></p>
+
+      <h4>Overview</h4>
+      <div id="adminOverview" class="admin-list"></div>
+
+      <h4>Organisation details</h4>
+      <div class="admin-form" id="adminDetails"></div>
+
+      <h4>Worker credential</h4>
+      <p class="admin-line">Workers sign up with this credential. Rotating it stops the old one working.</p>
+      <div class="admin-add"><button type="button" class="btn ghost" id="rotateCred">Rotate credential</button></div>
+      <div id="credBox" class="admin-cred" hidden></div>
 
       <h4>Roles</h4>
       <div id="adminRoles" class="admin-list"></div>
@@ -57,6 +66,12 @@
 
       <h4>Organisation commits</h4>
       <div id="adminCommits" class="admin-list"></div>
+
+      <h4>Modules</h4>
+      <div class="admin-list">
+        <span>Registry, personnel, workflow, projects, meetings, voting, reports, administration, finance records, correspondence and inventory: coming.</span>
+        <span>Audit view and two-step approval: coming with the consent and audit log.</span>
+      </div>
     </details>
 
     <section class="home-block" id="sec-grid">
@@ -107,10 +122,6 @@
   if (!org.id) return;
   box.hidden = false;
   var errBox = document.getElementById("adminError");
-  document.getElementById("adminOrgLine").textContent =
-    (org.display_name || org.business_name || "") + (org.phone ? " · " + org.phone : "");
-  document.getElementById("adminCred").textContent =
-    localStorage.getItem("reccord_worker_credential") || "(shown once at signup)";
 
   function fail(e) { errBox.textContent = e.message; }
   function mk(tag, cls, text) {
@@ -126,6 +137,66 @@
     return b;
   }
   function row() { return mk("div", "admin-row"); }
+  function showCredential(text, note) {
+    var box2 = document.getElementById("credBox");
+    box2.hidden = false;
+    box2.innerHTML = "";
+    box2.appendChild(mk("p", "admin-line", note));
+    box2.appendChild(mk("code", "admin-code", text));
+    localStorage.setItem("reccord_worker_credential", text);
+  }
+
+  async function loadOverview() {
+    var list = document.getElementById("adminOverview");
+    list.innerHTML = "";
+    try {
+      var o = await api("/org-admin/" + org.id + "/overview");
+      list.appendChild(mk("span", null, "Workers approved: " + o.workers.approved + " · pending: " + o.workers.pending + " · removed: " + o.workers.removed));
+      list.appendChild(mk("span", null, "Roles: " + o.roles + " · Departments: " + o.departments + " · Commits: " + o.commits));
+    } catch (e) { fail(e); }
+  }
+
+  var fields = [
+    ["business_name", "Business name"], ["display_name", "Display name"], ["phone", "Phone"],
+    ["state", "State"], ["lga", "LGA"], ["address", "Address"], ["email", "Email"], ["org_type", "Organisation type"]
+  ];
+  async function loadDetails() {
+    var form = document.getElementById("adminDetails");
+    form.innerHTML = "";
+    try {
+      var d = await api("/org-admin/" + org.id + "/details");
+      var inputs = {};
+      fields.forEach(function (f) {
+        var lab = mk("label", "admin-field", f[1]);
+        var inp = document.createElement("input");
+        inp.value = d[f[0]] || "";
+        inputs[f[0]] = inp;
+        lab.appendChild(inp);
+        form.appendChild(lab);
+      });
+      var save = button("Save details", "btn primary", async function () {
+        var body = {};
+        fields.forEach(function (f) { body[f[0]] = inputs[f[0]].value; });
+        try {
+          var res = await api("/org-admin/" + org.id + "/details", { method: "PATCH", body: body });
+          if (res.credential) showCredential(res.credential, "Your display name or phone changed, so the credential was reissued. Copy it now; it is shown once.");
+          localStorage.setItem("reccord_organisation", JSON.stringify(Object.assign({}, org, body)));
+          org = JSON.parse(localStorage.getItem("reccord_organisation"));
+          document.getElementById("adminOrgLine") && (document.getElementById("adminOrgLine").textContent = "");
+          loadOverview();
+        } catch (e) { fail(e); }
+      });
+      form.appendChild(save);
+    } catch (e) { fail(e); }
+  }
+
+  document.getElementById("rotateCred").onclick = async function () {
+    if (!confirm("Rotate the worker credential? The current one will stop working.")) return;
+    try {
+      var res = await api("/org-admin/" + org.id + "/credential/rotate", { method: "POST" });
+      showCredential(res.credential, "New credential. Copy it now; it is shown once.");
+    } catch (e) { fail(e); }
+  };
 
   async function loadRoles() {
     var list = document.getElementById("adminRoles");
@@ -170,6 +241,7 @@
     try {
       await api("/workers/" + kind, { method: "POST", body: { organisation_id: org.id, worker_id: workerId } });
       loadWorkers();
+      loadOverview();
     } catch (e) { fail(e); }
   }
 
@@ -215,6 +287,7 @@
     try {
       await api("/workers/" + workerId, { method: "DELETE" });
       loadWorkers();
+      loadOverview();
     } catch (e) { fail(e); }
   }
 
@@ -272,6 +345,8 @@
     } catch (e) { fail(e); }
   }
 
+  loadOverview();
+  loadDetails();
   loadRoles();
   loadDepts();
   loadWorkers();

@@ -477,3 +477,10 @@ body.screen-home .fab { bottom: 6.2rem; right: 1.1rem; }
 .admin-detail { font-size: 0.88rem; opacity: 0.9; }
 .admin-row .btn.danger { background: #7f1d1d; color: #fecaca; border: 0; }
 
+/* === ADMIN DASHBOARD: details form and credential === */
+.admin-form { display: grid; gap: 0.5rem; }
+.admin-field { display: grid; gap: 0.2rem; font-size: 0.82rem; }
+.admin-field input { min-height: 40px; border-radius: 10px; padding: 0 0.6rem; border: 1px solid rgba(255,255,255,0.14); background: #0f0c09; color: #f4efe6; }
+.admin-cred { display: grid; gap: 0.4rem; padding: 0.7rem; border-radius: 12px; background: rgba(224,176,122,0.12); }
+.admin-code { word-break: break-all; font-size: 0.85rem; }
+

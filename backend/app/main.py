@@ -22,6 +22,7 @@ from app.api.forms import router as forms_router
 from app.api.notifications import router as notifications_router
 from app.api.sessions import router as sessions_router
 from app.api.worker_tools import router as worker_tools_router
+from app.api.org_admin import router as org_admin_router
 from app.core.schema import initialize_schema
 from app.core.config import settings
 
@@ -68,6 +69,7 @@ app.include_router(forms_router)
 app.include_router(notifications_router)
 app.include_router(sessions_router)
 app.include_router(worker_tools_router)
+app.include_router(org_admin_router)
 
 
 @app.get("/health")
