@@ -42,44 +42,6 @@ def index_commit(db: Session, principal, record, data) -> None:
         log.exception("word index skipped for one commit")
 
 
-def word_hits(db: Session, instance_id, query: str) -> list[dict]:
-    """Records whose name or description contains the query's words, ranked by how many words match."""
-    qwords = words_of(query)
-    if not qwords:
-        return []
-    clauses = []
-    for w in qwords:
-        clauses.append(GridWord.word == w)
-        if len(w) >= 3:
-            clauses.append(GridWord.word.like(w + "%"))
-    rows = db.scalars(select(GridWord).where(GridWord.instance_id == instance_id, or_(*clauses))).all()
-    by_obj: dict = {}
-    for r in rows:
-        h = by_obj.setdefault(r.object_id, {"matched": set(), "fields": set(), "name": "", "description": ""})
-        for w in qwords:
-            if r.word == w or (len(w) >= 3 and r.word.startswith(w)):
-                h["matched"].add(w)
-        h["fields"].add(r.field)
-        if r.field == "name" and r.snippet:
-            h["name"] = r.snippet
-        if r.field == "description" and r.snippet:
-            h["description"] = r.snippet
-    out = []
-    for oid, h in by_obj.items():
-        cover = len(h["matched"]) / len(qwords)
-        out.append({
-            "kind": "word",
-            "object_id": str(oid),
-            "name": h["name"] or "(unnamed)",
-            "description": h["description"],
-            "matched": sorted(h["matched"]),
-            "fields": sorted(h["fields"]),
-            "score": round(cover, 4),
-        })
-    out.sort(key=lambda x: (-x["score"], x["name"]))
-    return out
-
-
 def index_document(db: Session, instance_id, object_id, text: str, attachment: str = "") -> int:
     """Index one attachment's words. Replaces only that attachment's earlier words on the object."""
     db.execute(delete(GridWord).where(GridWord.instance_id == instance_id, GridWord.object_id == object_id,

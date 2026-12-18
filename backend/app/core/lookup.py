@@ -74,17 +74,3 @@ def fuzzy_cells(query: str, language: str | None) -> list[tuple[int, int]]:
     cols = sorted({(c + k) % GRID_COLS for k in range(-1, NUM_SPLITS)})
     return [(row, col) for col in cols for row in range(1, GRID_ROWS + 1)]
 
-
-def crawl_order(name: str, language: str | None, rings: int = 0) -> list[tuple[int, int]]:
-    """Cells to check, nearest first: the exact cells, then the same cells shifted up and down by one row per ring."""
-    base = exact_cells(name, language)
-    seen: set[tuple[int, int]] = set()
-    ordered: list[tuple[int, int]] = []
-    for ring in range(rings + 1):
-        for shift in ([0] if ring == 0 else [ring, -ring]):
-            for row, col in base:
-                cell = ((row - 1 + shift) % GRID_ROWS + 1, col)
-                if cell not in seen:
-                    seen.add(cell)
-                    ordered.append(cell)
-    return ordered

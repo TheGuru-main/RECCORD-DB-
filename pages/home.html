@@ -196,13 +196,6 @@
     rowRuns.forEach(function (r, i) { for (var x = r[0]; x < r[1]; x++) rowToFace[x] = i + 1; });
     return { colRuns: colRuns, rowRuns: rowRuns, colToFace: colToFace, rowToFace: rowToFace };
   }
-  function filledCells() {
-    return Object.keys(meta.cells || {}).map(function (k) {
-      var idx = Number(k);
-      return { row: Math.floor(idx / meta.cols) + 1, col: idx % meta.cols };
-    });
-  }
-
   function draw() {
     var face = faces.home;
     var cols = meta.cols, rows = meta.rows;
