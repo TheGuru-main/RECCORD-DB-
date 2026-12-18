@@ -132,8 +132,6 @@ def grid_lookup(
     mode: str = "exact",
     language: str | None = None,
     face: str | None = None,
-    rings: int = 0,
-    full: bool = False,
     principal: AuthenticatedPrincipal = Depends(get_current_principal),
     db: Session = Depends(get_db),
 ):
@@ -142,8 +140,6 @@ def grid_lookup(
         raise HTTPException(status_code=400, detail="query must be 1 to 120 characters")
     if mode not in MODES:
         raise HTTPException(status_code=400, detail="mode must be exact, prefix or fuzzy")
-    if rings < 0 or rings > 2:
-        raise HTTPException(status_code=400, detail="rings must be 0 to 2")
     face_pair = None
     if face:
         try:
@@ -162,8 +158,6 @@ def grid_lookup(
         language=language,
         mode=mode,
         face=face_pair,
-        rings=rings,
-        full=full,
     )
 
 
