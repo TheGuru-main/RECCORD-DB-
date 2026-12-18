@@ -47,7 +47,7 @@
       const kind = localStorage.getItem("reccord_account_type") || "";
       renderDrawerFor(kind);
       document.getElementById("headerName").textContent = getDisplayName();
-      const isOrg = kind === "organisation";
+      const isOrg = kind === "organisation" || kind === "worker";
       const TOGGLES = isOrg
         ? [["chron", "Chronology"], ["workers", "Workers"], ["type", "Commit type"]]
         : [["diary", "Diary"], ["journal", "Journal"], ["full", "Full grid"], ["schedule", "Schedules"]];
