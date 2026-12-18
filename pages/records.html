@@ -102,6 +102,15 @@
         const desc = document.createElement("div");
         desc.className = "rc-desc clamp";
         if (it.description) desc.innerHTML = RICH.clean(it.description);
+        const open = document.createElement("button");
+        open.type = "button";
+        open.className = "rc-more";
+        open.innerHTML = '<i class="fa fa-folder-open"></i> Open';
+        open.onclick = function () {
+          sessionStorage.setItem("detail_object_id", it.id);
+          sessionStorage.setItem("detail_placement", JSON.stringify({ object_id: it.id, object_name: it.name || "" }));
+          window.location.href = "/pages/commit-detail.html";
+        };
         div.append(name, meta);
         if (it.description) {
           div.appendChild(desc);
