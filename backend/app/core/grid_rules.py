@@ -50,7 +50,7 @@ def decide_write(
 
 
 NAME_MAX = 255
-DESCRIPTION_MAX = 2000
+DESCRIPTION_MAX = 60000  # stored HTML; the editor enforces 6000 words
 
 
 def validate_entry(object_name: str | None, description: str | None) -> None:

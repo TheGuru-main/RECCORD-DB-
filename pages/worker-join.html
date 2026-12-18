@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Worker signup — RECCORD DB</title>
+  <title>Worker signup · RECCORD DB</title>
   <link rel="stylesheet" href="/css/style.css" />
 <script src="/js/shell.js"></script>
 </head>
@@ -64,7 +64,7 @@
           : '<option value="">No departments set. Ask your admin.</option>';
         roleSelect.innerHTML = roles.length
           ? roles.map(function (r) { return '<option value="' + r.name + '">' + r.name + "</option>"; }).join("")
-          : '<option value="">No roles — ask admin to create roles</option>';
+          : '<option value="">No roles · ask admin to create roles</option>';
         document.getElementById("step1").style.display = "none";
         document.getElementById("step2").style.display = "block";
       } catch (e) {

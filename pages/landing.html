@@ -4,193 +4,99 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>RECCORD DB</title>
-  <link rel="stylesheet" href="/css/style.css" />
   <link rel="manifest" href="/manifest.webmanifest" />
-  <meta name="theme-color" content="#0a0c0f" />
   <link rel="apple-touch-icon" href="/assets/icons/icon-192.png" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-title" content="RECCORD" />
-  <script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js");</script>
-  <script src="/js/shell.js"></script>
   <style>
-    :root {
-      --bg: #3a2e24;
-      --ink: #f4efe6;
-      --muted: #cbc4b8;
-      --line: rgba(255,255,255,0.14);
-      --accent: #e0b07a;
-      --serif: "Times New Roman", Tinos, Times, serif;
-      --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
-    }
-    html, body { background: var(--bg); color: var(--ink); margin: 0; }
-    body { font-family: var(--serif); }
-
-    .lp { max-width: 960px; margin: 0 auto; padding: 0 1.1rem 3rem; }
-    section { padding: 3rem 0; border-bottom: 1px solid var(--line); }
-
-    h1 { font-family: var(--serif); font-weight: 700; font-size: clamp(2.2rem, 7vw, 3.6rem); line-height: 1.08; margin: 0.4rem 0 1rem; letter-spacing: -0.01em; }
-    h2 { font-family: var(--serif); font-weight: 700; font-size: clamp(1.6rem, 5vw, 2.2rem); line-height: 1.15; margin: 0 0 0.6rem; }
-    h3 { font-family: var(--serif); font-weight: 700; font-size: 1.45rem; line-height: 1.2; margin: 0 0 0.5rem; }
-    h4 { font-family: var(--mono); font-weight: 600; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.14em; color: var(--accent); margin: 0 0 0.6rem; }
-    p { font-family: var(--serif); font-style: italic; font-size: 1.2rem; line-height: 1.6; color: var(--muted); margin: 0 0 0.8rem; }
-
-    .bg-records { background-color: #0e1217; background-image: var(--bg-image, linear-gradient(rgba(224,176,122,0.10) 1px, transparent 1px), linear-gradient(90deg, rgba(224,176,122,0.10) 1px, transparent 1px)); background-size: 28px 28px; }
-    .bg-ballot { background: radial-gradient(circle at 85% 15%, rgba(52,211,153,0.22), transparent 45%), repeating-radial-gradient(circle at 0 100%, rgba(255,255,255,0.06) 0 2px, transparent 2px 22px), #0b1512; }
-    .bg-registry { background: repeating-linear-gradient(0deg, rgba(255,255,255,0.05) 0 1px, transparent 1px 34px), #0f1119; }
-    .bg-org { background: radial-gradient(rgba(34,211,238,0.22) 1.2px, transparent 1.2px) 0 0 / 22px 22px, #0a1116; }
-    .bg-ai { background: repeating-linear-gradient(135deg, rgba(167,139,250,0.14) 0 2px, transparent 2px 18px), radial-gradient(circle at 10% 90%, rgba(167,139,250,0.25), transparent 50%), #0e0b17; }
-    .hero { background: linear-gradient(180deg, rgba(10,12,15,0.25), var(--bg) 92%), #0e1217; background-image: linear-gradient(rgba(224,176,122,0.10) 1px, transparent 1px), linear-gradient(90deg, rgba(224,176,122,0.10) 1px, transparent 1px); background-size: 28px 28px; border-radius: 0 0 24px 24px; padding-left: 1.1rem; padding-right: 1.1rem; }
-
-    .face { min-height: 280px; padding: 1.6rem 1.5rem; border-radius: 20px; border: 1px solid var(--line); box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; }
-    .face p { font-size: 1.12rem; }
-    .org-face { min-height: 220px; padding: 1.4rem 1.3rem; border-radius: 18px; border: 1px solid var(--line); background: rgba(255,255,255,0.04); text-decoration: none; color: inherit; display: flex; flex-direction: column; justify-content: space-between; box-sizing: border-box; }
-    .org-face p { font-size: 1.05rem; }
-
-    .car { position: relative; }
-    .car-track { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 1rem; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
-    .car-track::-webkit-scrollbar { display: none; }
-    .car-slide { flex: 0 0 88%; scroll-snap-align: start; }
-    @media (min-width: 720px) { .car-slide { flex-basis: 46%; } }
-    .car-controls { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-top: 1.2rem; }
-    .car-btn { min-width: 60px; min-height: 60px; font-family: var(--mono); font-size: 1.4rem; border-radius: 14px; background: transparent; color: var(--ink); border: 1px solid var(--line); cursor: pointer; }
-    .car-dots { display: flex; gap: 0.5rem; }
-    .car-dot { width: 14px; height: 14px; border-radius: 50%; background: var(--line); border: 0; padding: 0; cursor: pointer; }
-    .car-dot.on { background: var(--accent); }
-
-    .cta-row { display: flex; flex-direction: column; gap: 0.8rem; margin-top: 1.4rem; }
-    .btn { display: flex; align-items: center; justify-content: center; min-height: 60px; padding: 0 1.4rem; border-radius: 14px; font-family: var(--mono); font-size: 1.08rem; font-weight: 700; text-decoration: none; text-align: center; box-sizing: border-box; border: 1px solid var(--line); color: var(--ink); background: rgba(255,255,255,0.06); }
-    .btn.primary { background: var(--accent); color: #0a0c0f; border-color: var(--accent); }
-    .btn.clay { background: transparent; }
-    .btn.ghost { background: transparent; }
-    @media (min-width: 620px) { .cta-row { flex-direction: row; flex-wrap: wrap; } .cta-row .btn { flex: 1 1 auto; } }
-
-    .footer-note { font-family: var(--mono); font-size: 0.82rem; color: var(--muted); line-height: 1.6; padding-top: 2rem; }
+    :root { --bg: #f7f4ee; --ink: #1b1a17; --muted: #5b564d; --accent: #8a5a2b; --line: #ddd5c6; --card: #ffffff; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; background: var(--bg); color: var(--ink); }
+    body { font-family: ui-monospace, Menlo, Consolas, "Courier New", monospace; font-style: italic; line-height: 1.6; }
+    .wrap { max-width: 720px; margin: 0 auto; padding: 0 1.25rem; }
+    .hero { padding: 3.5rem 0 2.5rem; border-bottom: 1px solid var(--line); }
+    .eyebrow { font-size: 0.8rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); margin: 0 0 0.6rem; }
+    h1 { font-size: clamp(1.9rem, 6vw, 2.8rem); line-height: 1.15; margin: 0 0 1rem; font-weight: 700; }
+    .lede { font-size: 1.05rem; color: var(--muted); margin: 0 0 1.6rem; }
+    .actions { display: grid; gap: 0.6rem; }
+    .btn { display: flex; align-items: center; justify-content: center; min-height: 56px; padding: 0 1.2rem; border-radius: 12px; border: 1px solid var(--ink); background: transparent; color: var(--ink); text-decoration: none; font: inherit; font-style: italic; font-size: 1rem; cursor: pointer; }
+    .btn.primary { background: var(--ink); color: var(--bg); }
+    .btn[hidden] { display: none; }
+    section { padding: 2.4rem 0; border-bottom: 1px solid var(--line); }
+    section:last-of-type { border-bottom: 0; }
+    h2 { font-size: 1.35rem; margin: 0 0 0.4rem; }
+    .intro { color: var(--muted); margin: 0 0 1.2rem; }
+    .cards { display: grid; gap: 0.75rem; grid-template-columns: 1fr; }
+    @media (min-width: 560px) { .cards { grid-template-columns: 1fr 1fr; } }
+    .card { display: block; padding: 1.1rem 1.2rem; border-radius: 14px; background: var(--card); border: 1px solid var(--line); color: var(--ink); text-decoration: none; }
+    .card h3 { font-size: 1rem; margin: 0 0 0.25rem; }
+    .card p { margin: 0; font-size: 0.9rem; color: var(--muted); }
+    .card .tag { font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent); margin: 0 0 0.35rem; display: block; }
+    footer { padding: 2rem 0 3rem; font-size: 0.8rem; color: var(--muted); }
+    footer p { margin: 0 0 0.6rem; }
   </style>
 </head>
 <body>
-  <main class="lp">
-    <section class="hero" style="border-bottom:none;">
-      <img src="/assets/logo.svg" alt="RECCORD DB" width="260" style="display:block;max-width:100%;height:auto;margin-bottom:1rem;" />
-      <h4>RECCORD DB · Records you can trust</h4>
-      <h1 style="font-family:'Times New Roman',Tinos,Times,serif;font-weight:700;font-size:clamp(2.2rem,7vw,3.6rem);line-height:1.08;color:#f4efe6;margin:0.4rem 0 1rem;letter-spacing:-0.01em;">Records, polls, and elections that stay trustworthy.</h1>
-      <p style="font-family:'Times New Roman',Tinos,Times,serif;font-style:italic;font-size:1.2rem;line-height:1.6;color:#cbc4b8;margin:0 0 0.8rem;">Every record keeps its place with a full history of changes. Run polls, surveys, elections and daily operations on one platform, with a grid you can read at a glance.</p>
-      <div class="cta-row">
+  <header class="hero">
+    <div class="wrap">
+      <p class="eyebrow">RECCORD DB</p>
+      <h1>Connected records and workspaces</h1>
+      <p class="lede">A platform for managing customers, people, institutions and personal records, with organised digital records and reliable access to the information you need.</p>
+      <div class="actions">
         <a class="btn primary" href="/pages/register-regular.html" data-account="regular">Sign up as Regular User</a>
         <a class="btn primary" href="/pages/register-org.html" data-account="organisation">Sign up as Organisation</a>
-        <a class="btn primary" href="/pages/worker-join.html" data-account="worker">Join as Worker</a>
+        <a class="btn" href="/pages/worker-join.html" data-account="worker">Join as Worker</a>
         <a class="btn" href="/pages/login.html">Log in</a>
       </div>
-    </section>
+    </div>
+  </header>
 
-    <section class="bg-records" style="border-radius:24px;padding:2rem 1.2rem;margin-top:1rem;border:1px solid var(--line);">
-      <h4>What you can do</h4>
-      <h2>Five things, one platform.</h2>
-      <div class="car" id="carSlides">
-        <div class="car-track">
-          <div class="car-slide"><div class="face bg-records"><div><h4>Polls and surveys</h4><h3>Ask, share, see who responded.</h3></div><p>Make a poll or survey, share one link, and see who responded. AI helps you draft the questions. You review before anything goes out.</p></div></div>
-          <div class="car-slide"><div class="face bg-ballot"><div><h4>Elections</h4><h3>Vote, verify, announce.</h3></div><p>Host an election, register voters, and give each voter a receipt they can download. Results stay hidden until voting closes and the countdown ends.</p></div></div>
-          <div class="car-slide"><div class="face bg-registry"><div><h4>Registry and attendance</h4><h3>Nothing silently overwritten.</h3></div><p>Keep an append-only record of members and sessions. Every change is kept, and the full history stays visible.</p></div></div>
-          <div class="car-slide"><div class="face bg-org"><div><h4>Organisations and workers</h4><h3>Who can see what, decided once.</h3></div><p>Approve workers, assign roles and departments, and control who can see and change what.</p></div></div>
-          <div class="car-slide"><div class="face bg-ai"><div><h4>Group updates with AI</h4><h3>Drafts you approve.</h3></div><p>For the groups you already run, AI drafts updates toward your goal: messages, images, polls and activities. You approve every item before it is posted.</p></div></div>
-        </div>
-        <div class="car-controls">
-          <button class="car-btn car-prev" aria-label="Previous">‹</button>
-          <div class="car-dots"></div>
-          <button class="car-btn car-next" aria-label="Next">›</button>
-        </div>
+  <main class="wrap">
+    <section>
+      <h2>What RECCORD does</h2>
+      <p class="intro">Five core tools, in one platform.</p>
+      <div class="cards">
+        <div class="card"><span class="tag">Polls and surveys</span><h3>Ask, share, and see who responded</h3><p>Create a poll or survey, share one link, and see results as people answer.</p></div>
+        <div class="card"><span class="tag">Elections</span><h3>Vote, verify, announce</h3><p>Host an election, register voters, and give each voter a receipt they can check.</p></div>
+        <div class="card"><span class="tag">Registry and attendance</span><h3>Nothing silently overwritten</h3><p>Keep an append-only registry. Every change is a new entry, linked to the one before.</p></div>
+        <div class="card"><span class="tag">Organisations and workers</span><h3>Who can see what, decided once</h3><p>Approve workers, assign roles and tools, and set access rules for each grid.</p></div>
+        <div class="card"><span class="tag">Lookup</span><h3>Find anything in your grid</h3><p>Search names, descriptions and document text in a single search.</p></div>
       </div>
     </section>
 
     <section>
-      <h4>Built for your kind of organisation</h4>
-      <h2>Pick the type closest to yours.</h2>
-      <p>Each type starts with its own roles, modules and dashboard.</p>
-      <div class="car" id="carOrgs">
-        <div class="car-track">
-          <div class="car-slide"><a class="org-face bg-org" href="/pages/register-org.html?type=school" data-account="organisation"><h4>School</h4><h3>Gradebooks and report cards</h3><p>Gradebooks, report cards, attendance and enrollment.</p></a></div>
-          <div class="car-slide"><a class="org-face bg-registry" href="/pages/register-org.html?type=records" data-account="organisation"><h4>Records office</h4><h3>Classified and retained</h3><p>Classified records, retention rules and a full audit trail.</p></a></div>
-          <div class="car-slide"><a class="org-face bg-ballot" href="/pages/register-org.html?type=association" data-account="organisation"><h4>Association</h4><h3>Members, polls, elections</h3><p>Membership registry, polls, surveys and elections.</p></a></div>
-          <div class="car-slide"><a class="org-face bg-org" href="/pages/register-org.html?type=merchant" data-account="organisation"><h4>Merchant or shop</h4><h3>Stock and daily sales</h3><p>Stock, staff roles and daily sales records.</p></a></div>
-          <div class="car-slide"><a class="org-face bg-ai" href="/pages/register-org.html?type=eatery" data-account="organisation"><h4>Eatery or restaurant</h4><h3>Orders and inventory</h3><p>Orders, kitchen tickets and inventory. Coming with the POS release.</p></a></div>
-          <div class="car-slide"><a class="org-face bg-records" href="/pages/register-org.html?type=filling_station" data-account="organisation"><h4>Filling station</h4><h3>Shifts and cash</h3><p>Shift records and cash reconciliation. Coming with the ledger release.</p></a></div>
-          <div class="car-slide"><a class="org-face bg-registry" href="/pages/register-org.html?type=hotel" data-account="organisation"><h4>Hotel</h4><h3>Guests and rooms</h3><p>Guest records and room logs. Coming after the guest data review.</p></a></div>
-          <div class="car-slide"><a class="org-face bg-records" href="/pages/register-org.html?type=other" data-account="organisation"><h4>Other</h4><h3>Start general</h3><p>Start with the general organisation setup.</p></a></div>
-        </div>
-        <div class="car-controls">
-          <button class="car-btn car-prev" aria-label="Previous">‹</button>
-          <div class="car-dots"></div>
-          <button class="car-btn car-next" aria-label="Next">›</button>
-        </div>
-      </div>
-    </section>
-
-    <section class="bg-ballot" style="border-radius:24px;padding:2rem 1.2rem;margin-top:1rem;border:1px solid var(--line);">
-      <h4>Vote or join an election</h4>
-      <h2>Start from the e-voting entry.</h2>
-      <p>Voters and election hosts begin at the e-voting entry page. Voters need a credential from their host.</p>
-      <div class="cta-row">
-        <a class="btn primary" href="/pages/e-voting/entry.html">Enter E-Voting</a>
+      <h2>Built for your kind of organisation</h2>
+      <p class="intro">Pick the type closest to yours. Each type starts with its own roles, modules and dashboard.</p>
+      <div class="cards">
+        <a class="card" href="/pages/register-org.html?type=school" data-account="organisation"><span class="tag">School</span><h3>Gradebooks and report cards</h3><p>Gradebooks, report cards, attendance and enrolment.</p></a>
+        <a class="card" href="/pages/register-org.html?type=records" data-account="organisation"><span class="tag">Records office</span><h3>Classified and retained</h3><p>Classified records, retention rules and a full audit trail.</p></a>
+        <a class="card" href="/pages/register-org.html?type=association" data-account="organisation"><span class="tag">Association</span><h3>Members and subscriptions</h3><p>Membership, dues, meetings and resolutions.</p></a>
+        <a class="card" href="/pages/register-org.html?type=merchant" data-account="organisation"><span class="tag">Merchant or shop</span><h3>Stock and sales</h3><p>Products, stock levels, sales and customer orders.</p></a>
+        <a class="card" href="/pages/register-org.html?type=eatery" data-account="organisation"><span class="tag">Eatery or restaurant</span><h3>Orders and inventory</h3><p>Menus, orders, stock and daily takings.</p></a>
+        <a class="card" href="/pages/register-org.html?type=filling_station" data-account="organisation"><span class="tag">Filling station</span><h3>Shifts and cash</h3><p>Fuel records, shift accounts and cash reconciliation.</p></a>
+        <a class="card" href="/pages/register-org.html?type=hotel" data-account="organisation"><span class="tag">Hotel</span><h3>Guests and rooms</h3><p>Reservations, guest records and room status.</p></a>
+        <a class="card" href="/pages/register-org.html?type=other" data-account="organisation"><span class="tag">Other</span><h3>Start general</h3><p>Begin with general modules and add more as you need them.</p></a>
       </div>
     </section>
 
     <section>
-      <h4>Install</h4>
-      <h2>Add RECCORD to your phone.</h2>
-      <p>Install RECCORD on your home screen for one-tap access, full screen, and a shell that loads even with a weak connection.</p>
-      <div class="cta-row">
-        <button class="btn primary" type="button" id="installBtn" hidden>Install RECCORD</button>
-      </div>
+      <h2>Start from the e-voting entry</h2>
+      <p class="intro">Voters and election hosts begin at the e-voting entry page. Voters need a credential from their host.</p>
+      <div class="actions"><a class="btn primary" href="/pages/e-voting/entry.html">Enter E-Voting</a></div>
     </section>
-    <p class="footer-note">RECCORD DB · Your phone number is your identity. Age limits apply: 16 to create a regular account, and 16 or 18 to vote depending on the election.</p>
+
+    <section>
+      <h2>Add RECCORD to your phone</h2>
+      <p class="intro">Install RECCORD on your home screen for one-tap access, full screen, and a shell that loads even with a weak connection.</p>
+      <div class="actions"><button class="btn primary" type="button" id="installBtn" hidden>Install RECCORD</button></div>
+    </section>
   </main>
 
+  <footer class="wrap">
+    <p>RECCORD DB. Your phone number is your identity. Age limits apply: 16 to create a regular account, and 16 or 18 to vote, depending on the election.</p>
+    <p>Powered by GuruInnovations 🌀</p>
+  </footer>
+
   <script>
-    function initCarousel(root) {
-      var track = root.querySelector(".car-track");
-      var slides = Array.prototype.slice.call(track.children);
-      var dotsBox = root.querySelector(".car-dots");
-      var prev = root.querySelector(".car-prev");
-      var next = root.querySelector(".car-next");
-      var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      var i = 0, timer = null, paused = false;
-
-      slides.forEach(function (_, n) {
-        var d = document.createElement("button");
-        d.className = "car-dot";
-        d.setAttribute("aria-label", "Slide " + (n + 1));
-        d.onclick = function () { go(n, true); };
-        dotsBox.appendChild(d);
-      });
-
-      function paint() {
-        Array.prototype.forEach.call(dotsBox.children, function (d, n) { d.classList.toggle("on", n === i); });
-      }
-      function go(n, user) {
-        i = (n + slides.length) % slides.length;
-        track.scrollTo({ left: slides[i].offsetLeft - track.offsetLeft, behavior: reduce ? "auto" : "smooth" });
-        paint();
-        if (user) restart();
-      }
-      function restart() {
-        clearInterval(timer);
-        if (!reduce && !paused) timer = setInterval(function () { go(i + 1, false); }, 6000);
-      }
-
-      prev.onclick = function () { go(i - 1, true); };
-      next.onclick = function () { go(i + 1, true); };
-      root.addEventListener("pointerenter", function () { paused = true; restart(); });
-      root.addEventListener("pointerleave", function () { paused = false; restart(); });
-      root.addEventListener("touchstart", function () { paused = true; restart(); }, { passive: true });
-      track.addEventListener("scroll", function () {
-        var step = slides[0].offsetWidth + 16;
-        var n = Math.round(track.scrollLeft / step);
-        if (n !== i && n >= 0 && n < slides.length) { i = n; paint(); }
-      }, { passive: true });
-
-      paint();
-      restart();
-    }
-    var deferredPrompt = null;
+    let deferredPrompt = null;
     window.addEventListener("beforeinstallprompt", function (e) {
       e.preventDefault();
       deferredPrompt = e;
@@ -199,349 +105,9 @@
     document.getElementById("installBtn").addEventListener("click", async function () {
       if (!deferredPrompt) return;
       deferredPrompt.prompt();
-      await deferredPrompt.userChoice;
       deferredPrompt = null;
       this.hidden = true;
     });
-    window.addEventListener("appinstalled", function () {
-      document.getElementById("installBtn").hidden = true;
-    });
-    var CARD_STYLES = [
-      ["#0d2b35", "radial-gradient(rgba(34,211,238,.25) 1px, transparent 1px) 0 0/16px 16px"],
-      ["#2a1f08", "repeating-linear-gradient(45deg, rgba(251,191,36,.16) 0 2px, transparent 2px 14px)"],
-      ["#1d1440", "repeating-radial-gradient(circle at 0 0, rgba(167,139,250,.18) 0 2px, transparent 2px 18px)"],
-      ["#0b2a20", "linear-gradient(rgba(52,211,153,.15) 1px, transparent 1px) 0 0/20px 20px, linear-gradient(90deg, rgba(52,211,153,.15) 1px, transparent 1px) 0 0/20px 20px"],
-      ["#2c1219", "repeating-linear-gradient(0deg, rgba(251,113,133,.16) 0 1px, transparent 1px 12px)"],
-      ["#0c2233", "repeating-linear-gradient(135deg, rgba(56,189,248,.16) 0 2px, transparent 2px 20px)"],
-      ["#2b1708", "radial-gradient(rgba(251,146,60,.28) 1.5px, transparent 1.5px) 0 0/18px 18px"],
-      ["#1b2409", "repeating-linear-gradient(90deg, rgba(163,230,53,.14) 0 1px, transparent 1px 10px)"],
-      ["#171a3a", "repeating-radial-gradient(circle at 100% 100%, rgba(129,140,248,.18) 0 2px, transparent 2px 16px)"],
-      ["#062b2b", "repeating-linear-gradient(60deg, rgba(45,212,191,.14) 0 2px, transparent 2px 16px)"],
-      ["#2a0f27", "radial-gradient(rgba(232,121,249,.22) 1px, transparent 1px) 0 0/14px 14px"],
-      ["#2a2508", "repeating-linear-gradient(-45deg, rgba(250,204,21,.14) 0 2px, transparent 2px 14px)"],
-      ["#161c24", "repeating-radial-gradient(circle at 0 50%, rgba(148,163,184,.16) 0 2px, transparent 2px 20px)"]
-    ];
-    document.querySelectorAll(".face, .org-face").forEach(function (el, i) {
-      var s = CARD_STYLES[i % CARD_STYLES.length];
-      el.style.background = s[1] + ", " + s[0];
-    });
-    document.querySelectorAll(".car").forEach(initCarousel);
   </script>
-
-<!-- RECCORD_LANDING_PLATFORM_REDESIGN_V1 -->
-<style id="reccord-platform-redesign">
-    body {
-        background: #edf0f3 !important;
-        color: #202936 !important;
-    }
-
-    .lp {
-        max-width: 1160px !important;
-        padding: 30px 24px 70px !important;
-    }
-
-    .hero {
-        padding-top: 38px !important;
-        padding-bottom: 48px !important;
-    }
-
-    .hero h1 {
-        max-width: 900px;
-        font-family: Arial, sans-serif !important;
-        font-size: clamp(2.2rem, 5vw, 4rem) !important;
-        line-height: 1.12 !important;
-        letter-spacing: -0.045em;
-        color: #172333 !important;
-    }
-
-    .hero h4 {
-        color: #526174 !important;
-        letter-spacing: 0.08em;
-    }
-
-    .hero p {
-        max-width: 760px;
-        color: #596777 !important;
-        font-size: 1.08rem;
-        line-height: 1.8;
-    }
-
-    .platform-section {
-        margin: 38px 0;
-        padding: clamp(22px, 4vw, 42px);
-        border: 1px solid #dce2e8;
-        border-radius: 22px;
-        background: #f8fafb;
-        box-shadow: 0 12px 36px rgba(25, 39, 55, 0.055);
-    }
-
-    .platform-section h2 {
-        margin: 0 0 12px;
-        color: #172333;
-        font-family: Arial, sans-serif;
-        font-size: clamp(1.55rem, 3vw, 2.2rem);
-        line-height: 1.25;
-    }
-
-    .platform-intro {
-        max-width: 780px;
-        margin: 0 0 28px;
-        color: #627083;
-        font-size: 1rem;
-        line-height: 1.75;
-    }
-
-    .platform-grid {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 18px;
-    }
-
-    .platform-card {
-        min-width: 0;
-        padding: 25px;
-        border: 1px solid #e0e5eb;
-        border-radius: 17px;
-        background: #ffffff;
-        box-shadow: 0 5px 18px rgba(25, 39, 55, 0.035);
-    }
-
-    .platform-card h3 {
-        margin: 0 0 12px;
-        color: #1c2b3c;
-        font-family: Arial, sans-serif;
-        font-size: 1.2rem;
-        line-height: 1.4;
-    }
-
-    .platform-card p {
-        margin: 0;
-        color: #647184;
-        font-size: 0.96rem;
-        line-height: 1.75;
-    }
-
-    .platform-label {
-        display: inline-block;
-        margin-bottom: 13px;
-        color: #64748b;
-        font-size: 0.72rem;
-        font-weight: 700;
-        letter-spacing: 0.11em;
-        text-transform: uppercase;
-    }
-
-    @media (max-width: 680px) {
-        .lp {
-            padding: 18px 15px 45px !important;
-        }
-
-        .hero {
-            padding-top: 25px !important;
-            padding-bottom: 30px !important;
-        }
-
-        .platform-section {
-            margin: 25px 0;
-            padding: 22px 17px;
-            border-radius: 17px;
-        }
-
-        .platform-grid {
-            grid-template-columns: 1fr;
-            gap: 13px;
-        }
-
-        .platform-card {
-            padding: 21px;
-        }
-    }
-</style>
-
-<script>
-(function () {
-    "use strict";
-
-    if (document.documentElement.dataset.reccordPlatformRedesign === "v1") {
-        return;
-    }
-
-    document.documentElement.dataset.reccordPlatformRedesign = "v1";
-
-    // Update the main landing-page identity.
-    const hero = document.querySelector(".hero");
-
-    if (hero) {
-        const brandLine = hero.querySelector("h4");
-        const heading = hero.querySelector("h1");
-        const description = hero.querySelector("p");
-
-        if (brandLine) {
-            brandLine.textContent = "RECCORD DB · CONNECTED RECORDS AND WORKSPACES";
-        }
-
-        if (heading) {
-            heading.textContent =
-                "Relationship, Business Operations and Accountability Platform.";
-        }
-
-        if (description) {
-            description.textContent =
-                "A connected platform for managing customer relationships, " +
-                "business operations, institutional accountability and everyday " +
-                "personal workspaces — with organised digital records and " +
-                "intelligent access to information.";
-        }
-    }
-
-    // Build reusable feature sections without replacing existing carousels.
-    function createSection(id, title, intro, cards) {
-        const section = document.createElement("section");
-        section.id = id;
-        section.className = "platform-section";
-
-        const heading = document.createElement("h2");
-        heading.textContent = title;
-
-        const paragraph = document.createElement("p");
-        paragraph.className = "platform-intro";
-        paragraph.textContent = intro;
-
-        const grid = document.createElement("div");
-        grid.className = "platform-grid";
-
-        cards.forEach(function (item) {
-            const card = document.createElement("article");
-            card.className = "platform-card";
-
-            const label = document.createElement("span");
-            label.className = "platform-label";
-            label.textContent = item.label || "WORKSPACE";
-
-            const cardHeading = document.createElement("h3");
-            cardHeading.textContent = item.title;
-
-            const cardText = document.createElement("p");
-            cardText.textContent = item.description;
-
-            card.append(label, cardHeading, cardText);
-            grid.appendChild(card);
-        });
-
-        section.append(heading, paragraph, grid);
-        return section;
-    }
-
-    const coreSection = createSection(
-        "reccord-core-platform",
-        "One platform. Four connected pillars.",
-        "RECCORD brings relationships, operational workflows, accountability " +
-        "and digital information into a unified working environment.",
-        [
-            {
-                label: "RELATIONSHIPS",
-                title: "Customer Relationships",
-                description:
-                    "Organise customer records, contacts, enquiries and business " +
-                    "relationships. Maintain a clearer history of interactions, " +
-                    "responsibilities and ongoing business relationships."
-            },
-            {
-                label: "OPERATIONS",
-                title: "Business Operations",
-                description:
-                    "Coordinate departmental workflows, worker permissions, " +
-                    "approval chains, inventory, procurement, commercial records " +
-                    "and management dashboards."
-            },
-            {
-                label: "ACCOUNTABILITY",
-                title: "Institutional Accountability",
-                description:
-                    "Support auditable commitments, financial and operational " +
-                    "records, approval histories, evidence attachments, project " +
-                    "accountability and management reporting."
-            },
-            {
-                label: "DIGITAL WORKSPACE",
-                title: "Cloud Access & Digital Assets",
-                description:
-                    "Build an organised digital workspace for documents, images, " +
-                    "voice notes and other records. Access authorised assets " +
-                    "across devices, with intelligent lookup, organisation, " +
-                    "placement and sharing."
-            }
-        ]
-    );
-
-    const personalSection = createSection(
-        "reccord-personal-workspaces",
-        "Your personal and everyday workspaces.",
-        "Beyond organisational operations, RECCORD is designed to support " +
-        "personal organisation, learning, planning and everyday productivity.",
-        [
-            {
-                label: "PERSONAL",
-                title: "Diaries & Journals",
-                description:
-                    "Keep personal diaries, journals, reflections and organised " +
-                    "records of important moments and experiences."
-            },
-            {
-                label: "LIFE MANAGEMENT",
-                title: "Personal Affairs Tracker",
-                description:
-                    "Keep track of personal responsibilities, important matters, " +
-                    "follow-ups and everyday affairs in one organised workspace."
-            },
-            {
-                label: "LEARNING",
-                title: "Assignments & Study",
-                description:
-                    "Organise assignments, study materials, learning activities " +
-                    "and academic responsibilities."
-            },
-            {
-                label: "PLANNING",
-                title: "Schedules & Activity Tracker",
-                description:
-                    "Plan schedules, track activities, manage tasks and keep " +
-                    "important dates and responsibilities visible."
-            },
-            {
-                label: "RECREATION",
-                title: "Fun, Trivia & Games",
-                description:
-                    "Make room for interactive trivia, games and recreational " +
-                    "experiences alongside everyday work."
-            },
-            {
-                label: "AI-ASSISTED PRODUCTIVITY",
-                title: "Intelligent Workspaces",
-                description:
-                    "Use AI-assisted experiences for writing, planning, " +
-                    "organising information, learning and everyday productivity."
-            }
-        ]
-    );
-
-    // Insert the new sections after the existing feature carousel.
-    // The original carousel and its JavaScript remain untouched.
-    const existingCarousel = document.querySelector("#carSlides");
-    const insertionPoint = existingCarousel
-        ? (existingCarousel.closest("section") || existingCarousel.parentElement)
-        : null;
-
-    if (insertionPoint && insertionPoint.parentNode) {
-        insertionPoint.insertAdjacentElement("afterend", coreSection);
-        coreSection.insertAdjacentElement("afterend", personalSection);
-    } else {
-        const container = document.querySelector(".lp") || document.body;
-        container.append(coreSection, personalSection);
-    }
-
-})();
-</script>
-
 </body>
 </html>

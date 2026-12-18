@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>New commit — RECCORD DB</title>
+  <title>New commit · RECCORD DB</title>
   <link rel="stylesheet" href="/css/style.css" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
   <script src="/js/shell.js"></script>
@@ -41,6 +41,7 @@
     .co-total { font-size: 1.1rem; font-weight: 700; margin: 0.5rem 0; }
     .co-summary { width: 100%; min-height: 7rem; border-radius: 12px; border: 1px solid rgba(255,255,255,0.14); background: #0f0c09; color: #f4efe6; padding: 0.6rem; box-sizing: border-box; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.9rem; }
     .co-hint { font-size: 0.85rem; opacity: 0.75; margin: 0.3rem 0; }
+    .cm-count { font-size: 0.8rem; opacity: 0.75; margin: 0.3rem 0 0; font-family: ui-monospace, Menlo, Consolas, monospace; font-style: italic; }
   </style>
 </head>
 <body>
@@ -61,6 +62,7 @@
     <section class="cm-box" id="boxDesc">
       <h4>Description</h4>
       <div id="description" class="rt-editor" contenteditable="true" role="textbox" aria-multiline="true" data-placeholder="Write the description"></div>
+      <p id="wordCount" class="cm-count">0 / 6000 words</p>
           </section>
 
     <section class="cm-box" id="boxMedia">
@@ -71,7 +73,7 @@
       <div id="mediaPreview" class="cm-preview"></div>
     </section>
 
-    <section class="cm-box" id="boxSummary">
+    <section class="cm-box" id="boxSummary" style="display:none;">
       <h4>Summary</h4>
       <textarea id="summaryField" class="co-summary" placeholder="Checkout summary appears here after you check out. You can edit it."></textarea>
     </section>
@@ -120,6 +122,14 @@
         sel.appendChild(o);
       });
     }).catch(function () {});
+    function countWords() {
+      const n = editor.innerText.trim().split(/\s+/).filter(Boolean).length;
+      const el = document.getElementById("wordCount");
+      el.textContent = n + " / 6000 words";
+      el.style.color = n > 6000 ? "#f87171" : "";
+    }
+    editor.addEventListener("input", countWords);
+    countWords();
     nameInput.addEventListener("input", function () { nameLive.textContent = nameInput.value.trim(); });
 
     function cleanHtml(html) {
@@ -184,6 +194,7 @@
       const btn = document.getElementById("submitBtn");
       err.textContent = "";
       if (!pendingObj && !name) { err.textContent = "Object name required"; return; }
+      if (editor.innerText.trim().split(/\s+/).filter(Boolean).length > 6000) { err.textContent = "Description is over 6000 words"; return; }
       btn.disabled = true;
       btn.textContent = "Committing…";
       const problems = [];
@@ -380,6 +391,7 @@
       const buyer = document.getElementById("coBuyer").value.trim();
       if (buyer) out.unshift("PURCHASER: " + buyer.toUpperCase());
       document.getElementById("summaryField").value = out.join("\n");
+      document.getElementById("boxSummary").style.display = "block";
     };
 
     document.getElementById("coAddSummary").onclick = function () { const r = addLine(); r.querySelector(".co-desc").focus(); };
@@ -388,6 +400,7 @@
       const p = document.getElementById("checkoutPanel");
       p.style.display = p.style.display === "none" ? "block" : "none";
       if (p.style.display === "block" && !lineBox.children.length) addLine();
+      if (p.style.display === "none") document.getElementById("boxSummary").style.display = "none";
     };
   </script>
   <script>
