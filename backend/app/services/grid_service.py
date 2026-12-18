@@ -74,7 +74,7 @@ def _ensure_instance(db: Session, *, kind: str, tenant_id: str, prefix: str, rul
             tenant_id=str(tenant_id),
             rows=GRID_ROWS,
             cols=GRID_COLS,
-            placement_version=3,
+            placement_version=3,  # legacy column, fixed; dropped with Alembic
             access_rule=rule or DEFAULT_ACCESS_RULE,
             access_locked=False,
             rule_changes=[],
@@ -84,7 +84,7 @@ def _ensure_instance(db: Session, *, kind: str, tenant_id: str, prefix: str, rul
     inst = db.execute(
         select(GridInstance).where(GridInstance.tenant_key == prefix).with_for_update()
     ).scalar_one()
-    if inst.cols != GRID_COLS or inst.placement_version != 3:
+    if inst.cols != GRID_COLS:
         raise RuntimeError("Grid was placed with an older layout; run the grid migration before writing.")
     return inst
 
@@ -259,7 +259,6 @@ def get_tenant_grid_meta(*, kind: TenantKind, tenant_id: str, session: Session |
             "tenant_id": tenant_id,
             "rows": inst.rows,
             "cols": inst.cols,
-            "placement_version": inst.placement_version,
             "access_rule": inst.access_rule,
             "access_locked": inst.access_locked,
             "rule_changes": inst.rule_changes,
