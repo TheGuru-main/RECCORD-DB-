@@ -261,27 +261,6 @@ document.addEventListener("DOMContentLoaded", function () {
   });
 })();
 
-/* === HEADER WORDBUD: the Wordbud button in every app header (disabled until built) === */
-(function () {
-  var OPEN = ["/", "/index.html", "/pages/landing.html", "/pages/register.html", "/pages/register-regular.html",
-    "/pages/register-org.html", "/pages/login.html", "/pages/worker-login.html", "/pages/worker-join.html",
-    "/pages/grid-setup.html", "/pages/org-credential.html", "/pages/form.html"];
-  document.addEventListener("DOMContentLoaded", function () {
-    var page = location.pathname;
-    if (OPEN.indexOf(page) !== -1 || page.indexOf("/pages/e-voting/") === 0) return;
-    document.querySelectorAll(".app-header").forEach(function (h) {
-      if (h.querySelector(".hdr-wordbud")) return;
-      var b = document.createElement("button");
-      b.type = "button";
-      b.className = "hdr-wordbud";
-      b.disabled = true;
-      b.title = "Wordbud opens in its own milestone";
-      b.innerHTML = '<i class="fa fa-file-lines"></i> Wordbud';
-      var anchor = h.querySelector(".user-label");
-      h.insertBefore(b, anchor || null);
-    });
-  });
-})();
 
 /* === SESSION PANEL: drawer footer shows whether the sign-in is kept === */
 (function () {
@@ -316,6 +295,22 @@ document.addEventListener("DOMContentLoaded", function () {
     drawer.appendChild(box);
     render(box);
     setInterval(function () { render(box); }, 30000);
+  });
+})();
+
+/* === HEADER LOGO: logo centred, hamburger at the left edge, no title, no header Wordbud === */
+(function () {
+  document.addEventListener("DOMContentLoaded", function () {
+    document.querySelectorAll(".app-header").forEach(function (h) {
+      h.querySelectorAll(".title, .hdr-wordbud, .user-label").forEach(function (el) { el.remove(); });
+      if (!h.querySelector(".hdr-logo")) {
+        var img = document.createElement("img");
+        img.className = "hdr-logo";
+        img.src = "/assets/icons/icon-192.png";
+        img.alt = "RECCORD";
+        h.insertBefore(img, h.firstChild);
+      }
+    });
   });
 })();
 
