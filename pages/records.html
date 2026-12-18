@@ -4,102 +4,175 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Records — RECCORD DB</title>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
   <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <script src="/js/shell.js"></script>
   <style>
-    .desc-box {
-      margin-top: 0.35rem; padding: 0.55rem 0.65rem; border-radius: 8px;
-      background: rgba(0,0,0,0.25); font-size: 0.85rem; white-space: pre-wrap;
-    }
+    .rc-toggles { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0.6rem 0 0.9rem; }
+    .rc-toggle { min-height: 40px; padding: 0 0.85rem; border-radius: 999px; border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.05); color: #f4efe6; font-size: 0.85rem; }
+    .rc-toggle.on { background: #e0b07a; color: #0a0c0f; border-color: #e0b07a; font-weight: 700; }
+    .rc-group { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.1em; color: #e0b07a; margin: 1rem 0 0.4rem; }
+    .rc-card { border-radius: 16px; padding: 0.8rem 0.9rem; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08); margin-bottom: 0.6rem; }
+    .rc-name { font-weight: 700; font-size: 1rem; margin: 0; word-break: break-word; }
+    .rc-meta { font-size: 0.78rem; opacity: 0.75; margin: 0.2rem 0 0.4rem; }
+    .rc-desc { line-height: 1.5; overflow: hidden; word-break: break-word; }
+    .rc-desc.clamp { max-height: 30em; }
+    .rc-desc h3 { margin: 0.4rem 0; font-size: 1.1rem; }
+    .rc-desc ul, .rc-desc ol { margin: 0.3rem 0 0.3rem 1.2rem; }
+    .rc-more { margin-top: 0.4rem; min-height: 36px; border-radius: 10px; padding: 0 0.8rem; border: 1px solid rgba(255,255,255,0.14); background: rgba(0,0,0,0.25); color: #f4efe6; font-size: 0.82rem; }
+    .rc-empty { opacity: 0.8; font-size: 0.9rem; padding: 0.6rem 0; }
+    .rc-count { font-size: 0.8rem; opacity: 0.75; margin: 0.2rem 0; }
   </style>
 </head>
 <body>
   <header class="app-header">
-    <button class="menu-btn" onclick="openDrawer()"><i class="fa fa-bars"></i></button>
+    <button class="menu-btn" onclick="openDrawer()" aria-label="Menu"><i class="fa fa-bars"></i></button>
     <span class="title">Records</span>
-    <span class="user-label" id="headerName"></span>
+    <span class="user-label" id="headerName">—</span>
   </header>
   <div class="drawer-overlay" id="drawerOverlay" onclick="closeDrawer()"></div>
-  <aside class="side-drawer" id="sideDrawer">
-    <a href="/pages/home.html">Workspace</a>
-    <a href="/pages/lookup.html">Lookup</a>
-    <a href="/pages/records.html" class="active">Records</a>
-    <a href="/pages/profile.html">Profile</a>
-    <span id="dashLink" hidden></span>
-    <a href="/pages/workers.html" id="workersLink" style="display:none;">Workers</a>
-    <a href="#" onclick="logout()" style="color:#fecaca;">Logout</a>
-  </aside>
+  <aside class="side-drawer" id="sideDrawer"></aside>
 
-  <div class="page with-chrome">
-    <p id="scopeNote" style="font-size:0.9rem;opacity:0.85;"></p>
-    <div id="list"><p style="opacity:0.8;">Loading…</p></div>
+  <main class="page with-chrome">
+    <p class="rc-count" id="count"></p>
+    <div class="rc-toggles" id="toggles" role="tablist"></div>
+    <div id="list"></div>
     <p class="err" id="error"></p>
-  </div>
-
-  <nav class="bottom-nav">
-    <a href="/pages/home.html"><i class="fa fa-home"></i>Home</a>
-    <a href="/pages/lookup.html"><i class="fa fa-search"></i>Lookup</a>
-    <a href="/pages/messages.html"><i class="fa fa-comments"></i>Messages</a>
-    <a href="/pages/records.html" class="active"><i class="fa fa-folder-open"></i>Records</a>
-    <a href="/pages/profile.html"><i class="fa fa-user"></i>Me</a>
-  </nav>
+  </main>
 
   <script src="/js/rich-text.js"></script>
   <script src="/js/api.js"></script>
-  <script src="/js/shell.js"></script>
   <script>
-    if (!requireAuth()) throw new Error("auth");
-    document.getElementById("headerName").textContent = getDisplayName();
-    const type = localStorage.getItem("reccord_account_type") || "";
-    if (type === "organisation") {
-      document.getElementById("dashLink").style.display = "block";
-      document.getElementById("workersLink").style.display = "block";
-    }
-    document.getElementById("scopeNote").textContent =
-      type === "organisation"
-        ? "Organisation tenant placements (your org grid)"
-        : type === "worker"
-        ? "Organisation tenant placements (worker scope)"
-        : "Your personal tenant placements";
+    if (requireAuth()) {
+      const kind = localStorage.getItem("reccord_account_type") || "";
+      renderDrawerFor(kind);
+      document.getElementById("headerName").textContent = getDisplayName();
+      const isOrg = kind === "organisation";
+      const TOGGLES = isOrg
+        ? [["chron", "Chronology"], ["workers", "Workers"], ["type", "Commit type"]]
+        : [["diary", "Diary"], ["journal", "Journal"], ["full", "Full grid"], ["schedule", "Schedules"]];
+      let active = TOGGLES[0][0];
+      let items = [];
+      const errBox = document.getElementById("error");
 
-    function escapeHtml(s) {
-      return String(s || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
-    }
-
-    async function load() {
-      const list = document.getElementById("list");
-      const err = document.getElementById("error");
-      try {
-        const meta = await GridAPI.getMine();
-        const placements = meta.placements || [];
-        if (!placements.length) {
-          list.innerHTML = '<div class="card"><p style="margin:0;opacity:0.85;">No records yet. Commit from Home.</p></div>';
-          return;
-        }
-        list.innerHTML = placements.map(function (p) {
-          const desc = p.description || "";
-          return (
-            '<div class="card" style="cursor:pointer;" onclick="openRec(\'' +
-            escapeHtml(p.object_id) + '\',\'' + escapeHtml(p.object_name) + '\')">' +
-            "<strong>" + escapeHtml(p.object_name) + "</strong>" +
-            (desc ? '<div class="desc-box">' + RICH.clean(desc) + "</div>" : "") +
-            '<p style="margin:0.35rem 0 0;font-size:0.8rem;opacity:0.75;">' +
-            (p.created_at ? new Date(p.created_at).toLocaleString() : "") +
-            "</p></div>"
-          );
-        }).join("");
-      } catch (e) {
-        list.innerHTML = "";
-        err.textContent = e.message;
+      function fmtDate(iso) {
+        return iso ? new Date(iso).toLocaleString() : "";
       }
-    }
+      function dayKey(iso) {
+        return iso ? new Date(iso).toLocaleDateString() : "Undated";
+      }
+      function viewLabel(v) {
+        return ({ diary: "Diary", journal: "Journal", full: "Full grid", org_core: "Organisation core",
+          org_registry: "Organisation register", schedule: "Schedule" })[v] || v || "Full grid";
+      }
 
-    function openRec(id, name) {
-      sessionStorage.setItem("detail_object_id", id);
-      sessionStorage.setItem("detail_placement", JSON.stringify({ object_id: id, object_name: name }));
-      window.location.href = "/pages/commit-detail.html";
+      function groupBy(list, keyFn) {
+        const out = new Map();
+        list.forEach(function (it) {
+          const k = keyFn(it);
+          if (!out.has(k)) out.set(k, []);
+          out.get(k).push(it);
+        });
+        return out;
+      }
+
+      function selectFor(toggle) {
+        const byNew = function (a, b) { return String(b.created_at || "").localeCompare(String(a.created_at || "")); };
+        if (toggle === "chron") return { groups: groupBy(items.slice().sort(byNew), dayKey) };
+        if (toggle === "workers") return { groups: groupBy(items.slice().sort(byNew), function (it) { return it.author_name || "Unknown committer"; }) };
+        if (toggle === "type") return { groups: groupBy(items.slice().sort(byNew), function (it) { return viewLabel(it.grid_view); }) };
+        const wanted = toggle === "schedule" ? "schedule" : toggle;
+        return { groups: groupBy(items.filter(function (it) { return (it.grid_view || "full") === wanted; }).sort(byNew), function () { return viewLabel(wanted); }) };
+      }
+
+      function card(it, nameCounts) {
+        const div = document.createElement("div");
+        div.className = "rc-card";
+        const name = document.createElement("p");
+        name.className = "rc-name";
+        name.textContent = it.name || "Commit";
+        const meta = document.createElement("div");
+        meta.className = "rc-meta";
+        const bits = [fmtDate(it.created_at), viewLabel(it.grid_view)];
+        if (it.author_name) bits.push(it.author_name);
+        if (it.author_role) bits.push(it.author_role);
+        if (it.author_department) bits.push(it.author_department);
+        if (nameCounts[it.name] > 1) bits.push(nameCounts[it.name] + " revisions");
+        meta.textContent = bits.filter(Boolean).join(" · ");
+        const desc = document.createElement("div");
+        desc.className = "rc-desc clamp";
+        if (it.description) desc.innerHTML = RICH.clean(it.description);
+        div.append(name, meta);
+        if (it.description) {
+          div.appendChild(desc);
+          const more = document.createElement("button");
+          more.type = "button";
+          more.className = "rc-more";
+          more.textContent = "See more";
+          more.onclick = function () {
+            const open = desc.classList.toggle("clamp") === false;
+            more.textContent = open ? "See less" : "See more";
+          };
+          div.appendChild(more);
+          requestAnimationFrame(function () {
+            if (desc.scrollHeight <= desc.clientHeight + 2) more.remove();
+          });
+        } else {
+          const none = document.createElement("div");
+          none.className = "rc-empty";
+          none.textContent = "No description.";
+          div.appendChild(none);
+        }
+        return div;
+      }
+
+      function paint() {
+        document.querySelectorAll(".rc-toggle").forEach(function (b) {
+          b.classList.toggle("on", b.dataset.key === active);
+        });
+        const list = document.getElementById("list");
+        list.innerHTML = "";
+        const counts = {};
+        items.forEach(function (it) { counts[it.name] = (counts[it.name] || 0) + 1; });
+        const { groups } = selectFor(active);
+        if (!groups.size) {
+          const e = document.createElement("p");
+          e.className = "rc-empty";
+          e.textContent = active === "schedule" ? "No schedules yet." : "Nothing in this view yet.";
+          list.appendChild(e);
+        }
+        groups.forEach(function (rows, label) {
+          const g = document.createElement("div");
+          g.className = "rc-group";
+          g.textContent = label + " (" + rows.length + ")";
+          list.appendChild(g);
+          rows.forEach(function (it) { list.appendChild(card(it, counts)); });
+        });
+        document.getElementById("count").textContent = items.length + " commit" + (items.length === 1 ? "" : "s");
+      }
+
+      const bar = document.getElementById("toggles");
+      TOGGLES.forEach(function (t) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "rc-toggle";
+        b.dataset.key = t[0];
+        b.textContent = t[1];
+        b.onclick = function () { active = t[0]; paint(); };
+        bar.appendChild(b);
+      });
+
+      async function load() {
+        try {
+          const data = await api(isOrg ? "/objects/org" : "/objects/mine");
+          items = data.commits || [];
+          paint();
+        } catch (e) {
+          errBox.textContent = e.message;
+        }
+      }
+      load();
     }
-    load();
   </script>
 </body>
 </html>

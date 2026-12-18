@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
   <link rel="stylesheet" href="/css/style.css" />
   <script src="/js/shell.js"></script>
+  <script src="/js/rich-text.js"></script>
 </head>
 <body class="screen-home">
   <header class="app-header">
@@ -280,7 +281,7 @@
       var h = document.createElement("strong");
       h.textContent = e.object_name || "Entry";
       var d = document.createElement("p");
-      d.textContent = e.description || "";
+      d.innerHTML = RICH.clean(e.description || "");
       d.style.margin = "0.2rem 0 0";
       item.append(h, d);
       list.appendChild(item);

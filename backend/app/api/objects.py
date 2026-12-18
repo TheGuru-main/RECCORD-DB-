@@ -147,6 +147,8 @@ def _commit_view(record) -> dict:
         "author_phone": record.author_phone,
         "author_role": record.author_role,
         "author_department": record.author_department,
+        "description": record.description or "",
+        "grid_view": getattr(record, "grid_view", "full") or "full",
     }
 
 

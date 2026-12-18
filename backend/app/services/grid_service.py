@@ -153,14 +153,6 @@ def write_object_placement(
         marker = decision["marker"]
         now = datetime.now(timezone.utc)
 
-        if inst.access_rule == "mutable" and existing_pid:
-            db.execute(
-                delete(GridEntry).where(
-                    GridEntry.instance_id == inst.id,
-                    GridEntry.placement_id == placement_id,
-                )
-            )
-
         for k, row, col in gsp.splits:
             db.add(GridEntry(
                 instance_id=inst.id,

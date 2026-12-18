@@ -34,21 +34,16 @@ def decide_write(
             raise GridRuleError("immutable: entries cannot be edited")
         return {"placement_id": new_id, "revision": 1, "parent": None, "marker": None}
 
-    if rule == "append_only":
-        if parent_placement_id:
-            if parent_placement_id != existing_pid:
-                raise GridRuleError("append_only: parent must be the current placement")
+    if rule in ("append_only", "mutable"):
+        if parent_placement_id and existing_pid and parent_placement_id != existing_pid:
+            raise GridRuleError("append: parent must be the current placement")
+        if existing_pid:
             return {
                 "placement_id": new_id,
                 "revision": prior_revision + 1,
                 "parent": existing_pid,
                 "marker": APPEND_MARKER,
             }
-        return {"placement_id": new_id, "revision": 1, "parent": None, "marker": None}
-
-    if rule == "mutable":
-        if existing_pid:
-            return {"placement_id": existing_pid, "revision": prior_revision + 1, "parent": None, "marker": None}
         return {"placement_id": new_id, "revision": 1, "parent": None, "marker": None}
 
     raise GridRuleError(f"unknown access rule: {rule}")

@@ -55,6 +55,7 @@
     <p class="err" id="error"></p>
   </div>
 
+  <script src="/js/rich-text.js"></script>
   <script src="/js/api.js"></script>
   <script>
     if (requireAuth()) {
@@ -116,7 +117,7 @@
             const d = document.createElement("p");
             d.style.margin = "0.2rem 0";
             d.style.fontSize = "0.95rem";
-            d.textContent = h.description;
+            d.innerHTML = RICH.clean(h.description);
             card.appendChild(d);
           }
           const m = document.createElement("div");
@@ -137,7 +138,7 @@
           const d = document.createElement("p");
           d.style.margin = "0.2rem 0";
           d.style.fontSize = "0.95rem";
-          d.textContent = h.description;
+          d.innerHTML = RICH.clean(h.description);
           card.appendChild(d);
         }
         const meta = document.createElement("div");
