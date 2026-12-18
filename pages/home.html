@@ -39,12 +39,24 @@
       <summary>Organisation dashboard</summary>
       <p id="adminOrgLine" class="admin-line"></p>
       <p class="admin-line">Credential: <span id="adminCred"></span></p>
+      <p class="err" id="adminError"></p>
+
+      <h4>Roles</h4>
+      <div id="adminRoles" class="admin-list"></div>
+      <div class="admin-add"><input id="newRole" placeholder="New role name" maxlength="120" /><button type="button" class="btn primary" id="addRole">Add role</button></div>
+
+      <h4>Departments</h4>
+      <div id="adminDepts" class="admin-list"></div>
+      <div class="admin-add"><input id="newDept" placeholder="New department name" maxlength="120" /><button type="button" class="btn primary" id="addDept">Add department</button></div>
+
       <h4>Workers to approve (<span id="adminPendingCount">0</span>)</h4>
       <div id="adminPending" class="admin-list"></div>
+
+      <h4>All workers</h4>
+      <div id="adminWorkers" class="admin-list"></div>
+
       <h4>Organisation commits</h4>
       <div id="adminCommits" class="admin-list"></div>
-      <h4>Worker roles</h4>
-      <div id="adminRoles" class="admin-list"></div>
     </details>
 
     <section class="home-block" id="sec-grid">
@@ -94,40 +106,154 @@
   var org = JSON.parse(localStorage.getItem("reccord_organisation") || "null") || {};
   if (!org.id) return;
   box.hidden = false;
+  var errBox = document.getElementById("adminError");
   document.getElementById("adminOrgLine").textContent =
     (org.display_name || org.business_name || "") + (org.phone ? " · " + org.phone : "");
   document.getElementById("adminCred").textContent =
     localStorage.getItem("reccord_worker_credential") || "(shown once at signup)";
 
-  async function loadWorkers() {
-    var list = document.getElementById("adminPending");
+  function fail(e) { errBox.textContent = e.message; }
+  function mk(tag, cls, text) {
+    var el = document.createElement(tag);
+    if (cls) el.className = cls;
+    if (text != null) el.textContent = text;
+    return el;
+  }
+  function button(label, cls, fn) {
+    var b = mk("button", cls, label);
+    b.type = "button";
+    b.onclick = fn;
+    return b;
+  }
+  function row() { return mk("div", "admin-row"); }
+
+  async function loadRoles() {
+    var list = document.getElementById("adminRoles");
     list.innerHTML = "";
     try {
-      var data = await api("/workers/pending/" + org.id);
-      var arr = Array.isArray(data) ? data : (data.workers || data.pending || []);
-      document.getElementById("adminPendingCount").textContent = arr.length;
-      if (!arr.length) { list.textContent = "No workers waiting."; return; }
-      arr.forEach(function (w) {
-        var row = document.createElement("div");
-        row.className = "admin-row";
-        var label = document.createElement("span");
-        label.textContent = (w.name || w.full_name || "Worker") + (w.role ? " · " + w.role : "");
-        var ok = document.createElement("button");
-        ok.type = "button"; ok.className = "btn primary"; ok.textContent = "Approve";
-        ok.onclick = async function () {
-          try { await api("/workers/approve", { method: "POST", body: { organisation_id: org.id, worker_id: w.id } }); loadWorkers(); }
-          catch (e) { alert(e.message); }
+      var data = await api("/roles/" + org.id);
+      var roles = data.roles || [];
+      if (!roles.length) list.textContent = "No roles yet. Add one below; workers pick from this list at signup.";
+      roles.forEach(function (r) { list.appendChild(mk("span", null, r.name || "")); });
+    } catch (e) { fail(e); }
+  }
+  async function loadDepts() {
+    var list = document.getElementById("adminDepts");
+    list.innerHTML = "";
+    try {
+      var data = await api("/roles/departments/" + org.id);
+      var depts = data.departments || data.items || [];
+      if (!depts.length) list.textContent = "No departments yet. Add one below; workers pick from this list at signup.";
+      depts.forEach(function (d) { list.appendChild(mk("span", null, d.name || "")); });
+    } catch (e) { fail(e); }
+  }
+  document.getElementById("addRole").onclick = async function () {
+    var name = document.getElementById("newRole").value.trim();
+    if (!name) return;
+    try {
+      await api("/roles", { method: "POST", body: { organisation_id: org.id, name: name } });
+      document.getElementById("newRole").value = "";
+      loadRoles();
+    } catch (e) { fail(e); }
+  };
+  document.getElementById("addDept").onclick = async function () {
+    var name = document.getElementById("newDept").value.trim();
+    if (!name) return;
+    try {
+      await api("/roles/departments", { method: "POST", body: { organisation_id: org.id, name: name } });
+      document.getElementById("newDept").value = "";
+      loadDepts();
+    } catch (e) { fail(e); }
+  };
+
+  async function act(kind, workerId) {
+    try {
+      await api("/workers/" + kind, { method: "POST", body: { organisation_id: org.id, worker_id: workerId } });
+      loadWorkers();
+    } catch (e) { fail(e); }
+  }
+
+  async function toolsPanel(workerId, panel) {
+    if (panel.dataset.loaded === "1") { panel.hidden = !panel.hidden; return; }
+    panel.dataset.loaded = "1";
+    panel.hidden = false;
+    panel.textContent = "Loading tools…";
+    try {
+      var data = await api("/workers/" + workerId + "/tools");
+      panel.innerHTML = "";
+      data.tools.forEach(function (t) {
+        var lab = mk("label", "admin-switch");
+        var input = document.createElement("input");
+        input.type = "checkbox";
+        input.checked = !!data.enabled[t.key];
+        input.onchange = async function () {
+          try { await api("/workers/" + workerId + "/tools/" + t.key, { method: "PUT", body: { enabled: input.checked } }); }
+          catch (e) { input.checked = !input.checked; fail(e); }
         };
-        var no = document.createElement("button");
-        no.type = "button"; no.className = "btn ghost"; no.textContent = "Reject";
-        no.onclick = async function () {
-          try { await api("/workers/reject", { method: "POST", body: { organisation_id: org.id, worker_id: w.id } }); loadWorkers(); }
-          catch (e) { alert(e.message); }
-        };
-        row.append(label, ok, no);
-        list.appendChild(row);
+        lab.append(mk("span", null, t.label), input);
+        panel.appendChild(lab);
       });
-    } catch (e) { list.textContent = e.message; }
+    } catch (e) { panel.textContent = ""; panel.dataset.loaded = "0"; fail(e); }
+  }
+
+  async function detailsPanel(workerId, panel) {
+    if (panel.dataset.loaded === "1") { panel.hidden = !panel.hidden; return; }
+    panel.dataset.loaded = "1";
+    panel.hidden = false;
+    panel.textContent = "Loading details…";
+    try {
+      var d = await api("/workers/" + workerId + "/details");
+      panel.innerHTML = "";
+      [["Name", d.name], ["Phone", d.phone], ["Role", d.role], ["Department", d.department],
+       ["Status", d.status], ["Joined", d.created_at ? new Date(d.created_at).toLocaleString() : ""]]
+        .forEach(function (pair) { panel.appendChild(mk("div", "admin-detail", pair[0] + ": " + (pair[1] || "—"))); });
+    } catch (e) { panel.textContent = ""; panel.dataset.loaded = "0"; fail(e); }
+  }
+
+  async function removeWorker(workerId) {
+    if (!confirm("Remove this worker? Their commits stay on the grid; their tool switches are cleared.")) return;
+    try {
+      await api("/workers/" + workerId, { method: "DELETE" });
+      loadWorkers();
+    } catch (e) { fail(e); }
+  }
+
+  async function loadWorkers() {
+    var pending = document.getElementById("adminPending");
+    var all = document.getElementById("adminWorkers");
+    pending.innerHTML = "";
+    all.innerHTML = "";
+    try {
+      var p = await api("/workers/pending/" + org.id);
+      var pList = Array.isArray(p) ? p : (p.workers || p.pending || []);
+      document.getElementById("adminPendingCount").textContent = pList.length;
+      if (!pList.length) pending.textContent = "No workers waiting.";
+      pList.forEach(function (w) {
+        var r = row();
+        r.appendChild(mk("span", null, (w.name || "Worker") + " · " + (w.role || "")));
+        r.appendChild(button("Approve", "btn primary", function () { act("approve", w.id); }));
+        r.appendChild(button("Reject", "btn ghost", function () { act("reject", w.id); }));
+        pending.appendChild(r);
+      });
+
+      var a = await api("/workers/organisation/" + org.id);
+      var aList = (Array.isArray(a) ? a : (a.workers || [])).filter(function (w) { return w.status !== "removed"; });
+      if (!aList.length) all.textContent = "No workers yet.";
+      aList.forEach(function (w) {
+        var r = row();
+        r.appendChild(mk("span", null, (w.name || "Worker") + " · " + (w.role || "") + " · " + (w.status || "")));
+        var tools = mk("div", "admin-panel");
+        var details = mk("div", "admin-panel");
+        tools.hidden = true;
+        details.hidden = true;
+        r.appendChild(button("Details", "btn ghost", function () { detailsPanel(w.id, details); }));
+        r.appendChild(button("Tools", "btn ghost", function () { toolsPanel(w.id, tools); }));
+        r.appendChild(button("Remove", "btn danger", function () { removeWorker(w.id); }));
+        all.appendChild(r);
+        all.appendChild(details);
+        all.appendChild(tools);
+      });
+    } catch (e) { fail(e); }
   }
 
   async function loadCommits() {
@@ -136,38 +262,20 @@
     try {
       var data = await api("/objects/org");
       var items = data.commits || [];
-      if (!items.length) { list.textContent = "No commits yet."; return; }
+      if (!items.length) list.textContent = "No commits yet.";
       items.forEach(function (c) {
-        var row = document.createElement("div");
-        row.className = "admin-row";
-        var name = document.createElement("strong");
-        name.textContent = c.name || "Commit";
-        var who = document.createElement("span");
-        who.textContent = [c.author_name, c.author_role, c.author_department].filter(Boolean).join(" · ") || "Unknown committer";
-        row.append(name, who);
-        list.appendChild(row);
+        var r = row();
+        r.appendChild(mk("strong", null, c.name || "Commit"));
+        r.appendChild(mk("span", null, [c.author_name, c.author_role, c.author_department].filter(Boolean).join(" · ") || "Unknown committer"));
+        list.appendChild(r);
       });
-    } catch (e) { list.textContent = e.message; }
+    } catch (e) { fail(e); }
   }
 
-  async function loadRoles() {
-    var list = document.getElementById("adminRoles");
-    list.innerHTML = "";
-    try {
-      var data = await api("/roles/" + org.id);
-      var roles = data.roles || [];
-      if (!roles.length) { list.textContent = "No roles yet."; return; }
-      roles.forEach(function (r) {
-        var row = document.createElement("span");
-        row.textContent = r.name || "";
-        list.appendChild(row);
-      });
-    } catch (e) { list.textContent = e.message; }
-  }
-
+  loadRoles();
+  loadDepts();
   loadWorkers();
   loadCommits();
-  loadRoles();
 })();
   </script>
   <script>

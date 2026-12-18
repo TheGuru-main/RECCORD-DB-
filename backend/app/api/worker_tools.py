@@ -2,12 +2,14 @@
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.core.authentication import AuthenticatedPrincipal, get_current_principal
 from app.core.database import get_db
+from app.models.user import User
 from app.models.worker import Worker
+from app.models.worker_tools import WorkerToolGrant
 from app.services.worker_tools_service import catalogue, grants_for, set_grant
 
 router = APIRouter(prefix="/workers", tags=["worker tools"])
@@ -64,3 +66,30 @@ def set_worker_tool(worker_id: str, tool: str, payload: ToolSwitch,
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return {"tools": catalogue(), "enabled": enabled}
+
+
+@router.get("/{worker_id}/details")
+def worker_details(worker_id: str, principal: AuthenticatedPrincipal = Depends(get_current_principal),
+                   db: Session = Depends(get_db)):
+    worker = _admin_worker(db, principal, worker_id)
+    user = db.get(User, worker.user_id)
+    return {
+        "id": str(worker.id),
+        "role": worker.role,
+        "status": worker.status,
+        "name": getattr(user, "name", None) or "",
+        "phone": getattr(user, "phone", None) or "",
+        "department": getattr(user, "department", None) or "",
+        "created_at": worker.created_at.isoformat() if worker.created_at else None,
+    }
+
+
+@router.delete("/{worker_id}")
+def remove_worker(worker_id: str, principal: AuthenticatedPrincipal = Depends(get_current_principal),
+                  db: Session = Depends(get_db)):
+    worker = _admin_worker(db, principal, worker_id)
+    db.execute(delete(WorkerToolGrant).where(WorkerToolGrant.worker_id == worker.id))
+    worker.status = "removed"
+    db.commit()
+    return {"status": "removed"}
+
