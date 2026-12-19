@@ -32,6 +32,12 @@
     .rd-empty { font-size: 0.88rem; opacity: 0.75; }
     .rd-err { color: #fca5a5; font-size: 0.85rem; min-height: 1em; }
     .rd-stack { display: grid; gap: 0.5rem; }
+    .rd-switch { display: flex; gap: 0.4rem; margin: 0.5rem 0; }
+    .rd-switch .rd-btn { min-height: 40px; padding: 0 0.9rem; }
+    .rd-switch .rd-btn.on { background: linear-gradient(135deg, #e0b07a, #b7834a); color: #1b1108; border: 0; font-weight: 700; }
+    .rd-narr { font-family: Georgia, "Times New Roman", serif; font-style: normal; font-size: 1rem; line-height: 1.75; color: #f4efe6; text-align: justify; text-justify: inter-word; hyphens: auto; padding: 0.4rem 0.2rem; }
+    .rd-narr h3 { font-family: ui-monospace, Menlo, Consolas, monospace; font-style: italic; font-size: 0.95rem; text-transform: uppercase; letter-spacing: 0.1em; color: #e0b07a; text-align: left; margin: 0 0 0.6rem; }
+    .rd-narr p { margin: 0 0 0.8rem; }
   </style>
 </head>
 <body>
@@ -62,6 +68,11 @@
 
     <section class="rd-card" id="resultLines" hidden>
       <p class="rd-title">Text found</p>
+      <div class="rd-switch" role="group" aria-label="Result view">
+        <button class="rd-btn on" type="button" id="viewNarr" data-view="narr">Narration</button>
+        <button class="rd-btn" type="button" id="viewLines" data-view="lines">Lines</button>
+      </div>
+      <div id="narrBox" class="rd-narr"></div>
       <div class="rd-lines" id="lines"></div>
       <p class="rd-meta" id="lowNote"></p>
       <button class="rd-btn" type="button" id="btnRead" style="width:100%;margin-top:0.6rem;"><i class="fa fa-volume-high"></i> Read aloud</button>
@@ -321,6 +332,32 @@ function wsRender() {
           ta.setAttribute("aria-label", "Text of " + it.name);
           ta.addEventListener("input", function () { it.text = ta.value; });
           card.appendChild(ta);
+          const views = document.createElement("div");
+          views.className = "rd-switch";
+          const vn = document.createElement("button");
+          vn.type = "button";
+          vn.className = "rd-btn on";
+          vn.textContent = "Narration";
+          const vl = document.createElement("button");
+          vl.type = "button";
+          vl.className = "rd-btn";
+          vl.textContent = "Lines";
+          const narr = document.createElement("div");
+          narr.className = "rd-narr";
+          const linesBox = document.createElement("div");
+          linesBox.className = "rd-lines";
+          linesBox.hidden = true;
+          buildNarr(narr, it.text, it.name);
+          (it.text || "").split("\n").filter(Boolean).forEach(function (ln) {
+            const d = document.createElement("div");
+            d.className = "rd-line";
+            d.textContent = ln;
+            linesBox.appendChild(d);
+          });
+          vn.onclick = function () { narr.hidden = false; linesBox.hidden = true; vn.classList.add("on"); vl.classList.remove("on"); };
+          vl.onclick = function () { narr.hidden = true; linesBox.hidden = false; vl.classList.add("on"); vn.classList.remove("on"); };
+          views.append(vn, vl);
+          card.append(views, narr, linesBox);
           if (it.tags && Object.keys(it.tags).length) {
             const tags = document.createElement("div");
             tags.className = "rd-tags";
@@ -569,6 +606,58 @@ function wsRender() {
           });
         } catch (e) { $("runErr").textContent = e.message; }
       };
+      function paragraphsOf(text) {
+        const rows = String(text || "").split("\n").map(function (x) { return x.trim(); }).filter(Boolean);
+        const out = [];
+        let cur = [];
+        rows.forEach(function (line) {
+          const bullet = /^[-\u2022*]\s/.test(line);
+          const short = line.split(/\s+/).length < 3;
+          if (bullet || short) {
+            if (cur.length) { out.push(cur.join(" ")); cur = []; }
+            out.push(line);
+            return;
+          }
+          cur.push(line);
+          if (/[.!?:;\u2026]$/.test(line)) { out.push(cur.join(" ")); cur = []; }
+        });
+        if (cur.length) out.push(cur.join(" "));
+        return out;
+      }
+      function buildNarr(box, text, fallbackTitle) {
+        box.innerHTML = "";
+        const paras = paragraphsOf(text);
+        if (!paras.length) {
+          const e = document.createElement("p");
+          e.className = "rd-empty";
+          e.textContent = "No text to show.";
+          box.appendChild(e);
+          return;
+        }
+        let title = fallbackTitle || "Reading";
+        const first = paras[0];
+        if (first.split(/\s+/).length <= 8 && !/[.!?:;]$/.test(first)) {
+          title = first;
+          paras.shift();
+        }
+        const h = document.createElement("h3");
+        h.textContent = title;
+        box.appendChild(h);
+        paras.forEach(function (p) {
+          const el = document.createElement("p");
+          el.textContent = p;
+          box.appendChild(el);
+        });
+      }
+      function setView(mode) {
+        $("narrBox").hidden = mode !== "narr";
+        $("lines").hidden = mode !== "lines";
+        document.querySelectorAll("[data-view]").forEach(function (b) {
+          b.classList.toggle("on", b.dataset.view === mode);
+        });
+      }
+      document.getElementById("viewNarr").onclick = function () { setView("narr"); };
+      document.getElementById("viewLines").onclick = function () { setView("lines"); };
       function confText(c) { return Math.round(c * 100) + "%"; }
 
       function renderResult(data) {
@@ -595,6 +684,8 @@ function wsRender() {
           ? data.low_count + " line(s) read with low confidence, shown faint. Handwriting is read less reliably."
           : "All lines read with good confidence.";
         $("resultLines").hidden = false;
+        buildNarr($("narrBox"), data.text, picked ? picked.name : "");
+        setView("narr");
 
         const tags = $("tags");
         tags.innerHTML = "";

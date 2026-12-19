@@ -52,7 +52,7 @@ for d in range(10):
 
 for key, uid in face.get("symbol_uid", {}).items():
     ids_for[("symbols", nfc(str(key)))].add(int(uid))
-    char_for[int(uid)].add(("symbols", nfc(str(key))))
+    char_for[("face-symbol", int(uid))].add(("symbols", nfc(str(key))))
 
 conflicts = []
 for key, ids in ids_for.items():
