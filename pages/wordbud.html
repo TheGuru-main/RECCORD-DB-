@@ -684,7 +684,16 @@
         this.value = "";
       };
       $("wbName").onclick = function () {
-        const name = (prompt("Project name:", st.name) || "").trim().slice(0, 80);
+        if (st.objectId) {
+          const copy = (prompt("This project is saved, and its name fixes its place on the grid. To use a new name, save a copy under the new name. The original stays where it is.", st.name + " copy") || "").trim().slice(0, 80);
+          if (!copy || copy === st.name) return;
+          if (!isRecognised(copy)) { flash("Use a recognised name of at least three letters."); return; }
+          setName(copy, true);
+          st.objectId = null;
+          saveGrid();
+          return;
+        }
+        const name = (prompt("Project name (editable until the first save):", st.name) || "").trim().slice(0, 80);
         if (!name || name === st.name) return;
         setName(name, isRecognised(name));
         touched();
