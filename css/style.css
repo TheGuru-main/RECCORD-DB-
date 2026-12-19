@@ -288,9 +288,7 @@ body {
 }
 
 /* === POLL AND SURVEY BUTTONS (distinct from the rest of the app) === */
-/* === POLL AND SURVEY BUTTONS (distinct from the rest of the app) === */
-.form-cta-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; margin-bottom: 1rem; }
-.form-cta { display: flex; flex-direction: column; gap: 0.15rem; padding: 0.9rem; border-radius: 18px; text-decoration: none; color: #f4efe6; min-height: 96px; box-sizing: border-box; }
+/* === POLL AND SURVEY BUTTONS (distinct from the rest of the app) === */.form-cta { display: flex; flex-direction: column; gap: 0.15rem; padding: 0.9rem; border-radius: 18px; text-decoration: none; color: #f4efe6; min-height: 96px; box-sizing: border-box; }
 .form-cta strong { font-size: 1rem; }
 .form-cta small { opacity: 0.85; font-size: 0.82rem; }
 .form-cta-tag { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.7rem; letter-spacing: 0.12em; opacity: 0.9; }
@@ -314,9 +312,7 @@ body .cm-icon { width: 48px; height: 48px; min-width: 48px; border-radius: 14px;
 body .cm-icon:disabled { opacity: 0.4; }
 body .cm-format { margin: 0.4rem 0 0.8rem; }
 body .cm-tools { display: flex; flex-wrap: wrap; gap: 0.4rem; }
-/* === FILE VIEWER === */
-.fv-list { display: grid; gap: 0.5rem; }
-.fv-card { display: flex; align-items: center; gap: 0.7rem; min-height: 56px; padding: 0.6rem 0.8rem; border-radius: 14px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.10); cursor: pointer; }
+/* === FILE VIEWER === */.fv-card { display: flex; align-items: center; gap: 0.7rem; min-height: 56px; padding: 0.6rem 0.8rem; border-radius: 14px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.10); cursor: pointer; }
 .fv-icon { font-size: 1.3rem; color: #e0b07a; width: 1.6rem; text-align: center; }
 .fv-name { flex: 1; word-break: break-all; }
 .fv-btn { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; border-radius: 12px; border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.06); color: #f4efe6; text-decoration: none; }

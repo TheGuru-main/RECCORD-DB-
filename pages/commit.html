@@ -142,23 +142,7 @@
     };
     nameInput.addEventListener("input", function () { nameLive.textContent = nameInput.value.trim(); });
 
-    function cleanHtml(html) {
-      const doc = new DOMParser().parseFromString("<div>" + html + "</div>", "text/html");
-      const root = doc.body.firstChild;
-      (function walk(node) {
-        Array.from(node.childNodes).forEach(function (c) {
-          if (c.nodeType !== 1) return;
-          if (!ALLOWED[c.tagName]) { c.replaceWith(...Array.from(c.childNodes)); return; }
-          const align = /text-align:\s*(left|center|right|justify)/.exec(c.getAttribute("style") || "");
-          Array.from(c.attributes).forEach(function (a) { c.removeAttribute(a.name); });
-          if (align) c.setAttribute("style", "text-align: " + align[1]);
-          walk(c);
-        });
-      })(root);
-      return root.innerHTML;
-    }
-
-    function readFileAsBase64(file) {
+function readFileAsBase64(file) {
       return new Promise(function (resolve, reject) {
         const r = new FileReader();
         r.onload = function () { resolve(r.result); };

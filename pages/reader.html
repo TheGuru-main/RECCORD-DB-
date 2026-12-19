@@ -274,20 +274,7 @@
         a.click();
         a.remove();
       }
-      function wsShipText(text) {
-        const project = localStorage.getItem("wordbud:project") || "Untitled";
-        const key = "wordbud:draft:" + project;
-        let draft = null;
-        try { draft = JSON.parse(localStorage.getItem(key) || "null"); } catch (e) { draft = null; }
-        if (!draft || !Array.isArray(draft.pages)) draft = { v: 1, name: project, size: "A4", orient: "portrait", pages: [] };
-        const blocks = String(text || "").split("\n").map(function (line) {
-          return { k: "p", align: "left", runs: [{ text: line }] };
-        });
-        draft.pages.push({ blocks: blocks });
-        localStorage.setItem(key, JSON.stringify(draft));
-        return project;
-      }
-      function wsRender() {
+function wsRender() {
         const box = $("wsItems");
         box.innerHTML = "";
         if (!ws.items.length) {
