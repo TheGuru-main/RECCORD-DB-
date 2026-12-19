@@ -192,20 +192,15 @@ function readFileAsBase64(file) {
       btn.disabled = true;
       btn.textContent = "Committing…";
       const problems = [];
+      const fullDescription = summary
+        ? (html ? html + "<p><strong>Checkout summary</strong></p><p>" + summary.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/\n/g, "<br>") + "</p>" : "<p><strong>Checkout summary</strong></p><p>" + summary.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/\n/g, "<br>") + "</p>")
+        : (html || "");
       try {
         if (!pendingObj) {
           pendingObj = await api("/objects", {
             method: "POST",
-            body: { name: name, description: html || null, grid_view: view }
+            body: { name: name, description: fullDescription || null, grid_view: view }
           });
-        }
-        if (plain && !done.narration) {
-          try { await NarrationsAPI.create(pendingObj.id, plain); done.narration = true; }
-          catch (e) { problems.push("description: " + e.message); }
-        }
-        if (summary && !done.summary) {
-          try { await NarrationsAPI.create(pendingObj.id, "Checkout summary\n" + summary); done.summary = true; }
-          catch (e) { problems.push("checkout summary: " + e.message); }
         }
         const file = mediaInput.files && mediaInput.files[0];
         if (!file) {
