@@ -160,3 +160,27 @@ def run_archive(payload: ArchiveRequest, principal: AuthenticatedPrincipal = Dep
         "results": results,
     }
 
+
+class DocumentRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=255)
+    content_type: str = ""
+    data_url: str = Field(min_length=20)
+
+
+@router.post("/document")
+def read_document(payload: DocumentRequest, principal: AuthenticatedPrincipal = Depends(get_current_principal)):
+    from app.core.ocr import extract
+
+    head, _, body = payload.data_url.partition(",")
+    if not head.startswith("data:") or not body:
+        raise HTTPException(status_code=400, detail="Send the file as a data URL")
+    try:
+        raw = base64.b64decode(body)
+    except (binascii.Error, ValueError):
+        raise HTTPException(status_code=400, detail="The file data is damaged") from None
+    try:
+        method, text = extract(payload.name, payload.content_type, raw)
+    except Exception:
+        raise HTTPException(status_code=422, detail="This file could not be read") from None
+    return {"method": method, "text": text or ""}
+
