@@ -155,6 +155,7 @@
     </div>
   </aside>
 
+  <script src="/js/rich-text.js"></script>
   <script src="/js/voice.js"></script>
   <script src="/js/api.js"></script>
   <script>
@@ -570,7 +571,7 @@
 
       $("wbPages").addEventListener("focusin", function (e) {
         const edit = e.target.closest && e.target.closest(".wb-edit");
-        if (edit) lastEdit = edit;
+        if (edit) { lastEdit = edit; RICH.bindEditable(edit); }
       });
       $("wbPages").addEventListener("input", function (e) {
         const page = e.target.closest && e.target.closest(".wb-page");

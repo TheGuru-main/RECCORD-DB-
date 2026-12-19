@@ -573,3 +573,9 @@ body.screen-home .fab { bottom: 6.2rem; right: 1.1rem; }
 .lk-editor-text { flex: 1; width: 100%; border-radius: 12px; border: 2px solid #22d3ee; background: #021017; color: #e6fbff; font: 0.9rem/1.5 ui-monospace, Menlo, Consolas, monospace; padding: 0.7rem; box-sizing: border-box; resize: none; }
 .lk-editor-note { margin: 0; font-size: 0.82rem; color: #67e8f9; min-height: 1em; }
 
+/* === RICH TEXT POPUP (copy, cut, paste, undo, redo) === */
+.rt-pop { position: fixed; z-index: 500; display: flex; flex-wrap: wrap; max-width: 92vw; gap: 2px; padding: 4px; border-radius: 12px; background: linear-gradient(135deg, #1f2937 0%, #111827 100%); border: 1px solid rgba(34,211,238,0.45); box-shadow: 0 8px 22px rgba(0,0,0,0.4); }
+.rt-pop[hidden] { display: none; }
+.rt-pop-btn { width: 34px; height: 34px; border-radius: 9px; border: 0; background: transparent; color: #e0f2fe; font-size: 0.9rem; display: inline-flex; align-items: center; justify-content: center; }
+.rt-pop-btn:active { background: #22d3ee; color: #042f3a; }
+

@@ -133,9 +133,13 @@ def run_archive(payload: ArchiveRequest, principal: AuthenticatedPrincipal = Dep
 
     results = []
     for info in images[:ARCHIVE_MAX_IMAGES]:
-        entry = {"file": info.filename, "lines": [], "tags": {}, "labels": {}, "error": ""}
+        entry = {"file": info.filename, "lines": [], "tags": {}, "labels": {}, "error": "", "data_url": ""}
         try:
-            img = Image.open(io.BytesIO(zf.read(info))).convert("RGB")
+            raw_img = zf.read(info)
+            ext = info.filename.lower().rsplit('.', 1)[-1]
+            mime = {'jpg': 'jpeg', 'tif': 'tiff'}.get(ext, ext)
+            entry["data_url"] = "data:image/" + mime + ";base64," + base64.b64encode(raw_img).decode("ascii")
+            img = Image.open(io.BytesIO(raw_img)).convert("RGB")
             img.thumbnail((MAX_EDGE, MAX_EDGE))
             found, _ = engine(np.array(img))
             lines = []

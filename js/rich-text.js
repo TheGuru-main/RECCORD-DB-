@@ -1,6 +1,7 @@
-/* Rich text for long-text fields.
-   RICH.attach(el): a compact bar sits inside the box, and a popup appears over any selected text.
-   RICH.clean(html): keeps only the formatting we store, with text alignment. */
+/* Rich text for every editable box.
+   RICH.attach(el): formatting bar inside the box, plus the selection popup.
+   RICH.bindEditable(el): popup, own undo and redo history, and the device long-press menu replaced.
+   RICH.clean(html): keeps only the stored formats (bold, italic, underline, headings, lists, alignment). */
 (function () {
   var ALLOWED = { B: 1, STRONG: 1, I: 1, EM: 1, U: 1, H3: 1, UL: 1, OL: 1, LI: 1, BR: 1, DIV: 1, P: 1, SPAN: 1 };
 
@@ -20,68 +21,176 @@
     return root.innerHTML;
   }
 
-  var BAR = [
-    { cmd: "bold", icon: "fa-bold", label: "Bold" },
-    { cmd: "italic", icon: "fa-italic", label: "Italic" },
-    { cmd: "underline", icon: "fa-underline", label: "Underline" },
-    { block: "h3", icon: "fa-heading", label: "Heading" },
-    { cmd: "insertUnorderedList", icon: "fa-list-ul", label: "Bulleted list" },
-    { cmd: "insertOrderedList", icon: "fa-list-ol", label: "Numbered list" },
-    { cmd: "justifyLeft", icon: "fa-align-left", label: "Align left" },
-    { cmd: "justifyCenter", icon: "fa-align-center", label: "Centre" },
-    { cmd: "justifyRight", icon: "fa-align-right", label: "Align right" },
-    { cmd: "justifyFull", icon: "fa-align-justify", label: "Justify" }
-  ];
-  var POPUP = [BAR[0], BAR[1], BAR[2], BAR[3], BAR[7]];
+  var histories = new WeakMap();
+  var current = null;
+  var pop = null;
 
-  function button(editor, a) {
-    var b = document.createElement("button");
-    b.type = "button";
-    b.className = "rt-btn";
-    b.title = a.label;
-    b.setAttribute("aria-label", a.label);
-    b.innerHTML = '<i class="fa ' + a.icon + '"></i>';
-    b.addEventListener("mousedown", function (ev) { ev.preventDefault(); });
-    b.onclick = function () {
-      editor.focus();
-      if (a.block) document.execCommand("formatBlock", false, a.block);
-      else document.execCommand(a.cmd, false, null);
-    };
-    return b;
+  function caretEnd(el) {
+    var r = document.createRange();
+    r.selectNodeContents(el);
+    r.collapse(false);
+    var s = window.getSelection();
+    s.removeAllRanges();
+    s.addRange(r);
+  }
+  function snapshot(el) {
+    var h = histories.get(el);
+    if (!h) return;
+    var cur = el.innerHTML;
+    if (h.stack[h.index] === cur) return;
+    h.stack = h.stack.slice(0, h.index + 1);
+    h.stack.push(cur);
+    if (h.stack.length > 200) h.stack.shift(); else h.index++;
+  }
+  function undo(el) {
+    var h = histories.get(el);
+    if (!h || h.index <= 0) return;
+    h.index--;
+    el.innerHTML = h.stack[h.index];
+    caretEnd(el);
+  }
+  function redo(el) {
+    var h = histories.get(el);
+    if (!h || h.index >= h.stack.length - 1) return;
+    h.index++;
+    el.innerHTML = h.stack[h.index];
+    caretEnd(el);
   }
 
-  function attach(editor) {
-    if (!editor || editor.dataset.rich === "1") return;
-    editor.dataset.rich = "1";
-    var wrap = document.createElement("div");
-    wrap.className = "rt-wrap";
-    editor.parentNode.insertBefore(wrap, editor);
-    var bar = document.createElement("div");
-    bar.className = "rt-bar";
-    bar.setAttribute("role", "toolbar");
-    BAR.forEach(function (a) { bar.appendChild(button(editor, a)); });
-    wrap.appendChild(bar);
-    wrap.appendChild(editor);
-
-    var pop = document.createElement("div");
+  function ensurePopup() {
+    if (pop) return pop;
+    pop = document.createElement("div");
     pop.className = "rt-pop";
     pop.hidden = true;
-    POPUP.forEach(function (a) { pop.appendChild(button(editor, a)); });
+    var items = [
+      ["fa-bold", "Bold", function () { run("bold"); }],
+      ["fa-italic", "Italic", function () { run("italic"); }],
+      ["fa-underline", "Underline", function () { run("underline"); }],
+      ["fa-heading", "Heading", function () { if (current) { current.focus(); document.execCommand("formatBlock", false, "h3"); snapshot(current); } }],
+      ["fa-align-center", "Centre", function () { run("justifyCenter"); }],
+      ["fa-copy", "Copy", function () { if (current) { current.focus(); document.execCommand("copy"); } }],
+      ["fa-scissors", "Cut", function () { if (current) { current.focus(); document.execCommand("cut"); snapshot(current); } }],
+      ["fa-paste", "Paste", pasteHere],
+      ["fa-rotate-left", "Undo", function () { if (current) undo(current); }],
+      ["fa-rotate-right", "Redo", function () { if (current) redo(current); }]
+    ];
+    items.forEach(function (it) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "rt-pop-btn";
+      b.title = it[1];
+      b.setAttribute("aria-label", it[1]);
+      b.innerHTML = '<i class="fa ' + it[0] + '"></i>';
+      b.addEventListener("mousedown", function (e) { e.preventDefault(); });
+      b.onclick = it[2];
+      pop.appendChild(b);
+    });
     document.body.appendChild(pop);
-
+    document.addEventListener("pointerdown", function (e) {
+      if (!pop || pop.hidden) return;
+      if (pop.contains(e.target) || (current && current.contains(e.target))) return;
+      hide();
+    }, true);
+    window.addEventListener("scroll", hide, true);
     document.addEventListener("selectionchange", function () {
-      var sel = window.getSelection();
-      if (!sel || sel.rangeCount === 0 || sel.isCollapsed || !editor.contains(sel.anchorNode)) {
-        pop.hidden = true;
-        return;
-      }
-      var rect = sel.getRangeAt(0).getBoundingClientRect();
-      pop.hidden = false;
-      var left = rect.left + rect.width / 2 - pop.offsetWidth / 2;
-      pop.style.left = Math.max(8, Math.min(left, window.innerWidth - pop.offsetWidth - 8)) + "px";
-      pop.style.top = Math.max(8, rect.top - pop.offsetHeight - 8) + "px";
+      if (!current) return;
+      var s = window.getSelection();
+      if (s && !s.isCollapsed && current.contains(s.anchorNode)) show(current, null, null);
+    });
+    return pop;
+  }
+  function run(name) {
+    if (!current) return;
+    current.focus();
+    document.execCommand(name, false, null);
+    snapshot(current);
+  }
+  async function pasteHere() {
+    if (!current) return;
+    current.focus();
+    try {
+      var text = await navigator.clipboard.readText();
+      document.execCommand("insertText", false, text);
+      snapshot(current);
+    } catch (e) {
+      alert("Paste needs clipboard permission. Press and hold in the box and choose Paste.");
+    }
+  }
+  function show(el, x, y) {
+    current = el;
+    var p = ensurePopup();
+    var sel = window.getSelection();
+    var rect;
+    if (sel && !sel.isCollapsed && el.contains(sel.anchorNode)) rect = sel.getRangeAt(0).getBoundingClientRect();
+    else if (x != null) rect = { left: x, right: x, top: y, bottom: y, width: 0, height: 0 };
+    else rect = el.getBoundingClientRect();
+    p.hidden = false;
+    var left = rect.left + rect.width / 2 - p.offsetWidth / 2;
+    p.style.left = Math.max(8, Math.min(left, window.innerWidth - p.offsetWidth - 8)) + "px";
+    var top = rect.top - p.offsetHeight - 8;
+    if (top < 8) top = rect.bottom + 8;
+    p.style.top = Math.max(8, top) + "px";
+  }
+  function hide() { if (pop) pop.hidden = true; }
+
+  function bindEditable(el) {
+    if (!el || el.dataset.richBound === "1") return;
+    el.dataset.richBound = "1";
+    histories.set(el, { stack: [el.innerHTML], index: 0, timer: null });
+    el.addEventListener("input", function () {
+      var h = histories.get(el);
+      clearTimeout(h.timer);
+      h.timer = setTimeout(function () { snapshot(el); }, 400);
+    });
+    el.addEventListener("keydown", function (e) {
+      if (!(e.ctrlKey || e.metaKey)) return;
+      var k = e.key.toLowerCase();
+      if (k === "z" && !e.shiftKey) { e.preventDefault(); undo(el); }
+      else if (k === "y" || (k === "z" && e.shiftKey)) { e.preventDefault(); redo(el); }
+    });
+    el.addEventListener("contextmenu", function (e) {
+      e.preventDefault();
+      show(el, e.clientX, e.clientY);
+    });
+    el.addEventListener("keyup", function () {
+      var s = window.getSelection();
+      if (s && !s.isCollapsed && el.contains(s.anchorNode)) show(el, null, null);
     });
   }
 
-  window.RICH = { attach: attach, clean: clean };
+  function attach(el) {
+    if (!el || el.dataset.richBar === "1") return;
+    el.dataset.richBar = "1";
+    var wrap = document.createElement("div");
+    wrap.className = "rt-wrap";
+    el.parentNode.insertBefore(wrap, el);
+    var bar = document.createElement("div");
+    bar.className = "rt-bar";
+    bar.setAttribute("role", "toolbar");
+    [["bold", "fa-bold", "Bold"], ["italic", "fa-italic", "Italic"], ["underline", "fa-underline", "Underline"],
+     ["block:h3", "fa-heading", "Heading"], ["insertUnorderedList", "fa-list-ul", "Bulleted list"],
+     ["insertOrderedList", "fa-list-ol", "Numbered list"], ["justifyLeft", "fa-align-left", "Align left"],
+     ["justifyCenter", "fa-align-center", "Centre"], ["justifyRight", "fa-align-right", "Align right"],
+     ["justifyFull", "fa-align-justify", "Justify"]].forEach(function (a) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "rt-btn";
+      b.title = a[2];
+      b.setAttribute("aria-label", a[2]);
+      b.innerHTML = '<i class="fa ' + a[1] + '"></i>';
+      b.addEventListener("mousedown", function (e) { e.preventDefault(); });
+      b.onclick = function () {
+        el.focus();
+        if (a[0].indexOf("block:") === 0) document.execCommand("formatBlock", false, a[0].slice(6));
+        else document.execCommand(a[0], false, null);
+        snapshot(el);
+      };
+      bar.appendChild(b);
+    });
+    wrap.appendChild(bar);
+    wrap.appendChild(el);
+    bindEditable(el);
+  }
+
+  window.RICH = { clean: clean, attach: attach, bindEditable: bindEditable, show: show, hide: hide };
 })();
