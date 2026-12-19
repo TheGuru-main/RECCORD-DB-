@@ -61,8 +61,6 @@ var DRAWER_LINKS = {
     ["/pages/dashboard.html", "Dashboard"],
     ["/pages/grid.html", "Organisation grid"],
     ["/pages/notifications.html", "Notifications"],
-    ["/pages/workers.html", "Workers"],
-    ["/pages/roles.html", "Roles"],
     ["/pages/lookup.html", "Lookup"],
     ["/pages/records.html", "Records"],
     ["/pages/profile.html", "Profile"]
@@ -202,7 +200,7 @@ document.addEventListener("DOMContentLoaded", function () {
 /* === APP CHROME: bottom nav and back button on app screens === */
 (function () {
   var page = location.pathname;
-  var OPEN = ["/", "/index.html", "/pages/landing.html", "/pages/register.html", "/pages/register-regular.html",
+  var OPEN = ["/", "/index.html", "/pages/landing.html", "/pages/register-regular.html",
     "/pages/register-org.html", "/pages/login.html", "/pages/worker-login.html", "/pages/worker-join.html",
     "/pages/grid-setup.html", "/pages/org-credential.html", "/pages/form.html"];
   var NAV = [["/pages/home.html", "fa-home", "Home"], ["/pages/lookup.html", "fa-search", "Lookup"],
