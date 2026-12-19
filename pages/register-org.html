@@ -83,6 +83,7 @@
         saveSession(data);
         localStorage.setItem("reccord_org_type", orgType);
         if (data.worker_credential) {
+          localStorage.setItem("reccord_worker_credential", data.worker_credential);
           sessionStorage.setItem("just_worker_credential", data.worker_credential);
           window.location.href = "/pages/org-credential.html";
         } else {
