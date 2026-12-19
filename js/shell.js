@@ -363,3 +363,13 @@ document.addEventListener("DOMContentLoaded", function () {
   setInterval(ping, 5 * 60 * 1000);
 })();
 
+/* === FA INJECT: Font Awesome on every page, so nav and action icons render === */
+(function () {
+  if (!document.querySelector('link[href*="font-awesome"]')) {
+    var l = document.createElement("link");
+    l.rel = "stylesheet";
+    l.href = "https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css";
+    document.head.appendChild(l);
+  }
+})();
+

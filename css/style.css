@@ -575,3 +575,13 @@ body.screen-home .fab { bottom: 6.2rem; right: 1.1rem; }
 .rt-pop-btn { width: 34px; height: 34px; border-radius: 9px; border: 0; background: transparent; color: #e0f2fe; font-size: 0.9rem; display: inline-flex; align-items: center; justify-content: center; }
 .rt-pop-btn:active { background: #22d3ee; color: #042f3a; }
 
+/* === FV SCROLL FIX: PDFs and zips scroll inside the viewer === */
+.fv-overlay { display: flex; flex-direction: column; height: 100%; }
+.fv-body { flex: 1 1 auto; min-height: 0; overflow: auto; -webkit-overflow-scrolling: touch; display: block; }
+.fv-frame { display: block; width: 100%; height: calc(100vh - 120px); min-height: 60vh; }
+.fv-zip { max-height: calc(100vh - 150px); overflow: auto; }
+.fv-code { max-height: calc(100vh - 150px); overflow: auto; }
+/* === CELL POPUP FRAME AND WATERMARK === */
+.cell-pop-framed { border: 2px solid #22d3ee; border-radius: 18px 18px 0 0; box-shadow: 0 0 0 1px rgba(34,211,238,0.35), 0 0 28px rgba(34,211,238,0.25); }
+.cell-pop-mark { margin: 0 0 0.4rem; text-align: center; font-size: 0.72rem; font-style: italic; letter-spacing: 0.08em; color: #67e8f9; }
+
