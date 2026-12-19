@@ -57,7 +57,7 @@
           if (typeof MediaAPI !== "undefined") {
             const m = await MediaAPI.list(oid);
             const files = m.files || [];
-            document.getElementById("mediaBox").innerHTML = files.length
+            window.mediaFallback = files.length
               ? files.map(function (f) {
                   const isImg = (f.content_type || "").indexOf("image/") === 0;
                   return (
@@ -74,7 +74,7 @@
               : "<p style=\"margin:0;opacity:0.85;\">No media files</p>";
           }
         } catch (e) {
-          document.getElementById("mediaBox").innerHTML =
+          window.mediaFallback =
             "<p style=\"margin:0;opacity:0.85;\">Media list unavailable</p>";
         }
       }
