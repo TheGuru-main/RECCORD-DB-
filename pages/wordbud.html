@@ -12,40 +12,53 @@
     body.wb-sandy { background: #e2cba9; color: #000; }
     body.wb-dark { background: #111; color: #f4efe6; }
     body.wb-light { background: #fff; color: #000; }
-    .wb-main { padding: 4.5rem 0.8rem 2.5rem; max-width: 820px; margin: 0 auto; box-sizing: border-box; }
-    .wb-bar { display: flex; gap: 0.5rem; align-items: center; margin-bottom: 0.8rem; }
-    .wb-name { flex: 1; min-width: 0; border: 0; background: transparent; color: inherit; font: 700 1rem/1.2 system-ui, sans-serif; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0.3rem 0; }
-    .wb-status { font-size: 0.78rem; opacity: 0.75; white-space: nowrap; }
-    .wb-icon { width: 42px; height: 42px; border-radius: 12px; border: 1px solid rgba(0,0,0,0.2); background: rgba(255,255,255,0.45); color: inherit; font-size: 0.95rem; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex: 0 0 auto; }
-    body.wb-dark .wb-icon { border-color: rgba(255,255,255,0.2); background: rgba(255,255,255,0.08); }
+    .wb-main { padding: 4.4rem 0.6rem 2.5rem; max-width: 860px; margin: 0 auto; box-sizing: border-box; }
+    .wb-title { display: flex; gap: 0.5rem; align-items: center; margin: 0.2rem 0 0.5rem; }
+    .wb-name { flex: 1; min-width: 0; border: 0; background: transparent; color: inherit; font: 700 0.95rem/1.2 system-ui, sans-serif; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0.25rem 0; }
+    .wb-status { font-size: 0.72rem; opacity: 0.75; white-space: nowrap; }
+    .wb-tools { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px; margin-bottom: 0.7rem; border-radius: 12px; background: rgba(0,0,0,0.08); }
+    body.wb-dark .wb-tools { background: rgba(255,255,255,0.06); }
+    .wb-group { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 10px; border: 1px solid rgba(0,0,0,0.12); }
+    body.wb-dark .wb-group { border-color: rgba(255,255,255,0.14); }
+    .g-paper { background: linear-gradient(135deg, #fff7e6 0%, #fde7b8 100%); }
+    .g-text { background: linear-gradient(135deg, #eef4ff 0%, #d6e4ff 100%); }
+    .g-style { background: linear-gradient(135deg, #f3ecff 0%, #e0d0ff 100%); }
+    .g-align { background: linear-gradient(135deg, #ecfbf3 0%, #cdeedc 100%); }
+    .g-page { background: linear-gradient(135deg, #fff0f0 0%, #ffd3d3 100%); }
+    .g-voice { background: linear-gradient(135deg, #e6fbff 0%, #b8f0fa 100%); }
+    .g-more { background: linear-gradient(135deg, #f4f4f4 0%, #dcdcdc 100%); }
+    .wb-tool { min-width: 46px; height: 50px; padding: 0 4px; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border-radius: 9px; border: 1px solid rgba(0,0,0,0.15); background: rgba(255,255,255,0.7); color: #1a1a1a; font: inherit; cursor: pointer; text-decoration: none; box-sizing: border-box; }
+    body.wb-dark .wb-tool { background: rgba(255,255,255,0.08); color: #f4efe6; border-color: rgba(255,255,255,0.2); }
+    .wb-tool i { font-size: 0.9rem; }
+    .wb-tool span { font-size: 0.56rem; line-height: 1; letter-spacing: 0.02em; white-space: nowrap; font-style: italic; }
+    .wb-tool.on { background: linear-gradient(135deg, #e0b07a, #b7834a); color: #1b1108; border-color: #b7834a; }
+    .wb-tool-field { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-width: 60px; height: 50px; }
+    .wb-tool-field select, .wb-tool-field input[type=color] { height: 26px; min-width: 56px; border-radius: 7px; border: 1px solid rgba(0,0,0,0.2); background: #fff; color: #111; font: 0.7rem system-ui, sans-serif; padding: 0 3px; box-sizing: border-box; }
+    .wb-tool-field input[type=color] { padding: 2px; width: 56px; }
+    .wb-tool-field span { font-size: 0.56rem; font-style: italic; line-height: 1; }
     .wb-pages { display: grid; justify-items: center; gap: 1rem; }
-    .wb-page { width: 100%; background: #fff; color: #111; box-shadow: 0 2px 12px rgba(0,0,0,0.18); padding: 0.6rem; box-sizing: border-box; position: relative; display: flex; flex-direction: column; }
+    .wb-page { background: #fff; color: #111; box-shadow: 0 2px 12px rgba(0,0,0,0.18); padding: 0.5rem; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; }
     body.wb-dark .wb-page { background: #1d1d1d; color: #f4efe6; }
-    .wb-page-head { display: flex; justify-content: space-between; align-items: center; gap: 0.4rem; font: 0.74rem/1.2 ui-monospace, Menlo, Consolas, monospace; opacity: 0.8; margin-bottom: 0.4rem; }
+    .wb-page-head { display: flex; justify-content: space-between; align-items: center; gap: 0.4rem; font: 0.7rem/1.2 ui-monospace, Menlo, Consolas, monospace; opacity: 0.8; margin-bottom: 0.35rem; font-style: italic; }
     .wb-page-tools { display: flex; align-items: center; gap: 0.4rem; }
     .wb-warn { color: #b45309; font-weight: 700; }
-    .wb-rm { min-width: 34px; min-height: 34px; border-radius: 10px; border: 1px solid rgba(180,30,30,0.45); background: rgba(180,30,30,0.08); color: #b91c1c; }
-    .wb-edit { flex: 1 1 auto; min-height: 0; overflow: hidden; outline: none; font: 16px/1.6 Georgia, "Times New Roman", serif; word-wrap: break-word; }
+    .wb-rm { min-width: 32px; min-height: 32px; border-radius: 9px; border: 1px solid rgba(180,30,30,0.45); background: rgba(180,30,30,0.08); color: #b91c1c; }
+    .wb-edit { flex: 1 1 auto; min-height: 0; overflow: hidden; outline: none; font-family: Georgia, "Times New Roman", serif; font-size: 16px; line-height: 1.6; word-wrap: break-word; }
     .wb-edit h3 { margin: 0.4rem 0; font-size: 1.25em; }
     .wb-edit ul, .wb-edit ol { margin: 0.3rem 0 0.3rem 1.4rem; }
-    .wb-side { position: fixed; top: 0; bottom: 0; right: 0; width: 300px; max-width: 86vw; z-index: 320; background: #1d1410; color: #f4efe6; box-shadow: -6px 0 24px rgba(0,0,0,0.4); padding: 1rem 0.9rem 2rem; box-sizing: border-box; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+    .wb-side { position: fixed; top: 0; bottom: 0; right: 0; width: 290px; max-width: 86vw; z-index: 320; background: #1d1410; color: #f4efe6; box-shadow: -6px 0 24px rgba(0,0,0,0.4); padding: 1rem 0.9rem 2rem; box-sizing: border-box; overflow-y: auto; -webkit-overflow-scrolling: touch; }
     .wb-side[hidden] { display: none; }
     .wb-side-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.6rem; }
     .wb-side-head h4 { margin: 0; font: 700 0.8rem ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.12em; text-transform: uppercase; color: #e0b07a; }
     .wb-sec { border-top: 1px solid rgba(255,255,255,0.1); padding: 0.75rem 0; display: grid; gap: 0.45rem; }
     .wb-sec h5 { margin: 0; font: 700 0.72rem ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.1em; text-transform: uppercase; color: #e0b07a; }
-    .wb-row { display: flex; flex-wrap: wrap; gap: 0.35rem; align-items: center; }
-    .wb-btn { min-height: 42px; min-width: 42px; padding: 0 0.7rem; border-radius: 11px; border: 1px solid rgba(224,176,122,0.35); background: rgba(255,255,255,0.05); color: #f4efe6; font-size: 0.85rem; display: inline-flex; align-items: center; justify-content: center; gap: 0.35rem; cursor: pointer; }
-    .wb-btn.on { background: linear-gradient(135deg, #e0b07a, #b7834a); color: #1b1108; border-color: #e0b07a; font-weight: 700; }
-    .wb-btn.wide { flex: 1 1 45%; }
-    .wb-field { min-height: 42px; border-radius: 11px; border: 1px solid rgba(224,176,122,0.35); background: #0f0c09; color: #f4efe6; padding: 0 0.6rem; font-size: 0.9rem; flex: 1 1 45%; min-width: 0; }
-    .wb-color { width: 52px; height: 42px; border: 0; padding: 0; background: transparent; }
     .wb-saved { display: grid; gap: 0.35rem; }
-    .wb-saved button { min-height: 44px; border-radius: 11px; border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.05); color: #f4efe6; text-align: left; padding: 0 0.7rem; display: flex; flex-direction: column; justify-content: center; }
+    .wb-saved button { min-height: 44px; border-radius: 11px; border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.05); color: #f4efe6; text-align: left; padding: 0 0.7rem; display: flex; flex-direction: column; justify-content: center; font: inherit; }
     .wb-saved small { opacity: 0.7; font-size: 0.72rem; }
     .wb-note { font-size: 0.8rem; opacity: 0.8; min-height: 1em; margin: 0; }
     .wb-scrim { position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 310; }
     .wb-scrim[hidden] { display: none; }
+    .wb-close { width: 40px; height: 40px; border-radius: 12px; border: 1px solid rgba(224,176,122,0.4); background: rgba(255,255,255,0.06); color: #f4efe6; }
   </style>
 </head>
 <body class="wb wb-sandy">
@@ -54,104 +67,82 @@
   <aside class="side-drawer" id="sideDrawer"></aside>
 
   <main class="wb-main">
-    <div class="wb-bar">
+    <div class="wb-title">
       <button id="wbName" class="wb-name" type="button" title="Rename project">Untitled</button>
       <span id="wbStatus" class="wb-status">Draft</span>
-      <button id="wbTools" class="wb-icon" type="button" aria-label="Tools"><i class="fa fa-sliders"></i></button>
-    </div>
-    <div id="wbPages" class="wb-pages"></div>
-  </main>
-
-  <div id="wbScrim" class="wb-scrim" hidden></div>
-  <aside id="wbSide" class="wb-side" hidden>
-    <div class="wb-side-head"><h4>Wordbud</h4><button id="wbClose" class="wb-icon" type="button" aria-label="Close"><i class="fa fa-xmark"></i></button></div>
-
-    <div class="wb-sec">
-      <h5>Paper</h5>
-      <div class="wb-row" id="sizeRow">
-        <button class="wb-btn" type="button" data-size="A4">A4</button>
-        <button class="wb-btn" type="button" data-size="A5">A5</button>
-        <button class="wb-btn" type="button" data-size="CARD">Card</button>
-        <button class="wb-btn" type="button" data-size="TEXTBOOK">Textbook</button>
-      </div>
-      <div class="wb-row" id="orientRow">
-        <button class="wb-btn wide" type="button" data-orient="portrait"><i class="fa fa-file"></i> Portrait</button>
-        <button class="wb-btn wide" type="button" data-orient="landscape"><i class="fa fa-file fa-rotate-90"></i> Landscape</button>
-      </div>
     </div>
 
-    <div class="wb-sec">
-      <h5>Text</h5>
-      <div class="wb-row">
-        <select id="fFont" class="wb-field">
+    <nav class="wb-tools" aria-label="Wordbud tools">
+      <div class="wb-group g-paper">
+        <button class="wb-tool" type="button" data-size="A4"><i class="fa fa-file"></i><span>A4</span></button>
+        <button class="wb-tool" type="button" data-size="A5"><i class="fa fa-file"></i><span>A5</span></button>
+        <button class="wb-tool" type="button" data-size="CARD"><i class="fa fa-id-card"></i><span>Card</span></button>
+        <button class="wb-tool" type="button" data-size="TEXTBOOK"><i class="fa fa-book"></i><span>Textbook</span></button>
+        <button class="wb-tool" type="button" data-orient="portrait"><i class="fa fa-rectangle-portrait"></i><span>Portrait</span></button>
+        <button class="wb-tool" type="button" data-orient="landscape"><i class="fa fa-rectangle-landscape"></i><span>Landscape</span></button>
+      </div>
+      <div class="wb-group g-text">
+        <label class="wb-tool-field"><select id="fFont">
           <option value="Georgia, serif">Georgia</option>
           <option value="'Times New Roman', serif">Times</option>
           <option value="Arial, sans-serif">Arial</option>
           <option value="Verdana, sans-serif">Verdana</option>
           <option value="'Courier New', monospace">Courier</option>
-        </select>
-        <select id="fSize" class="wb-field">
+        </select><span>Font</span></label>
+        <label class="wb-tool-field"><select id="fSize">
           <option>12px</option><option selected>16px</option><option>18px</option><option>22px</option><option>28px</option><option>36px</option>
-        </select>
-        <input id="fColor" class="wb-color" type="color" value="#111111" aria-label="Text colour" title="Text colour" />
+        </select><span>Size</span></label>
+        <label class="wb-tool-field"><input id="fColor" type="color" value="#111111" /><span>Colour</span></label>
       </div>
-      <div class="wb-row">
-        <button class="wb-btn" type="button" data-cmd="bold" title="Bold"><i class="fa fa-bold"></i></button>
-        <button class="wb-btn" type="button" data-cmd="italic" title="Italic"><i class="fa fa-italic"></i></button>
-        <button class="wb-btn" type="button" data-cmd="underline" title="Underline"><i class="fa fa-underline"></i></button>
-        <button class="wb-btn" type="button" data-block="h3" title="Heading"><i class="fa fa-heading"></i></button>
-        <button class="wb-btn" type="button" data-cmd="insertUnorderedList" title="Bulleted list"><i class="fa fa-list-ul"></i></button>
-        <button class="wb-btn" type="button" data-cmd="insertOrderedList" title="Numbered list"><i class="fa fa-list-ol"></i></button>
+      <div class="wb-group g-style">
+        <button class="wb-tool" type="button" data-cmd="bold"><i class="fa fa-bold"></i><span>Bold</span></button>
+        <button class="wb-tool" type="button" data-cmd="italic"><i class="fa fa-italic"></i><span>Italic</span></button>
+        <button class="wb-tool" type="button" data-cmd="underline"><i class="fa fa-underline"></i><span>Underline</span></button>
+        <button class="wb-tool" type="button" data-block="h3"><i class="fa fa-heading"></i><span>Heading</span></button>
+        <button class="wb-tool" type="button" data-cmd="insertUnorderedList"><i class="fa fa-list-ul"></i><span>Bullets</span></button>
+        <button class="wb-tool" type="button" data-cmd="insertOrderedList"><i class="fa fa-list-ol"></i><span>Numbers</span></button>
       </div>
-      <div class="wb-row">
-        <button class="wb-btn" type="button" data-cmd="justifyLeft" title="Align left"><i class="fa fa-align-left"></i></button>
-        <button class="wb-btn" type="button" data-cmd="justifyCenter" title="Centre"><i class="fa fa-align-center"></i></button>
-        <button class="wb-btn" type="button" data-cmd="justifyRight" title="Align right"><i class="fa fa-align-right"></i></button>
-        <button class="wb-btn" type="button" data-cmd="justifyFull" title="Justify"><i class="fa fa-align-justify"></i></button>
-        <button class="wb-btn" type="button" data-cmd="removeFormat" title="Clear formatting"><i class="fa fa-eraser"></i></button>
+      <div class="wb-group g-align">
+        <button class="wb-tool" type="button" data-cmd="justifyLeft"><i class="fa fa-align-left"></i><span>Left</span></button>
+        <button class="wb-tool" type="button" data-cmd="justifyCenter"><i class="fa fa-align-center"></i><span>Centre</span></button>
+        <button class="wb-tool" type="button" data-cmd="justifyRight"><i class="fa fa-align-right"></i><span>Right</span></button>
+        <button class="wb-tool" type="button" data-cmd="justifyFull"><i class="fa fa-align-justify"></i><span>Justify</span></button>
+        <button class="wb-tool" type="button" data-cmd="removeFormat"><i class="fa fa-eraser"></i><span>Clear</span></button>
       </div>
-      <p class="wb-note" id="styleNote">Select text, then apply a style.</p>
-    </div>
+      <div class="wb-group g-page">
+        <button class="wb-tool" type="button" id="wbAddPage"><i class="fa fa-plus"></i><span>Add page</span></button>
+        <button class="wb-tool" type="button" id="wbImport"><i class="fa fa-file-import"></i><span>Import</span></button>
+        <button class="wb-tool" type="button" id="wbNew"><i class="fa fa-folder-plus"></i><span>New</span></button>
+        <button class="wb-tool" type="button" id="wbSave"><i class="fa fa-cloud-arrow-up"></i><span>Save</span></button>
+        <button class="wb-tool" type="button" id="wbExport"><i class="fa fa-file-lines"></i><span>Export</span></button>
+        <button class="wb-tool" type="button" id="wbPrint"><i class="fa fa-print"></i><span>Print</span></button>
+      </div>
+      <div class="wb-group g-voice">
+        <button class="wb-tool" type="button" id="wbRead"><i class="fa fa-volume-high"></i><span>Read</span></button>
+        <button class="wb-tool" type="button" id="wbStopVoice"><i class="fa fa-stop"></i><span>Stop</span></button>
+        <button class="wb-tool" type="button" id="wbDictate"><i class="fa fa-microphone"></i><span>Dictate</span></button>
+      </div>
+      <div class="wb-group g-more">
+        <a class="wb-tool" href="/pages/reader.html"><i class="fa fa-camera"></i><span>Reader</span></a>
+        <button class="wb-tool" type="button" id="wbBg"><i class="fa fa-circle-half-stroke"></i><span>Theme</span></button>
+        <button class="wb-tool" type="button" id="wbTools"><i class="fa fa-folder-open"></i><span>Projects</span></button>
+      </div>
+    </nav>
 
+    <div id="wbPages" class="wb-pages"></div>
+    <input type="file" id="wbFile" accept=".txt,.md,.wordbud,text/plain,text/markdown,application/json" hidden />
+  </main>
+
+  <div id="wbScrim" class="wb-scrim" hidden></div>
+  <aside id="wbSide" class="wb-side" hidden>
+    <div class="wb-side-head"><h4>Projects</h4><button id="wbClose" class="wb-close" type="button" aria-label="Close"><i class="fa fa-xmark"></i></button></div>
     <div class="wb-sec">
-      <h5>Pages</h5>
-      <div class="wb-row">
-        <button class="wb-btn wide" type="button" id="wbAddPage"><i class="fa fa-plus"></i> Add page</button>
-        <button class="wb-btn wide" type="button" id="wbImport"><i class="fa fa-file-import"></i> Import file</button>
-      </div>
-      <input type="file" id="wbFile" accept=".txt,.md,.wordbud,text/plain,text/markdown,application/json" hidden />
+      <h5>Auto saved on this phone</h5>
+      <div id="draftList" class="wb-saved"><p class="wb-note">No drafts yet.</p></div>
     </div>
-
-    <div class="wb-sec">
-      <h5>Project</h5>
-      <div class="wb-row">
-        <button class="wb-btn wide" type="button" id="wbNew"><i class="fa fa-folder-plus"></i> New project</button>
-        <button class="wb-btn wide" type="button" id="wbSave"><i class="fa fa-cloud-arrow-up"></i> Save to grid</button>
-        <button class="wb-btn wide" type="button" id="wbExport"><i class="fa fa-file-lines"></i> Export text</button>
-        <button class="wb-btn wide" type="button" id="wbPrint"><i class="fa fa-print"></i> Print</button>
-      </div>
-    </div>
-
     <div class="wb-sec">
       <h5>Saved to grid</h5>
       <div id="savedList" class="wb-saved"><p class="wb-note">No saved projects yet.</p></div>
-    </div>
-
-    <div class="wb-sec">
-      <h5>Tools</h5>
-      <div class="wb-row"><a class="wb-btn wide" href="/pages/reader.html"><i class="fa fa-camera"></i> Image reader</a></div>
-    </div>
-    <div class="wb-sec">
-      <h5>Voice</h5>
-      <div class="wb-row">
-        <button class="wb-btn wide" type="button" id="wbRead"><i class="fa fa-volume-high"></i> Read page</button>
-        <button class="wb-btn wide" type="button" id="wbStopVoice"><i class="fa fa-stop"></i> Stop</button>
-        <button class="wb-btn wide" type="button" id="wbDictate"><i class="fa fa-microphone"></i> Dictate</button>
-      </div>
-    </div>
-    <div class="wb-sec">
-      <h5>Background</h5>
-      <div class="wb-row"><button class="wb-btn wide" type="button" id="wbBg"><i class="fa fa-circle-half-stroke"></i> Toggle background</button></div>
     </div>
   </aside>
 
@@ -162,14 +153,14 @@
     if (requireAuth()) {
       renderDrawerFor(localStorage.getItem("reccord_account_type") || "");
       const $ = function (id) { return document.getElementById(id); };
-      const MM = 3.7795;
+      const MM_LONG = 297;
       const WL = 100000, LL = 7500, WARN = 0.9, DELAY = 3500;
       const SIZES = { A4: [210, 297], A5: [148, 210], CARD: [100, 150], TEXTBOOK: [152, 229] };
       const BG = ["wb-sandy", "wb-dark", "wb-light"];
       const st = { name: "Untitled", size: "A4", orient: "portrait", objectId: null };
       let lastEdit = null, timer = null;
 
-      function flash(text) { $("styleNote").textContent = text; }
+      function flash(text) { $("wbStatus").textContent = text; }
       function pages() { return Array.from(document.querySelectorAll(".wb-page")); }
       function editOf(page) { return page.querySelector(".wb-edit"); }
       function dims() {
@@ -178,9 +169,12 @@
       }
       function sizePage(page) {
         const d = dims();
-        page.style.maxWidth = (d[0] * MM) + "px";
+        const avail = $("wbPages").clientWidth || (window.innerWidth - 24);
+        const scale = avail / MM_LONG;
+        page.style.width = Math.round(d[0] * scale) + "px";
         page.style.aspectRatio = d[0] + " / " + d[1];
       }
+      function sizeAll() { pages().forEach(sizePage); pages().forEach(updateCounts); }
 
       function collect(node, a, out) {
         Array.from(node.childNodes).forEach(function (c) {
@@ -267,6 +261,15 @@
         });
         if (!edit.childNodes.length) edit.appendChild(document.createElement("p")).appendChild(document.createElement("br"));
       }
+      function applyPageStyle(edit, style) {
+        style = style || {};
+        if (style.font) edit.style.fontFamily = style.font;
+        if (style.size) edit.style.fontSize = style.size;
+        if (style.color) edit.style.color = style.color;
+      }
+      function pageStyleOf(edit) {
+        return { font: edit.style.fontFamily || "", size: edit.style.fontSize || "", color: edit.style.color || "" };
+      }
 
       function countOf(text) {
         const t = text.trim();
@@ -289,7 +292,7 @@
         if (warn) w.textContent = c.w >= WL || c.l >= LL ? "Full" : "Nearly full";
         else if (w) w.remove();
       }
-      function makePage(blocks) {
+      function makePage(blocks, style) {
         const page = document.createElement("section");
         page.className = "wb-page";
         const head = document.createElement("div");
@@ -313,24 +316,29 @@
         edit.setAttribute("role", "textbox");
         edit.setAttribute("aria-multiline", "true");
         buildEdit(edit, blocks);
+        applyPageStyle(edit, style);
         page.append(head, edit);
-        sizePage(page);
         $("wbPages").appendChild(page);
+        sizePage(page);
+        RICH.bindEditable(edit);
         updateCounts(page);
         return page;
       }
       function ensurePage(idx) {
         const list = pages();
         if (idx < list.length) return list[idx];
-        return makePage([]);
+        return makePage([], null);
       }
       function removePage(page) {
         const text = editOf(page).innerText.trim();
         if (text && !confirm("Remove this page? Its text will be deleted.")) return;
         page.remove();
-        if (!pages().length) makePage([]);
+        if (!pages().length) makePage([], null);
         pages().forEach(updateCounts);
         touched();
+      }
+      function splitTextBlocks(edit) {
+        return edit.childNodes.length;
       }
       function reflow(startIdx) {
         let p = startIdx;
@@ -338,7 +346,7 @@
           const list = pages();
           if (p >= list.length) break;
           const edit = editOf(list[p]);
-          if (edit.scrollHeight <= edit.clientHeight + 2 || edit.childNodes.length <= 1) { p++; continue; }
+          if (edit.scrollHeight <= edit.clientHeight + 2 || splitTextBlocks(edit) <= 1) { p++; continue; }
           const next = ensurePage(p + 1);
           const ne = editOf(next);
           ne.insertBefore(edit.lastChild, ne.firstChild);
@@ -347,16 +355,17 @@
       }
 
       function modelOf() {
-        return { v: 1, name: st.name, size: st.size, orient: st.orient,
-          pages: pages().map(function (p) { return { blocks: serializeEdit(editOf(p)) }; }) };
+        return { v: 2, name: st.name, size: st.size, orient: st.orient,
+          pages: pages().map(function (p) { return { blocks: serializeEdit(editOf(p)), style: pageStyleOf(editOf(p)) }; }) };
       }
       function loadModel(model) {
         st.size = model.size || "A4";
         st.orient = model.orient || "portrait";
         $("wbPages").innerHTML = "";
-        (model.pages || []).forEach(function (p) { makePage(p.blocks || []); });
-        if (!pages().length) makePage([]);
+        (model.pages || []).forEach(function (p) { makePage(p.blocks || [], p.style || null); });
+        if (!pages().length) makePage([], null);
         applyPaperButtons();
+        reflow(0);
       }
       function setName(name) {
         st.name = name;
@@ -366,6 +375,7 @@
       function writeDraft() {
         localStorage.setItem("wordbud:draft:" + st.name, JSON.stringify(modelOf()));
         $("wbStatus").textContent = "Draft saved";
+        renderDrafts();
       }
       function touched() {
         $("wbStatus").textContent = "Unsaved";
@@ -378,18 +388,23 @@
         return !!(sel && sel.rangeCount && lastEdit && lastEdit.contains(sel.anchorNode) && !sel.isCollapsed);
       }
       function applyStyle(prop, value) {
-        if (!selectionInEdit()) { flash("Select text inside a page first."); return; }
-        const sel = window.getSelection();
-        const range = sel.getRangeAt(0);
-        const span = document.createElement("span");
-        span.style[prop] = value;
-        span.appendChild(range.extractContents());
-        range.insertNode(span);
-        sel.removeAllRanges();
-        const nr = document.createRange();
-        nr.selectNodeContents(span);
-        sel.addRange(nr);
-        flash("Applied.");
+        if (selectionInEdit()) {
+          const sel = window.getSelection();
+          const range = sel.getRangeAt(0);
+          const span = document.createElement("span");
+          span.style[prop] = value;
+          span.appendChild(range.extractContents());
+          range.insertNode(span);
+          sel.removeAllRanges();
+          const nr = document.createRange();
+          nr.selectNodeContents(span);
+          sel.addRange(nr);
+          flash("Applied to selection.");
+        } else {
+          const targets = lastEdit ? [lastEdit] : pages().map(editOf);
+          targets.forEach(function (edit) { edit.style[prop] = value; });
+          flash("Applied to the face.");
+        }
         touched();
       }
       function runCmd(name) {
@@ -419,6 +434,7 @@
           localStorage.removeItem("wordbud:draft:" + st.name);
           $("wbStatus").textContent = "Saved to grid";
           loadSaved();
+          renderDrafts();
         } catch (e) {
           $("wbStatus").textContent = "Not saved";
           flash(e.message);
@@ -440,6 +456,36 @@
           closeTools();
         } catch (e) { flash(e.message); }
       }
+      function renderDrafts() {
+        const box = $("draftList");
+        const names = [];
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (k && k.indexOf("wordbud:draft:") === 0) names.push(k.slice("wordbud:draft:".length));
+        }
+        box.innerHTML = "";
+        if (!names.length) { box.innerHTML = '<p class="wb-note">No drafts yet.</p>'; return; }
+        names.sort().forEach(function (name) {
+          const b = document.createElement("button");
+          b.type = "button";
+          const t = document.createElement("span");
+          t.textContent = name;
+          const d = document.createElement("small");
+          d.textContent = "Auto saved on this phone";
+          b.append(t, d);
+          b.onclick = function () {
+            try {
+              const draft = JSON.parse(localStorage.getItem("wordbud:draft:" + name) || "null");
+              if (!draft) return;
+              setName(name);
+              loadModel(draft);
+              $("wbStatus").textContent = "Draft opened";
+              closeTools();
+            } catch (e) { flash("This draft could not be opened."); }
+          };
+          box.appendChild(b);
+        });
+      }
       async function loadSaved() {
         const box = $("savedList");
         try {
@@ -455,7 +501,6 @@
           rows.forEach(function (c) {
             const b = document.createElement("button");
             b.type = "button";
-            b.innerHTML = "";
             const t = document.createElement("span");
             t.textContent = c.name;
             const d = document.createElement("small");
@@ -495,10 +540,9 @@
         const model = modelOf();
         const d = dims();
         const body = model.pages.map(function (p) {
-          const blocks = p.blocks;
           const parts = [];
           let open = null;
-          blocks.forEach(function (b) {
+          p.blocks.forEach(function (b) {
             if (b.k === "ul" || b.k === "ol") {
               if (open !== b.k) { if (open) parts.push("</" + open + ">"); parts.push("<" + b.k + ">"); open = b.k; }
               parts.push(htmlOfBlocks([b]));
@@ -508,7 +552,12 @@
             }
           });
           if (open) parts.push("</" + open + ">");
-          return '<section class="pg">' + parts.join("") + "</section>";
+          const s = p.style || {};
+          const pageCss = [];
+          if (s.font) pageCss.push("font-family:" + s.font);
+          if (s.size) pageCss.push("font-size:" + s.size);
+          if (s.color) pageCss.push("color:" + s.color);
+          return '<section class="pg" style="' + pageCss.join(";") + '">' + parts.join("") + "</section>";
         }).join("");
         const w = window.open("", "_blank");
         if (!w) { flash("Allow pop-ups to print."); return; }
@@ -536,11 +585,13 @@
       function applyPaperButtons() {
         document.querySelectorAll("[data-size]").forEach(function (b) { b.classList.toggle("on", b.dataset.size === st.size); });
         document.querySelectorAll("[data-orient]").forEach(function (b) { b.classList.toggle("on", b.dataset.orient === st.orient); });
-        pages().forEach(function (p) { sizePage(p); updateCounts(p); });
+        sizeAll();
+        reflow(0);
       }
       function openTools(open) {
         $("wbSide").hidden = !open;
         $("wbScrim").hidden = !open;
+        if (open) { renderDrafts(); loadSaved(); }
       }
       function closeTools() { openTools(false); }
 
@@ -584,8 +635,9 @@
         const text = (e.clipboardData || window.clipboardData).getData("text/plain");
         document.execCommand("insertText", false, text);
       });
+      window.addEventListener("resize", function () { sizeAll(); reflow(0); });
 
-      $("wbAddPage").onclick = function () { makePage([]); touched(); };
+      $("wbAddPage").onclick = function () { makePage([], null); touched(); };
       $("wbImport").onclick = function () { $("wbFile").click(); };
       $("wbFile").onchange = function () {
         const file = this.files && this.files[0];
@@ -618,7 +670,6 @@
         st.objectId = null;
         loadModel({ size: st.size, orient: st.orient, pages: [] });
         $("wbStatus").textContent = "Draft";
-        closeTools();
       };
       $("wbSave").onclick = function () { saveGrid(); };
       $("wbExport").onclick = exportText;
@@ -659,6 +710,7 @@
         if (draft) loadModel(draft); else loadModel({ size: "A4", orient: "portrait", pages: [] });
       } catch (e) { loadModel({ size: "A4", orient: "portrait", pages: [] }); }
       applyPaperButtons();
+      renderDrafts();
       loadSaved();
     }
   </script>
