@@ -70,6 +70,19 @@
       <div class="rd-tags" id="tags"></div>
     </section>
 
+    <section class="rd-card" id="archiveBox">
+      <p class="rd-title">Test: read a zip of code or files</p>
+      <p class="rd-meta">Upload a zip (for example, your GitHub repository download). Every image inside is read with OCR. Nothing is saved.</p>
+      <div class="rd-stack">
+        <button class="rd-btn" type="button" id="btnZip"><i class="fa fa-file-zipper"></i> Choose zip</button>
+        <input type="file" id="fileZip" class="rd-file" accept=".zip,application/zip" />
+        <p class="rd-meta" id="zipMeta"></p>
+        <button class="rd-btn primary" type="button" id="btnZipRun" disabled><i class="fa fa-wand-magic-sparkles"></i> Read zip</button>
+        <p class="rd-err" id="zipErr"></p>
+      </div>
+      <div id="zipOut" class="rd-stack"></div>
+    </section>
+
     <section class="rd-card" id="saveBox" hidden>
       <p class="rd-title">3. Save to grid</p>
       <div class="rd-stack">
@@ -126,6 +139,89 @@
         if (!result) return;
         const r = RECCORD_VOICE.speak(result.text);
         if (!r.ok) $("runErr").textContent = r.reason;
+      };
+      let zipFile = null;
+      $("btnZip").onclick = function () { $("fileZip").click(); };
+      $("fileZip").onchange = function () {
+        zipFile = this.files[0] || null;
+        $("zipMeta").textContent = zipFile ? zipFile.name + " · " + Math.round(zipFile.size / 1024) + " KB" : "";
+        $("btnZipRun").disabled = !zipFile;
+        this.value = "";
+      };
+      $("btnZipRun").onclick = async function () {
+        if (!zipFile) return;
+        const btn = $("btnZipRun");
+        $("zipErr").textContent = "";
+        $("zipOut").innerHTML = "";
+        btn.disabled = true;
+        btn.textContent = "Reading...";
+        try {
+          const dataUrl = await readAsDataUrl(zipFile);
+          const data = await api("/reader/archive", { method: "POST", body: { data_url: dataUrl } });
+          const head = document.createElement("p");
+          head.className = "rd-meta";
+          head.textContent = data.entries + " entries · " + data.images_found + " images found · " + data.images_read + " read · " +
+            data.code_and_other_files + " code and other files · " + data.skipped_unsafe_paths + " unsafe paths skipped";
+          $("zipOut").appendChild(head);
+          if (!data.results.length) {
+            const e = document.createElement("p");
+            e.className = "rd-empty";
+            e.textContent = "No images in this zip.";
+            $("zipOut").appendChild(e);
+          }
+          data.results.forEach(function (r) {
+            const card = document.createElement("div");
+            card.className = "rd-card";
+            const t = document.createElement("p");
+            t.className = "rd-title";
+            t.textContent = r.file;
+            card.appendChild(t);
+            if (r.error) {
+              const er = document.createElement("p");
+              er.className = "rd-err";
+              er.textContent = r.error;
+              card.appendChild(er);
+            } else if (!r.lines.length) {
+              const em = document.createElement("p");
+              em.className = "rd-empty";
+              em.textContent = "No text found.";
+              card.appendChild(em);
+            } else {
+              const lines = document.createElement("div");
+              lines.className = "rd-lines";
+              r.lines.forEach(function (l) {
+                const d = document.createElement("div");
+                d.className = "rd-line" + (l.low ? " rd-low" : "");
+                d.textContent = l.text;
+                lines.appendChild(d);
+              });
+              card.appendChild(lines);
+              Object.keys(r.tags).forEach(function (k) {
+                const row = document.createElement("div");
+                row.className = "rd-group";
+                const lb = document.createElement("span");
+                lb.className = "rd-label";
+                lb.textContent = r.labels[k] || k;
+                const chips = document.createElement("div");
+                chips.className = "rd-chips";
+                r.tags[k].forEach(function (v) {
+                  const c = document.createElement("span");
+                  c.className = "rd-chip";
+                  c.textContent = v;
+                  chips.appendChild(c);
+                });
+                row.append(lb, chips);
+                card.appendChild(row);
+              });
+            }
+            $("zipOut").appendChild(card);
+          });
+        } catch (e) {
+          $("zipErr").textContent = e.message;
+        } finally {
+          btn.disabled = !zipFile;
+          btn.innerHTML = '<i class="fa fa-wand-magic-sparkles"></i> Read zip';
+        }
       };
       function confText(c) { return Math.round(c * 100) + "%"; }
 

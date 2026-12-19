@@ -8,6 +8,8 @@ from __future__ import annotations
 import base64
 import binascii
 import io
+import posixpath
+import zipfile
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -68,3 +70,93 @@ def run_reader(payload: RunRequest, principal: AuthenticatedPrincipal = Depends(
         "labels": {k: LABELS.get(k, k) for k in tags},
         "low_count": sum(1 for line in lines if line["low"]),
     }
+
+
+ARCHIVE_MAX_BYTES = 25 * 1024 * 1024
+ARCHIVE_MAX_ENTRIES = 500
+ARCHIVE_MAX_UNPACKED = 60 * 1024 * 1024
+ARCHIVE_MAX_IMAGES = 20
+IMAGE_EXTS = (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif", ".tif", ".tiff")
+
+
+class ArchiveRequest(BaseModel):
+    data_url: str = Field(min_length=20)
+
+
+def _safe_name(name: str) -> bool:
+    if not name or name.startswith("/") or "\\" in name:
+        return False
+    norm = posixpath.normpath(name)
+    return not (norm.startswith("..") or "/../" in f"/{norm}/")
+
+
+@router.post("/archive")
+def run_archive(payload: ArchiveRequest, principal: AuthenticatedPrincipal = Depends(get_current_principal)):
+    from PIL import Image
+    import numpy as np
+    from app.core.ocr import _engine
+
+    head, _, body = payload.data_url.partition(",")
+    if not head.startswith("data:") or not body:
+        raise HTTPException(status_code=400, detail="Send the zip as a data URL")
+    try:
+        raw = base64.b64decode(body)
+    except (binascii.Error, ValueError):
+        raise HTTPException(status_code=400, detail="The zip data is damaged") from None
+    if len(raw) > ARCHIVE_MAX_BYTES:
+        raise HTTPException(status_code=413, detail="The zip is larger than 25 MB")
+    try:
+        zf = zipfile.ZipFile(io.BytesIO(raw))
+    except zipfile.BadZipFile:
+        raise HTTPException(status_code=400, detail="This is not a zip file") from None
+
+    infos = zf.infolist()
+    if len(infos) > ARCHIVE_MAX_ENTRIES:
+        raise HTTPException(status_code=413, detail="The zip has more than 500 entries")
+    if sum(i.file_size for i in infos) > ARCHIVE_MAX_UNPACKED:
+        raise HTTPException(status_code=413, detail="The zip unpacks to more than 60 MB")
+
+    engine = _engine()
+    images, code_files, skipped = [], 0, 0
+    for info in infos:
+        if info.is_dir():
+            continue
+        name = info.filename
+        if not _safe_name(name):
+            skipped += 1
+            continue
+        lower = name.lower()
+        if lower.endswith(IMAGE_EXTS):
+            images.append(info)
+        else:
+            code_files += 1
+
+    results = []
+    for info in images[:ARCHIVE_MAX_IMAGES]:
+        entry = {"file": info.filename, "lines": [], "tags": {}, "labels": {}, "error": ""}
+        try:
+            img = Image.open(io.BytesIO(zf.read(info))).convert("RGB")
+            img.thumbnail((MAX_EDGE, MAX_EDGE))
+            found, _ = engine(np.array(img))
+            lines = []
+            for item in found or []:
+                score = float(item[2]) if len(item) > 2 else 0.0
+                lines.append({"text": str(item[1]), "confidence": round(score, 3), "low": score < LOW_CONFIDENCE})
+            text_all = "\n".join(l["text"] for l in lines)
+            entry["lines"] = lines
+            entry["text"] = text_all
+            entry["tags"] = tag_text(text_all)
+            entry["labels"] = {k: LABELS.get(k, k) for k in entry["tags"]}
+        except Exception:
+            entry["error"] = "This image could not be read"
+        results.append(entry)
+
+    return {
+        "entries": len(infos),
+        "images_found": len(images),
+        "images_read": len(results),
+        "code_and_other_files": code_files,
+        "skipped_unsafe_paths": skipped,
+        "results": results,
+    }
+
