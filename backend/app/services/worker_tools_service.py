@@ -33,3 +33,13 @@ def set_grant(db: Session, *, worker_id, tool: str, enabled: bool, by_user_id) -
     row.updated_at = datetime.now(timezone.utc)
     db.commit()
     return grants_for(db, worker_id)
+
+
+def worker_has_tool(db: Session, user_id, tool: str) -> bool:
+    """True when the worker linked to this user has the tool switched on."""
+    from app.models.worker import Worker
+    worker = db.scalar(select(Worker).where(Worker.user_id == user_id))
+    if worker is None:
+        return False
+    return bool(grants_for(db, worker.id).get(tool))
+

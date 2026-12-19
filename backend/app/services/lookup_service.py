@@ -61,7 +61,7 @@ def _source_map(db, doc_found: dict) -> dict:
 
 
 def run_lookup(db: Session, *, tenant_key: str, query: str, language=None, mode=None, face=None,
-               **_unused) -> dict:
+               author_user_id=None, **_unused) -> dict:
     mode = mode or DEFAULT_MODE
     qwords = words_of(query) or [query.strip().lower()]
     start = exact_cells(query, language or detect_language(query))[0]
@@ -111,6 +111,20 @@ def run_lookup(db: Session, *, tenant_key: str, query: str, language=None, mode=
                          "revision": None, "marker": ""}
 
     source_map = _source_map(db, doc_found)
+    if author_user_id is not None and hits:
+        from uuid import UUID
+        from app.models.object import ObjectRecord
+        ids = []
+        for k in hits:
+            try:
+                ids.append(UUID(k))
+            except ValueError:
+                pass
+        mine = set()
+        if ids:
+            mine = {str(i) for i in db.scalars(select(ObjectRecord.id).where(
+                ObjectRecord.author_user_id == author_user_id, ObjectRecord.id.in_(ids))).all()}
+        hits = {k: v for k, v in hits.items() if k in mine}
     scored = []
     for key, h in hits.items():
         f = found.get(key, {"words": {}, "fields": set()})

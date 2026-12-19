@@ -122,7 +122,8 @@
   <script>
 (async function () {
   var box = document.getElementById("adminDash");
-  if (!box || localStorage.getItem("reccord_account_type") !== "organisation") return;
+  var me = await api("/me").catch(function () { return {}; });
+  if (!box || !me.is_org_admin) return;
   var org = JSON.parse(localStorage.getItem("reccord_organisation") || "null") || {};
   if (!org.id) return;
   box.hidden = false;

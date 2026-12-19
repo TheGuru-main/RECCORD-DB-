@@ -13,6 +13,7 @@ TOOLS: tuple[tuple[str, str, bool], ...] = (
     ("polls_surveys", "Polls and surveys", False),
     ("lookup_org", "Lookup across the whole organisation", False),
     ("notifications", "Send notifications to others", False),
+    ("department_admin", "Department admin: manages commits and workers in their department", False),
 )
 TOOL_KEYS = tuple(key for key, _, _ in TOOLS)
 DEFAULT_ON = frozenset(key for key, _, on in TOOLS if on)

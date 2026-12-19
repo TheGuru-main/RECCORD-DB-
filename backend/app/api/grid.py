@@ -151,9 +151,15 @@ def grid_lookup(
         face_pair = (cols, rows)
     kind, tenant_id, _owner = _tenant_for(principal)
     tenant_key = _tenant_prefix(kind, str(tenant_id))
+    scope_user = None
+    if principal.account_type == "worker":
+        from app.services.worker_tools_service import worker_has_tool
+        if not worker_has_tool(db, principal.user.id, "lookup_org"):
+            scope_user = principal.user.id
     return run_lookup(
         db,
         tenant_key=tenant_key,
+        author_user_id=scope_user,
         query=query,
         language=language,
         mode=mode,
