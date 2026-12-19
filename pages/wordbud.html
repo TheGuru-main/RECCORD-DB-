@@ -337,16 +337,13 @@
         pages().forEach(updateCounts);
         touched();
       }
-      function splitTextBlocks(edit) {
-        return edit.childNodes.length;
-      }
       function reflow(startIdx) {
         let p = startIdx;
         for (let guard = 0; guard < 5000; guard++) {
           const list = pages();
           if (p >= list.length) break;
           const edit = editOf(list[p]);
-          if (edit.scrollHeight <= edit.clientHeight + 2 || splitTextBlocks(edit) <= 1) { p++; continue; }
+          if (edit.scrollHeight <= edit.clientHeight + 2 || edit.childNodes.length <= 1) { p++; continue; }
           const next = ensurePage(p + 1);
           const ne = editOf(next);
           ne.insertBefore(edit.lastChild, ne.firstChild);
