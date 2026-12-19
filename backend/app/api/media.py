@@ -249,6 +249,8 @@ def queue_ocr(
         key = f.get("key")
         if not key:
             continue
+        if str(f.get("filename") or "").lower().endswith(".wordbud"):
+            continue
         already = db.scalar(select(OcrJob.id).where(
             OcrJob.object_id == obj.id, OcrJob.key == key, OcrJob.status.in_(["queued", "done"])))
         if already is not None:

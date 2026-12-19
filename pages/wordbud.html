@@ -16,7 +16,6 @@
     .wb-title { display: flex; gap: 0.5rem; align-items: center; margin: 0.2rem 0 0.5rem; }
     .wb-name { flex: 1; min-width: 0; border: 0; background: transparent; color: inherit; font: 700 0.95rem/1.2 system-ui, sans-serif; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0.25rem 0; }
     .wb-status { font-size: 0.72rem; opacity: 0.75; white-space: nowrap; }
-    .wb-tools { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px; margin-bottom: 0.7rem; border-radius: 12px; background: rgba(0,0,0,0.08); }
     body.wb-dark .wb-tools { background: rgba(255,255,255,0.06); }
     .wb-group { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 10px; border: 1px solid rgba(0,0,0,0.12); }
     body.wb-dark .wb-group { border-color: rgba(255,255,255,0.14); }
@@ -59,6 +58,15 @@
     .wb-scrim { position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 310; }
     .wb-scrim[hidden] { display: none; }
     .wb-close { width: 40px; height: 40px; border-radius: 12px; border: 1px solid rgba(224,176,122,0.4); background: rgba(255,255,255,0.06); color: #f4efe6; }
+    body.wb-sandy .wb-page, body.wb-light .wb-page { background: #fff !important; color: #111 !important; }
+    body.wb-sandy .wb-edit, body.wb-light .wb-edit { color: #111 !important; }
+    body.wb-dark .wb-page { background: #1d1d1d !important; color: #f4efe6 !important; }
+    body.wb-dark .wb-edit { color: #f4efe6 !important; }
+    .wb-tools { position: fixed; top: 52px; left: 0; right: 0; z-index: 180; flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 0; border-radius: 0; padding: 6px 8px; background: rgba(255,250,240,0.97); border-bottom: 1px solid #e0b07a; }
+    body.wb-dark .wb-tools { background: rgba(26,16,10,0.96); }
+    .wb-tools .wb-group { flex: 0 0 auto; }
+    .wb-main { padding-top: 8.4rem !important; }
+    body { overflow-x: hidden; }
   </style>
 </head>
 <body class="wb wb-sandy">
@@ -169,9 +177,7 @@
       }
       function sizePage(page) {
         const d = dims();
-        const avail = $("wbPages").clientWidth || (window.innerWidth - 24);
-        const scale = avail / MM_LONG;
-        page.style.width = Math.round(d[0] * scale) + "px";
+        page.style.width = Math.min(100, (d[0] / MM_LONG) * 100) + "%";
         page.style.aspectRatio = d[0] + " / " + d[1];
       }
       function sizeAll() { pages().forEach(sizePage); pages().forEach(updateCounts); }
@@ -453,6 +459,10 @@
           await MediaAPI.upload(obj.id, st.name + ".wordbud", "application/json", await dataUrl(JSON.stringify(model), "application/json"));
           await MediaAPI.upload(obj.id, st.name + ".txt", "text/plain", await dataUrl(plain, "text/plain"));
           st.objectId = obj.id;
+          const index = JSON.parse(localStorage.getItem("wordbud:saved") || "[]");
+          index.unshift({ id: obj.id, name: st.name, at: Date.now() });
+          localStorage.setItem("wordbud:saved", JSON.stringify(index.slice(0, 200)));
+          api("/media/object/" + encodeURIComponent(obj.id) + "/ocr", { method: "POST" }).catch(function () {});
           localStorage.removeItem("wordbud:draft:" + st.name);
           $("wbStatus").textContent = "Saved to grid";
           loadSaved();
@@ -510,28 +520,33 @@
       }
       async function loadSaved() {
         const box = $("savedList");
+        const byId = {};
+        JSON.parse(localStorage.getItem("wordbud:saved") || "[]").forEach(function (c) {
+          byId[c.id] = { id: c.id, name: c.name, at: c.at };
+        });
         try {
           const data = await api("/objects/mine");
-          const seen = {};
-          const rows = (data.commits || []).filter(function (c) {
-            if (c.description !== "Wordbud project" || seen[c.name]) return false;
-            seen[c.name] = true;
-            return true;
+          (data.commits || []).forEach(function (c) {
+            if (c.description === "Wordbud project" && !byId[c.id]) {
+              byId[c.id] = { id: c.id, name: c.name, at: Date.parse(c.created_at) || 0 };
+            }
           });
-          box.innerHTML = "";
-          if (!rows.length) { box.innerHTML = '<p class="wb-note">No saved projects yet.</p>'; return; }
-          rows.forEach(function (c) {
-            const b = document.createElement("button");
-            b.type = "button";
-            const t = document.createElement("span");
-            t.textContent = c.name;
-            const d = document.createElement("small");
-            d.textContent = c.created_at ? new Date(c.created_at).toLocaleString() : "";
-            b.append(t, d);
-            b.onclick = function () { openSaved(c.id, c.name); };
-            box.appendChild(b);
-          });
-        } catch (e) { box.innerHTML = '<p class="wb-note"></p>'; box.firstChild.textContent = e.message; }
+        } catch (e) { flash(e.message); }
+        const rows = Object.keys(byId).map(function (k) { return byId[k]; })
+          .sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
+        box.innerHTML = "";
+        if (!rows.length) { box.innerHTML = '<p class="wb-note">No saved projects yet.</p>'; return; }
+        rows.forEach(function (c) {
+          const b = document.createElement("button");
+          b.type = "button";
+          const t = document.createElement("span");
+          t.textContent = c.name;
+          const d = document.createElement("small");
+          d.textContent = c.at ? new Date(c.at).toLocaleString() : "";
+          b.append(t, d);
+          b.onclick = function () { openSaved(c.id, c.name); };
+          box.appendChild(b);
+        });
       }
 
       function escapeHtml(t) {

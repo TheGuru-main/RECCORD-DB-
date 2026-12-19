@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
   <script src="/js/shell.js"></script>
   <style>
-    .rd-main { padding: 4.5rem 0.9rem 2.5rem; max-width: 720px; margin: 0 auto; box-sizing: border-box; font-family: ui-monospace, Menlo, Consolas, monospace; font-style: italic; }
+    .rd-main { padding: 4.5rem 0.9rem 2.5rem; max-width: 980px; margin: 0 auto; box-sizing: border-box; font-family: ui-monospace, Menlo, Consolas, monospace; font-style: italic; }
     .rd-card { border-radius: 18px; padding: 0.9rem; margin-bottom: 0.9rem; background: linear-gradient(145deg, rgba(255,255,255,0.09), rgba(255,255,255,0.02)); border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 8px 20px rgba(0,0,0,0.2); }
     .rd-title { font-size: 0.74rem; letter-spacing: 0.12em; text-transform: uppercase; color: #e0b07a; margin: 0 0 0.6rem; font-weight: 700; }
     .rd-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
@@ -96,6 +96,7 @@
           <button class="rd-btn" type="button" id="btnWsShipAll"><i class="fa fa-file-lines"></i> Ship all to Wordbud</button>
           <button class="rd-btn" type="button" id="btnWsSelectAll"><i class="fa fa-square-check"></i> Select all</button>
           <button class="rd-btn" type="button" id="btnWsRebuildSel"><i class="fa fa-rotate"></i> Rebuild selected</button>
+          <button class="rd-btn" type="button" id="btnWsCommitSel"><i class="fa fa-cloud-arrow-up"></i> Commit selected to grid</button>
           <button class="rd-btn" type="button" id="btnWsRemoveSel"><i class="fa fa-trash"></i> Remove selected</button>
           <button class="rd-btn" type="button" id="btnWsClear"><i class="fa fa-trash"></i> Clear</button>
         </div>
@@ -164,7 +165,16 @@
       $("btnZip").onclick = function () { $("fileZip").click(); };
       $("fileZip").onchange = function () {
         zipFile = this.files[0] || null;
-        $("zipMeta").textContent = zipFile ? zipFile.name + " · " + Math.round(zipFile.size / 1024) + " KB" : "";
+        const zm = $("zipMeta");
+        zm.innerHTML = "";
+        if (zipFile) {
+          const zb = document.createElement("button");
+          zb.type = "button";
+          zb.className = "rd-btn";
+          zb.innerHTML = '<i class="fa fa-file-zipper"></i> ' + zipFile.name + " · " + Math.round(zipFile.size / 1024) + " KB";
+          zb.onclick = function () { window.open(URL.createObjectURL(zipFile), "_blank"); };
+          zm.appendChild(zb);
+        }
         $("btnZipRun").disabled = !zipFile;
         this.value = "";
       };
@@ -304,7 +314,7 @@
             wsStatus(wsSel().length + " selected");
           };
           const title = document.createElement("span");
-          title.textContent = it.name + (it.method ? " · " + it.method : "");
+          title.textContent = it.name;
           head.append(cb, title);
           card.appendChild(head);
           if (it.error) {
@@ -357,6 +367,11 @@
             b.onclick = fn;
             return b;
           };
+          row.appendChild(mk("fa-file-lines", "Open file", function () {
+            const u = it.file ? URL.createObjectURL(it.file) : it.data_url;
+            if (u) window.open(u, "_blank");
+          }, !(it.file || it.data_url), "Open the original file"));
+          row.appendChild(mk("fa-cloud-arrow-up", "Commit to grid", function () { wsCommit(it); }));
           row.appendChild(mk("fa-volume-high", "Read", function () {
             const r = RECCORD_VOICE.speak(it.text);
             if (!r.ok) wsStatus(r.reason);
@@ -364,9 +379,9 @@
           row.appendChild(mk("fa-rotate", "Rebuild", function () { wsRebuild(it); },
             !it.file, "Items from a zip have no file to read again"));
           row.appendChild(mk("fa-file-export", "Export", function () { wsDownload(it.name, it.text || ""); }));
-          row.appendChild(mk("fa-file-lines", "Ship to Wordbud", function () {
-            const p = wsShipText(it.text);
-            wsStatus("Added as a new Wordbud page in project " + p + ". Open Wordbud to continue.");
+          row.appendChild(mk("fa-file-lines", "Ship to Wordbud", async function () {
+            const p = await wsShipItem(it);
+            if (p) wsStatus("Created Wordbud project " + p + ". Open Wordbud to continue.");
           }));
           row.appendChild(mk("fa-trash", "Remove", function () {
             ws.items = ws.items.filter(function (x) { return x !== it; });
@@ -376,6 +391,44 @@
           box.appendChild(card);
         });
       }
+      function wsRecognised(n) {
+        const t = String(n || "").trim();
+        if (t.length < 3 || !/[A-Za-z\u00C0-\uFFFF]/.test(t)) return false;
+        return ["untitled", "unnamed", "new", "project"].indexOf(t.toLowerCase()) === -1;
+      }
+      async function wsShipItem(it) {
+        let suggestion = String(it.name || "").replace(/\.[^.]+$/, "").replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 80);
+        for (;;) {
+          const answer = prompt("Name the Wordbud project for this file. Each file gets its own project.", suggestion);
+          if (answer === null) return null;
+          const name = answer.trim().slice(0, 80);
+          if (wsRecognised(name) && !localStorage.getItem("wordbud:draft:" + name)) {
+            const blocks = String(it.text || "").split("\n").map(function (line) {
+              return { k: "p", align: "left", runs: [{ text: line }] };
+            });
+            localStorage.setItem("wordbud:draft:" + name, JSON.stringify({ v: 2, name: name, size: "A4", orient: "portrait", pages: [{ blocks: blocks, style: {} }] }));
+            return name;
+          }
+          suggestion = name;
+          alert(wsRecognised(name) ? "A project with this name already exists. Choose another name." : "Use a recognised name of at least three letters.");
+        }
+      }
+      async function wsCommit(it) {
+        const name = String(it.name || "File").slice(0, 255);
+        try {
+          const obj = await api("/objects", { method: "POST", body: { name: name, description: it.text || null, grid_view: "full" } });
+          let du = it.data_url || null;
+          if (!du && it.file) du = await readAsDataUrl(it.file);
+          if (du) await MediaAPI.upload(obj.id, name, (it.file && it.file.type) || "application/octet-stream", du);
+          api("/media/object/" + encodeURIComponent(obj.id) + "/ocr", { method: "POST" }).catch(function () {});
+          wsStatus("Committed " + name + " to the grid.");
+        } catch (e) { wsStatus(e.message); }
+      }
+      $("btnWsCommitSel").onclick = async function () {
+        const sel = wsNeedSel();
+        for (let i = 0; i < sel.length; i++) await wsCommit(sel[i]);
+        if (sel.length) wsStatus("Committed " + sel.length + " item(s) to the grid.");
+      };
       async function wsOcrImage(file) {
         const dataUrl = await readAsDataUrl(file);
         const data = await api("/reader/run", { method: "POST", body: { data_url: dataUrl } });
@@ -419,6 +472,7 @@
           tags: r.tags || {},
           labels: r.labels || {},
           method: "zip OCR",
+          data_url: r.data_url || "",
           error: r.error || "",
           selected: false
         });
@@ -463,13 +517,16 @@
         wsDownload("reader-export", sel.map(function (i) { return "== " + i.name + " ==\n" + (i.text || ""); }).join("\n\n"));
         wsStatus("Exported " + sel.length + " item(s).");
       };
-      $("btnWsShipAll").onclick = function () {
+      $("btnWsShipAll").onclick = async function () {
         const sel = wsNeedSel();
         if (!sel.length) return;
-        let project = "Untitled";
-        let count = 0;
-        sel.forEach(function (i) { if (i.text) { project = wsShipText(i.text); count++; } });
-        wsStatus(count + " Wordbud page(s) added to project " + project + ".");
+        let made = 0;
+        for (let i = 0; i < sel.length; i++) {
+          if (!sel[i].text) continue;
+          const p = await wsShipItem(sel[i]);
+          if (p) made++;
+        }
+        wsStatus(made + " Wordbud project(s) created, one per file.");
       };
       $("btnWsRebuildSel").onclick = async function () {
         const sel = wsNeedSel();

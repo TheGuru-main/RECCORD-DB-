@@ -23,10 +23,25 @@ def _engine():
     return RapidOCR()
 
 
+def _prepare(img):
+    """Grey, enlarge small or blurry images, stretch contrast, sharpen. Keeps memory bounded."""
+    from PIL import Image, ImageFilter, ImageOps
+    img = img.convert("L")
+    w, h = img.size
+    short = max(1, min(w, h))
+    if short < 1000:
+        scale = 1000 / short
+        img = img.resize((int(w * scale), int(h * scale)), Image.LANCZOS)
+    img = ImageOps.autocontrast(img, cutoff=1)
+    img = img.filter(ImageFilter.SHARPEN)
+    if max(img.size) > 2400:
+        img.thumbnail((2400, 2400))
+    return img.convert("RGB")
+
+
 def _ocr_pil(img) -> str:
     import numpy as np
-    img = img.convert("RGB")
-    img.thumbnail((1600, 1600))
+    img = _prepare(img)
     result, _ = _engine()(np.array(img))
     if not result:
         return ""

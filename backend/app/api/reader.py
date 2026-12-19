@@ -53,7 +53,8 @@ def run_reader(payload: RunRequest, principal: AuthenticatedPrincipal = Depends(
         img = Image.open(io.BytesIO(raw)).convert("RGB")
     except Exception:
         raise HTTPException(status_code=400, detail="The image could not be opened") from None
-    img.thumbnail((MAX_EDGE, MAX_EDGE))
+    from app.core.ocr import _prepare
+    img = _prepare(img)
     result, _ = _engine()(np.array(img))
 
     lines = []
@@ -140,7 +141,8 @@ def run_archive(payload: ArchiveRequest, principal: AuthenticatedPrincipal = Dep
             mime = {'jpg': 'jpeg', 'tif': 'tiff'}.get(ext, ext)
             entry["data_url"] = "data:image/" + mime + ";base64," + base64.b64encode(raw_img).decode("ascii")
             img = Image.open(io.BytesIO(raw_img)).convert("RGB")
-            img.thumbnail((MAX_EDGE, MAX_EDGE))
+            from app.core.ocr import _prepare
+            img = _prepare(img)
             found, _ = engine(np.array(img))
             lines = []
             for item in found or []:
