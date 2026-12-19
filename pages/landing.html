@@ -46,6 +46,12 @@
     .panel-d .card { border-left-color: #7a2f2f; } .panel-d .tag { color: #7a2f2f; }
     footer { max-width: 720px; margin: 1.5rem auto 2.5rem; padding: 0 1rem; font-size: 0.8rem; color: var(--muted); }
     footer p { margin: 0 0 0.6rem; }
+    footer .powered { text-align: center; margin-top: 1rem; font-size: 0.9rem; font-style: italic; letter-spacing: 0.08em; color: #0e7490; font-weight: 700; }
+    .panel-install { background: linear-gradient(135deg, #f0fbfd 0%, #d4f1f7 100%); border-color: rgba(8,145,178,0.35); }
+    .panel-install h2 { color: #0891b2; }
+    .panel-install .intro { color: #0e7490; }
+    .panel-install .btn.primary { background: #0891b2; border-color: #0891b2; color: #ecfeff; }
+    .install-note { margin: 0.8rem 0 0; font-size: 0.9rem; color: #0e7490; }
   </style>
 </head>
 <body>
@@ -107,16 +113,17 @@
       <div class="actions"><a class="btn primary" href="/pages/e-voting/entry.html">Enter E-Voting</a></div>
     </section>
 
-    <section class="panel panel-a">
+    <section class="panel panel-install">
       <h2>Add RECCORD to your phone</h2>
       <p class="intro">Install RECCORD on your home screen for one-tap access and a full-screen view. It loads even on a weak connection.</p>
-      <div class="actions"><button class="btn primary" type="button" id="installBtn" hidden>Install RECCORD</button></div>
+      <div class="actions"><button class="btn primary" type="button" id="installBtn">Install RECCORD</button></div>
+      <p class="install-note" id="installNote" hidden></p>
     </section>
   </main>
 
   <footer class="wrap">
     <p>RECCORD DB. Your phone number is your identity. Age limits apply: 16 to create a regular account, and 16 or 18 to vote, depending on the election.</p>
-    <p>Powered by GuruInnovations 🌀</p>
+    <p class="powered">Powered by GuruInnovations 🌀</p>
   </footer>
 
   <script>
@@ -124,13 +131,17 @@
     window.addEventListener("beforeinstallprompt", function (e) {
       e.preventDefault();
       deferredPrompt = e;
-      document.getElementById("installBtn").hidden = false;
     });
     document.getElementById("installBtn").addEventListener("click", async function () {
-      if (!deferredPrompt) return;
-      deferredPrompt.prompt();
-      deferredPrompt = null;
-      this.hidden = true;
+      const note = document.getElementById("installNote");
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        deferredPrompt = null;
+        note.hidden = true;
+        return;
+      }
+      note.hidden = false;
+      note.textContent = "Open your browser menu and choose Add to Home screen, or Install app.";
     });
   </script>
 </body>
