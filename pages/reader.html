@@ -56,6 +56,8 @@
       <p class="rd-title">2. Run the reader</p>
       <button class="rd-btn primary" type="button" id="btnRun" disabled style="width:100%;"><i class="fa fa-wand-magic-sparkles"></i> Run job</button>
       <p class="rd-err" id="runErr"></p>
+      <button class="rd-btn" type="button" id="btnShapes" disabled><i class="fa fa-shapes"></i> Read shapes</button>
+      <div id="shapeOut" class="rd-stack"></div>
     </section>
 
     <section class="rd-card" id="resultLines" hidden>
@@ -137,6 +139,7 @@
         picked = file;
         result = null;
         $("btnRun").disabled = false;
+        $("btnShapes").disabled = false;
         $("resultLines").hidden = true;
         $("resultTags").hidden = true;
         $("saveBox").hidden = true;
@@ -534,6 +537,31 @@ function wsRender() {
         ws.items = [];
         wsRender();
         wsStatus("");
+      };
+      $("btnShapes").onclick = async function () {
+        if (!picked) return;
+        const out = $("shapeOut");
+        out.innerHTML = "";
+        try {
+          const dataUrl = await readAsDataUrl(picked);
+          const d = await api("/reader/shapes", { method: "POST", body: { data_url: dataUrl, lang: "en" } });
+          const head = document.createElement("p");
+          head.className = "rd-meta";
+          head.textContent = d.count + " shape(s) found. " + d.humans;
+          out.appendChild(head);
+          d.shapes.forEach(function (sh) {
+            const c = document.createElement("div");
+            c.className = "rd-card";
+            const t = document.createElement("p");
+            t.className = "rd-title";
+            t.textContent = sh.class + " · row " + sh.identifier.row + " · column " + sh.identifier.column;
+            const m = document.createElement("p");
+            m.className = "rd-meta";
+            m.textContent = "axes " + sh.identifier.axes.join(" · ") + " · sample " + sh.identifier.sample + " · area " + sh.area + " px";
+            c.append(t, m);
+            out.appendChild(c);
+          });
+        } catch (e) { $("runErr").textContent = e.message; }
       };
       function confText(c) { return Math.round(c * 100) + "%"; }
 

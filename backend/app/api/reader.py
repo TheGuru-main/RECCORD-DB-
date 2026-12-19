@@ -190,3 +190,44 @@ def read_document(payload: DocumentRequest, principal: AuthenticatedPrincipal = 
         raise HTTPException(status_code=422, detail="This file could not be read") from None
     return {"method": method, "text": text or ""}
 
+
+@router.post("/shapes")
+def read_shapes(payload: RunRequest, principal: AuthenticatedPrincipal = Depends(get_current_principal)):
+    from PIL import Image
+    from app.core.shape_reader import analyse
+    from app.core.boards import letter_chain
+    from app.core.grid4d import GRID_COLS, identify, start_row
+
+    raw = _decode(payload.data_url)
+    try:
+        img = Image.open(io.BytesIO(raw)).convert("L")
+    except Exception:
+        raise HTTPException(status_code=400, detail="The image could not be opened") from None
+    img.thumbnail((400, 400))
+    w, h = img.size
+    px = list(img.getdata())
+    dark_objects = sum(px) / len(px) > 127
+    flat = [(v < 128) if dark_objects else (v > 127) for v in px]
+    mask = [flat[y * w:(y + 1) * w] for y in range(h)]
+
+    shapes = []
+    for s in analyse(mask):
+        chain = letter_chain(s["class"], "en")
+        row = start_row(len(chain), sum(chain))
+        ident = identify(index_chain=chain, row=row, column=chain[0], first_index=chain[0],
+                         letter_span=GRID_COLS, replica=0)
+        shapes.append({
+            "class": s["class"],
+            "bbox": s["bbox"],
+            "centroid": s["centroid"],
+            "area": s["area"],
+            "fill": s["fill"],
+            "aspect": s["aspect"],
+            "identifier": ident,
+        })
+    return {
+        "count": len(shapes),
+        "shapes": shapes,
+        "humans": "Not run: human detection needs a learned model. Shapes only.",
+    }
+
