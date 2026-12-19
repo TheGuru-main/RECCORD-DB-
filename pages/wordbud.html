@@ -288,7 +288,7 @@
       function updateCounts(page) {
         const edit = editOf(page);
         if (!edit) return;
-        const c = countOf(edit.innerText);
+        const c = countOf(edit.textContent || "");
         const head = page.querySelector(".wb-page-head");
         const idx = pages().indexOf(page) + 1;
         head.querySelector(".wb-count").textContent = "Page " + idx + " · " + c.w.toLocaleString() + " words · " + c.l.toLocaleString() + " lines";
@@ -343,7 +343,7 @@
         pages().forEach(updateCounts);
         touched();
       }
-      function reflow(startIdx) {
+      function reflowNow(startIdx) {
         let p = startIdx;
         for (let guard = 0; guard < 5000; guard++) {
           const list = pages();
@@ -355,6 +355,12 @@
           ne.insertBefore(edit.lastChild, ne.firstChild);
         }
         pages().forEach(updateCounts);
+      }
+
+      let reflowTimer = null;
+      function reflow(startIdx) {
+        clearTimeout(reflowTimer);
+        reflowTimer = setTimeout(function () { reflowNow(startIdx); }, 350);
       }
 
       function modelOf() {
@@ -755,7 +761,16 @@
       loadModel(startModel);
       applyPaperButtons();
       renderDrafts();
-      loadSaved();
+      document.addEventListener("visibilitychange", function () {
+        if (document.hidden) {
+          clearTimeout(timer);
+          writeDraft();
+        }
+      });
+      window.addEventListener("pagehide", function () {
+        clearTimeout(timer);
+        writeDraft();
+      });
     })();
   </script>
 </body>
