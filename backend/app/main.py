@@ -20,6 +20,7 @@ from app.api.media import router as media_router
 from app.api.entitlements import router as entitlements_router
 from app.api.forms import router as forms_router
 from app.api.notifications import router as notifications_router
+import app.core.audit  # noqa: F401  registers the audit listeners
 from app.api.sessions import router as sessions_router
 from app.api.worker_tools import router as worker_tools_router
 from app.api.org_admin import router as org_admin_router

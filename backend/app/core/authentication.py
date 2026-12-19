@@ -18,6 +18,7 @@ from app.models.user import User
 from app.models.worker import Worker
 from app.services.token_service import decode_access_token
 from app.services.session_service import check_session
+from app.core.audit import set_actor
 
 
 _bearer_scheme = HTTPBearer(auto_error=False)
@@ -91,6 +92,7 @@ def get_current_principal(
 
     try:
         claims = decode_access_token(credentials.credentials)
+        set_actor(claims)
         try:
             check_session(db, claims)
         except ValueError as exc:
