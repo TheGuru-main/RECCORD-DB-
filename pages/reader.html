@@ -94,6 +94,9 @@
           <button class="rd-btn" type="button" id="btnWsReadAll"><i class="fa fa-volume-high"></i> Read all</button>
           <button class="rd-btn" type="button" id="btnWsExportAll"><i class="fa fa-file-export"></i> Export all</button>
           <button class="rd-btn" type="button" id="btnWsShipAll"><i class="fa fa-file-lines"></i> Ship all to Wordbud</button>
+          <button class="rd-btn" type="button" id="btnWsSelectAll"><i class="fa fa-square-check"></i> Select all</button>
+          <button class="rd-btn" type="button" id="btnWsRebuildSel"><i class="fa fa-rotate"></i> Rebuild selected</button>
+          <button class="rd-btn" type="button" id="btnWsRemoveSel"><i class="fa fa-trash"></i> Remove selected</button>
           <button class="rd-btn" type="button" id="btnWsClear"><i class="fa fa-trash"></i> Clear</button>
         </div>
       </div>
@@ -180,6 +183,10 @@
           head.textContent = data.entries + " entries · " + data.images_found + " images found · " + data.images_read + " read · " +
             data.code_and_other_files + " code and other files · " + data.skipped_unsafe_paths + " unsafe paths skipped";
           $("zipOut").appendChild(head);
+          const note = document.createElement("p");
+          note.className = "rd-meta";
+          note.textContent = "Results were added to the workspace below.";
+          $("zipOut").appendChild(note);
           if (!data.results.length) {
             const e = document.createElement("p");
             e.className = "rd-empty";
@@ -187,6 +194,7 @@
             $("zipOut").appendChild(e);
           }
           data.results.forEach(function (r) {
+            wsAddZip(r);
             const card = document.createElement("div");
             card.className = "rd-card";
             const t = document.createElement("p");
@@ -242,10 +250,16 @@
       };
       const ws = { items: [], n: 0 };
       function wsStatus(t) { $("wsStatus").textContent = t; }
+      function wsSel() { return ws.items.filter(function (i) { return i.selected; }); }
+      function wsNeedSel() {
+        const sel = wsSel();
+        if (!sel.length) wsStatus("Select one or more items first.");
+        return sel;
+      }
       function wsDownload(name, text) {
         const a = document.createElement("a");
         a.href = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
-        a.download = name.replace(/[\\/:*?"<>|]+/g, "_").replace(/\.[^.]+$/, "") + ".txt";
+        a.download = String(name || "reader").replace(/[\\/:*?"<>|]+/g, "_").replace(/\.[^.]+$/, "") + ".txt";
         document.body.appendChild(a);
         a.click();
         a.remove();
@@ -275,10 +289,24 @@
         ws.items.forEach(function (it) {
           const card = document.createElement("div");
           card.className = "rd-card";
-          const title = document.createElement("p");
-          title.className = "rd-title";
+          const head = document.createElement("label");
+          head.className = "rd-title";
+          head.style.display = "flex";
+          head.style.alignItems = "center";
+          head.style.gap = "0.5rem";
+          head.style.cursor = "pointer";
+          const cb = document.createElement("input");
+          cb.type = "checkbox";
+          cb.checked = !!it.selected;
+          cb.setAttribute("aria-label", "Select " + it.name);
+          cb.onchange = function () {
+            it.selected = cb.checked;
+            wsStatus(wsSel().length + " selected");
+          };
+          const title = document.createElement("span");
           title.textContent = it.name + (it.method ? " · " + it.method : "");
-          card.appendChild(title);
+          head.append(cb, title);
+          card.appendChild(head);
           if (it.error) {
             const er = document.createElement("p");
             er.className = "rd-err";
@@ -319,11 +347,13 @@
           const row = document.createElement("div");
           row.className = "rd-chips";
           row.style.marginTop = "0.5rem";
-          const mk = function (icon, label, fn) {
+          const mk = function (icon, label, fn, disabled, hint) {
             const b = document.createElement("button");
             b.type = "button";
             b.className = "rd-btn";
             b.innerHTML = '<i class="fa ' + icon + '"></i> ' + label;
+            b.disabled = !!disabled;
+            if (hint) b.title = hint;
             b.onclick = fn;
             return b;
           };
@@ -331,11 +361,12 @@
             const r = RECCORD_VOICE.speak(it.text);
             if (!r.ok) wsStatus(r.reason);
           }));
-          row.appendChild(mk("fa-rotate", "Rebuild", function () { wsRebuild(it); }));
+          row.appendChild(mk("fa-rotate", "Rebuild", function () { wsRebuild(it); },
+            !it.file, "Items from a zip have no file to read again"));
           row.appendChild(mk("fa-file-export", "Export", function () { wsDownload(it.name, it.text || ""); }));
           row.appendChild(mk("fa-file-lines", "Ship to Wordbud", function () {
             const p = wsShipText(it.text);
-            wsStatus("Added as a new Wordbud face in project " + p + ". Open Wordbud to continue.");
+            wsStatus("Added as a new Wordbud page in project " + p + ". Open Wordbud to continue.");
           }));
           row.appendChild(mk("fa-trash", "Remove", function () {
             ws.items = ws.items.filter(function (x) { return x !== it; });
@@ -348,16 +379,15 @@
       async function wsOcrImage(file) {
         const dataUrl = await readAsDataUrl(file);
         const data = await api("/reader/run", { method: "POST", body: { data_url: dataUrl } });
-        return { text: data.text, tags: data.tags, labels: data.labels, method: "image OCR", dataUrl: dataUrl, lines: data.lines };
+        return { text: data.text, tags: data.tags, labels: data.labels, method: "image OCR" };
       }
       async function wsReadDocument(file) {
         const dataUrl = await readAsDataUrl(file);
         const data = await api("/reader/document", { method: "POST", body: { name: file.name, content_type: file.type || "", data_url: dataUrl } });
-        return { text: data.text, method: data.method, dataUrl: dataUrl };
+        return { text: data.text, method: data.method };
       }
       async function wsReadPlainText(file) {
-        const text = await file.text();
-        return { text: text, method: "text", dataUrl: null };
+        return { text: await file.text(), method: "text" };
       }
       function wsKind(file) {
         const n = (file.name || "").toLowerCase();
@@ -368,22 +398,37 @@
       }
       async function wsReadFile(file) {
         const kind = wsKind(file);
-        const base = { id: ++ws.n, name: file.name, file: file, kind: kind, text: "", tags: null, labels: null, error: "" };
+        const base = { id: ++ws.n, name: file.name, file: file, kind: kind, text: "", tags: null, labels: null, error: "", selected: false };
         try {
           if (kind === "image") Object.assign(base, await wsOcrImage(file));
           else if (kind === "document") Object.assign(base, await wsReadDocument(file));
           else if (kind === "text") Object.assign(base, await wsReadPlainText(file));
-          else base.error = "This file type cannot be read here. Use an image, a text file, a PDF or a Word file, or a zip.";
+          else base.error = "This file type cannot be read here. Use an image, a text file, a PDF, a Word file or a zip.";
         } catch (e) {
           base.error = e.message;
         }
         return base;
       }
+      function wsAddZip(r) {
+        ws.items.push({
+          id: ++ws.n,
+          name: r.file,
+          file: null,
+          kind: "image",
+          text: r.text || "",
+          tags: r.tags || {},
+          labels: r.labels || {},
+          method: "zip OCR",
+          error: r.error || "",
+          selected: false
+        });
+      }
       async function wsRebuild(it) {
+        if (!it.file) { wsStatus("This item came from a zip and has no file to read again."); return; }
         wsStatus("Rebuilding " + it.name + "...");
         try {
           const fresh = await wsReadFile(it.file);
-          Object.assign(it, fresh, { id: it.id });
+          Object.assign(it, fresh, { id: it.id, selected: it.selected });
           wsStatus("Rebuilt " + it.name + ".");
         } catch (e) { wsStatus(e.message); }
         wsRender();
@@ -399,21 +444,53 @@
         }
         wsStatus("Read " + files.length + " file(s).");
       };
+      $("btnWsSelectAll").onclick = function () {
+        const all = ws.items.length && ws.items.every(function (i) { return i.selected; });
+        ws.items.forEach(function (i) { i.selected = !all; });
+        this.innerHTML = all ? '<i class="fa fa-square-check"></i> Select all' : '<i class="fa fa-square"></i> Clear selection';
+        wsRender();
+        wsStatus(all ? "Selection cleared." : ws.items.length + " selected.");
+      };
       $("btnWsReadAll").onclick = function () {
-        const all = ws.items.map(function (i) { return i.text; }).filter(Boolean).join("\n\n");
-        const r = RECCORD_VOICE.speak(all);
+        const sel = wsNeedSel();
+        if (!sel.length) return;
+        const r = RECCORD_VOICE.speak(sel.map(function (i) { return i.text; }).filter(Boolean).join("\n\n"));
         if (!r.ok) wsStatus(r.reason);
       };
       $("btnWsExportAll").onclick = function () {
-        const all = ws.items.map(function (i) { return "== " + i.name + " ==\n" + (i.text || ""); }).join("\n\n");
-        wsDownload("reader-export", all);
+        const sel = wsNeedSel();
+        if (!sel.length) return;
+        wsDownload("reader-export", sel.map(function (i) { return "== " + i.name + " ==\n" + (i.text || ""); }).join("\n\n"));
+        wsStatus("Exported " + sel.length + " item(s).");
       };
       $("btnWsShipAll").onclick = function () {
+        const sel = wsNeedSel();
+        if (!sel.length) return;
         let project = "Untitled";
-        ws.items.forEach(function (i) { if (i.text) project = wsShipText(i.text); });
-        wsStatus("Added " + ws.items.filter(function (i) { return i.text; }).length + " Wordbud face(s) to project " + project + ".");
+        let count = 0;
+        sel.forEach(function (i) { if (i.text) { project = wsShipText(i.text); count++; } });
+        wsStatus(count + " Wordbud page(s) added to project " + project + ".");
       };
-      $("btnWsClear").onclick = function () { ws.items = []; wsRender(); wsStatus(""); };
+      $("btnWsRebuildSel").onclick = async function () {
+        const sel = wsNeedSel();
+        if (!sel.length) return;
+        for (let i = 0; i < sel.length; i++) await wsRebuild(sel[i]);
+      };
+      $("btnWsRemoveSel").onclick = function () {
+        const sel = wsNeedSel();
+        if (!sel.length) return;
+        if (!confirm("Remove " + sel.length + " selected item(s)?")) return;
+        ws.items = ws.items.filter(function (i) { return !i.selected; });
+        wsRender();
+        wsStatus("Removed " + sel.length + " item(s).");
+      };
+      $("btnWsClear").onclick = function () {
+        if (!ws.items.length) return;
+        if (!confirm("Clear every item in the workspace?")) return;
+        ws.items = [];
+        wsRender();
+        wsStatus("");
+      };
       function confText(c) { return Math.round(c * 100) + "%"; }
 
       function renderResult(data) {
