@@ -23,7 +23,6 @@
     .btn { display: flex; align-items: center; justify-content: center; min-height: 56px; padding: 0 1.2rem; border-radius: 12px;
       border: 1px solid #2b2118; background: rgba(255,255,255,0.5); color: #2b2118; text-decoration: none; font: inherit; font-style: italic; font-size: 1rem; cursor: pointer; }
     .btn.primary { background: #2b2118; color: #fbf6ec; }
-    .btn[hidden] { display: none; }
     .panel { max-width: 720px; margin: 1.1rem auto; padding: 1.5rem 1.2rem; border-radius: 20px; border: 1px solid var(--line); }
     .panel-a { background: linear-gradient(135deg, #fffdf8 0%, #f5ead8 100%); }
     .panel-b { background: linear-gradient(135deg, #f4f8f1 0%, #dfeadb 100%); }
@@ -53,8 +52,8 @@
   <header class="hero">
     <div class="wrap">
       <p class="eyebrow">RECCORD DB</p>
-      <h1>Connected records and workspaces</h1>
-      <p class="lede">A platform for managing customers, people, institutions and personal records, with organised digital records and reliable access to the information you need.</p>
+      <h1>Records that last for years, on any device</h1>
+      <p class="lede">A long-term record keeping and database system for businesses, organisations and personal life. Build documents that stay readable for years, with no external software to install and no integrations to maintain. Every account signs in with its own login and sees only what it is allowed to see.</p>
       <div class="actions">
         <a class="btn primary" href="/pages/register-regular.html" data-account="regular">Sign up as Regular User</a>
         <a class="btn primary" href="/pages/register-org.html" data-account="organisation">Sign up as Organisation</a>
@@ -67,13 +66,12 @@
   <main class="wrap">
     <section class="panel panel-a">
       <h2>What RECCORD does</h2>
-      <p class="intro">Five core tools, in one platform.</p>
+      <p class="intro">One platform for the records you need to keep for years.</p>
       <div class="cards">
-        <div class="card"><span class="tag">Polls and surveys</span><h3>Ask, share, and see who responded</h3><p>Create a poll or survey, share one link, and see results as people answer.</p></div>
-        <div class="card"><span class="tag">Elections</span><h3>Vote, verify, announce</h3><p>Host an election, register voters, and give each voter a receipt they can check.</p></div>
-        <div class="card"><span class="tag">Registry and attendance</span><h3>Nothing silently overwritten</h3><p>Keep an append-only registry. Every change is a new entry, linked to the one before.</p></div>
-        <div class="card"><span class="tag">Organisations and workers</span><h3>Who can see what, decided once</h3><p>Approve workers, assign roles and tools, and set access rules for each grid.</p></div>
-        <div class="card"><span class="tag">Lookup</span><h3>Find anything in your grid</h3><p>Search names, descriptions and document text in a single search.</p></div>
+        <div class="card"><span class="tag">Long-term documents</span><h3>Documents that stay readable for years</h3><p>Write reports, proposals, books and archives in Wordbud. They stay in your grid and open again years later, with no extra software.</p></div>
+        <div class="card"><span class="tag">Database management</span><h3>A database you can run without a technician</h3><p>Create records, attach files and search names, descriptions and document text from one screen.</p></div>
+        <div class="card"><span class="tag">Business and sales</span><h3>Sales, stock and workers in one place</h3><p>Track sales, checkout, stock, workers and their tools, with every change recorded against the person who made it.</p></div>
+        <div class="card"><span class="tag">Personal</span><h3>Diary, journal and schedules</h3><p>Keep a daily diary, a reflective journal and your schedule lists. Open them from any device with your own login.</p></div>
       </div>
     </section>
 
@@ -81,11 +79,11 @@
       <h2>Built for your kind of organisation</h2>
       <p class="intro">Pick the type closest to yours. Each type starts with its own roles, modules and dashboard.</p>
       <div class="cards">
-        <a class="card" href="/pages/register-org.html?type=school" data-account="organisation"><span class="tag">School</span><h3>Gradebooks and report cards</h3><p>Gradebooks, report cards, attendance and enrolment.</p></a>
+        <a class="card" href="/pages/register-org.html?type=school" data-account="organisation"><span class="tag">School</span><h3>Student records and report cards</h3><p>Gradebooks, attendance, enrolment and the academic history of every student.</p></a>
         <a class="card" href="/pages/register-org.html?type=records" data-account="organisation"><span class="tag">Records office</span><h3>Classified and retained</h3><p>Classified records, retention rules and a full audit trail.</p></a>
-        <a class="card" href="/pages/register-org.html?type=association" data-account="organisation"><span class="tag">Association</span><h3>Members and subscriptions</h3><p>Membership, dues, meetings and resolutions.</p></a>
-        <a class="card" href="/pages/register-org.html?type=merchant" data-account="organisation"><span class="tag">Merchant or shop</span><h3>Stock and sales</h3><p>Products, stock levels, sales and customer orders.</p></a>
-        <a class="card" href="/pages/register-org.html?type=eatery" data-account="organisation"><span class="tag">Eatery or restaurant</span><h3>Orders and inventory</h3><p>Menus, orders, stock and daily takings.</p></a>
+        <a class="card" href="/pages/register-org.html?type=association" data-account="organisation"><span class="tag">Association</span><h3>Members and subscriptions</h3><p>Membership, dues, meetings and resolutions, kept on record.</p></a>
+        <a class="card" href="/pages/register-org.html?type=merchant" data-account="organisation"><span class="tag">Merchant or shop</span><h3>Stock and sales</h3><p>Products, stock levels, sales and customer orders, with worker accountability.</p></a>
+        <a class="card" href="/pages/register-org.html?type=eatery" data-account="organisation"><span class="tag">Eatery or restaurant</span><h3>Orders and daily takings</h3><p>Menus, orders, stock and daily takings.</p></a>
         <a class="card" href="/pages/register-org.html?type=filling_station" data-account="organisation"><span class="tag">Filling station</span><h3>Shifts and cash</h3><p>Fuel records, shift accounts and cash reconciliation.</p></a>
         <a class="card" href="/pages/register-org.html?type=hotel" data-account="organisation"><span class="tag">Hotel</span><h3>Guests and rooms</h3><p>Reservations, guest records and room status.</p></a>
         <a class="card" href="/pages/register-org.html?type=other" data-account="organisation"><span class="tag">Other</span><h3>Start general</h3><p>Begin with general modules and add more as you need them.</p></a>
@@ -93,14 +91,25 @@
     </section>
 
     <section class="panel panel-c">
-      <h2>Start from the e-voting entry</h2>
-      <p class="intro">Voters and election hosts begin at the e-voting entry page. Voters need a credential from their host.</p>
-      <div class="actions"><a class="btn primary" href="/pages/e-voting/entry.html">Enter E-Voting</a></div>
+      <h2>Data you can scope and trust</h2>
+      <p class="intro">Student, patient and regional records stay private to the people who are allowed to see them.</p>
+      <div class="cards">
+        <div class="card"><span class="tag">Scoped access</span><h3>Each person sees their scope</h3><p>Student, patient and country records are visible only within the roles and scope the organisation sets.</p></div>
+        <div class="card"><span class="tag">Integrity</span><h3>Nothing silently overwritten</h3><p>Every change is a new, linked entry. Earlier versions stay on record.</p></div>
+        <div class="card"><span class="tag">Accountability</span><h3>Every action has an author</h3><p>Who committed, approved or changed a record is kept, with the time it happened.</p></div>
+        <div class="card"><span class="tag">Your own login</span><h3>Your credentials, your device</h3><p>Each person signs in with their own login. Your phone number is your identity, and sessions end when you sign out.</p></div>
+      </div>
     </section>
 
     <section class="panel panel-d">
+      <h2>Start from the e-voting entry</h2>
+      <p class="intro">Voters and election hosts begin at the e-voting entry. Voters need a credential from their host.</p>
+      <div class="actions"><a class="btn primary" href="/pages/e-voting/entry.html">Enter E-Voting</a></div>
+    </section>
+
+    <section class="panel panel-a">
       <h2>Add RECCORD to your phone</h2>
-      <p class="intro">Install RECCORD on your home screen for one-tap access, full screen, and a shell that loads even with a weak connection.</p>
+      <p class="intro">Install RECCORD on your home screen for one-tap access and a full-screen view. It loads even on a weak connection.</p>
       <div class="actions"><button class="btn primary" type="button" id="installBtn" hidden>Install RECCORD</button></div>
     </section>
   </main>
