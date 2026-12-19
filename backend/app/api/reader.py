@@ -210,6 +210,7 @@ def read_shapes(payload: RunRequest, principal: AuthenticatedPrincipal = Depends
     flat = [(v < 128) if dark_objects else (v > 127) for v in px]
     mask = [flat[y * w:(y + 1) * w] for y in range(h)]
 
+    from app.core.labels import detect_humans, object_label
     shapes = []
     for s in analyse(mask):
         chain = letter_chain(s["class"], "en")
@@ -218,6 +219,7 @@ def read_shapes(payload: RunRequest, principal: AuthenticatedPrincipal = Depends
                          letter_span=GRID_COLS, replica=0)
         shapes.append({
             "class": s["class"],
+            "label": object_label(s["class"])["label"],
             "bbox": s["bbox"],
             "centroid": s["centroid"],
             "area": s["area"],
@@ -225,9 +227,11 @@ def read_shapes(payload: RunRequest, principal: AuthenticatedPrincipal = Depends
             "aspect": s["aspect"],
             "identifier": ident,
         })
+    from PIL import Image as _Img
+    humans = detect_humans(_Img.open(io.BytesIO(raw)).convert("RGB"))
     return {
         "count": len(shapes),
         "shapes": shapes,
-        "humans": "Not run: human detection needs a learned model. Shapes only.",
+        "humans": humans,
     }
 

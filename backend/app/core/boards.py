@@ -152,3 +152,26 @@ def letter_chain(text: str, language: str | None) -> list[int]:
 def first_letter_index(text: str, language: str | None) -> int:
     """Column identity of the first unit of text (the 'c' in the formula)."""
     return letter_chain(text, language)[0]
+
+
+def assert_unique_face_ids() -> None:
+    """Raise if any letter, digit or extension entry would share an index with another.
+    Called by tests and the import check; it never changes placement."""
+    seen: dict = {}
+    for code, spec_text in BOARDS:
+        for i, tok in enumerate(spec_text.split()):
+            idx = BOARD_OFFSETS[code] + i
+            if idx in seen:
+                raise ValueError(f"index {idx} used by {seen[idx]} and {code}:{tok}")
+            seen[idx] = f"{code}:{tok}"
+    for lang, pairs in EXT_INDEX.items():
+        for tok, idx in pairs:
+            if idx in seen:
+                raise ValueError(f"index {idx} used by {seen[idx]} and {lang}:{tok}")
+            seen[idx] = f"{lang}:{tok}"
+    for d in range(10):
+        idx = DIGIT_BASE + d
+        if idx in seen:
+            raise ValueError(f"digit {d} index {idx} overlaps {seen[idx]}")
+        seen[idx] = f"digit:{d}"
+

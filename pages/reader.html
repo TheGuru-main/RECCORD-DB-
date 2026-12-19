@@ -547,14 +547,20 @@ function wsRender() {
           const d = await api("/reader/shapes", { method: "POST", body: { data_url: dataUrl, lang: "en" } });
           const head = document.createElement("p");
           head.className = "rd-meta";
-          head.textContent = d.count + " shape(s) found. " + d.humans;
+          head.textContent = d.count + " object(s) found." + (d.humans.status === "run" ? " " + d.humans.boxes.length + " human(s) found." : " Humans: " + d.humans.reason);
+          d.humans.boxes.forEach(function (hb) {
+            const hc = document.createElement("div");
+            hc.className = "rd-card";
+            hc.textContent = "Human · confidence " + Math.round(hb.score * 100) + "% · box " + hb.xyxy.join(", ");
+            out.appendChild(hc);
+          });
           out.appendChild(head);
           d.shapes.forEach(function (sh) {
             const c = document.createElement("div");
             c.className = "rd-card";
             const t = document.createElement("p");
             t.className = "rd-title";
-            t.textContent = sh.class + " · row " + sh.identifier.row + " · column " + sh.identifier.column;
+            t.textContent = sh.label + " · row " + sh.identifier.row + " · column " + sh.identifier.column;
             const m = document.createElement("p");
             m.className = "rd-meta";
             m.textContent = "axes " + sh.identifier.axes.join(" · ") + " · sample " + sh.identifier.sample + " · area " + sh.area + " px";
