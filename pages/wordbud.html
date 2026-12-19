@@ -157,7 +157,7 @@
       const WL = 100000, LL = 7500, WARN = 0.9, DELAY = 3500;
       const SIZES = { A4: [210, 297], A5: [148, 210], CARD: [100, 150], TEXTBOOK: [152, 229] };
       const BG = ["wb-sandy", "wb-dark", "wb-light"];
-      const st = { name: "Untitled", size: "A4", orient: "portrait", objectId: null };
+      const st = { name: "Untitled", size: "A4", orient: "portrait", objectId: null, named: false, importName: "" };
       let lastEdit = null, timer = null;
 
       function flash(text) { $("wbStatus").textContent = text; }
@@ -367,10 +367,32 @@
         applyPaperButtons();
         reflow(0);
       }
-      function setName(name) {
+      function setName(name, named) {
         st.name = name;
+        st.named = !!named;
         $("wbName").textContent = name;
         localStorage.setItem("wordbud:project", name);
+      }
+      function isRecognised(n) {
+        const t = String(n || "").trim();
+        if (t.length < 3 || !/[A-Za-z\u00C0-\uFFFF]/.test(t)) return false;
+        return ["untitled", "unnamed", "new", "project"].indexOf(t.toLowerCase()) === -1;
+      }
+      function firstWords(text, count) {
+        return String(text || "").trim().split(/\s+/).slice(0, count).join(" ");
+      }
+      async function ensureProjectName() {
+        if (st.named && isRecognised(st.name)) return st.name;
+        const text = pages().map(function (p) { return editOf(p).innerText; }).join(" ");
+        let suggestion = (st.importName || firstWords(text, 5) || "").replace(/[\\/:*?"<>|]+/g, " ").trim().slice(0, 80);
+        for (;;) {
+          const answer = prompt("Name this project before it saves to the grid. Use a recognised name of at least three letters, for example the subject of the document.", suggestion);
+          if (answer === null) return null;
+          const name = answer.trim().slice(0, 80);
+          if (isRecognised(name)) return name;
+          suggestion = name;
+          alert("Use a recognised name of at least three letters. Untitled, unnamed, new and project are not accepted.");
+        }
       }
       function writeDraft() {
         localStorage.setItem("wordbud:draft:" + st.name, JSON.stringify(modelOf()));
@@ -423,6 +445,9 @@
         });
       }
       async function saveGrid() {
+        const chosen = await ensureProjectName();
+        if (!chosen) { flash("Name the project to save it to the grid."); return; }
+        setName(chosen, true);
         const model = modelOf();
         const plain = model.pages.map(function (p) { return plainOfBlocks(p.blocks); }).join("\n\n");
         $("wbStatus").textContent = "Saving...";
@@ -642,6 +667,7 @@
       $("wbFile").onchange = function () {
         const file = this.files && this.files[0];
         if (!file) return;
+        st.importName = file.name.replace(/\.[^.]+$/, "");
         const reader = new FileReader();
         reader.onload = function () {
           const text = String(reader.result || "");
@@ -660,13 +686,13 @@
       $("wbName").onclick = function () {
         const name = (prompt("Project name:", st.name) || "").trim().slice(0, 80);
         if (!name || name === st.name) return;
-        setName(name);
+        setName(name, isRecognised(name));
         touched();
       };
       $("wbNew").onclick = function () {
         const name = (prompt("Name the new project:", "Untitled") || "").trim().slice(0, 80);
         if (!name) return;
-        setName(name);
+        setName(name, isRecognised(name));
         st.objectId = null;
         loadModel({ size: st.size, orient: st.orient, pages: [] });
         $("wbStatus").textContent = "Draft";
