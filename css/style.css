@@ -522,3 +522,18 @@ body.screen-home .fab { bottom: 6.2rem; right: 1.1rem; }
 .home-commit-btn i, .wordbud-cta i { flex: 0 0 auto; }
 .wordbud-cta small { display: none; }
 
+/* === ADMIN ADD ROWS: stacked, full width, left to right === */
+.admin-add { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: stretch; margin-top: 0.4rem; }
+.admin-add input { flex: 1 1 200px; min-width: 0; min-height: 48px; padding: 0 0.8rem; border-radius: 12px; border: 1px solid rgba(224,176,122,0.35); background: #0f0c09; color: #f4efe6; direction: ltr; text-align: left; unicode-bidi: plaintext; font-size: 0.95rem; box-sizing: border-box; }
+.admin-add input:focus { outline: none; border-color: #e0b07a; }
+.admin-add .btn { flex: 0 0 auto; min-height: 48px; padding: 0 1.1rem; border-radius: 12px; font-weight: 700; }
+.admin-add .btn.primary { background: linear-gradient(135deg, #e0b07a 0%, #b7834a 100%); color: #1b1108; border: 0; }
+.adm-card { backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.adm-card.tone-1 { background: linear-gradient(145deg, #4a2c1b 0%, #2a1a10 55%, #1a100a 100%); }
+.adm-card.tone-2 { background: linear-gradient(145deg, #223b4f 0%, #15252f 55%, #0d171e 100%); }
+.adm-card.tone-3 { background: linear-gradient(145deg, #3e3a1d 0%, #25230f 55%, #161507 100%); }
+.adm-card.tone-4 { background: linear-gradient(145deg, #3a2448 0%, #241630 55%, #160d1e 100%); }
+.adm-card.tone-5 { background: linear-gradient(145deg, #1f4131 0%, #142a20 55%, #0b1a13 100%); }
+.adm-card { border: 1px solid rgba(255,255,255,0.12); box-shadow: 0 10px 24px rgba(0,0,0,0.3); }
+.adm-title { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+

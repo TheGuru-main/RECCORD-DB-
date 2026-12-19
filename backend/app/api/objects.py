@@ -126,6 +126,10 @@ def create_object_endpoint(
     return record
 
 
+def _department(user, worker):
+    return (getattr(worker, "department", None) or getattr(user, "department", None) or None) if (worker is not None or user is not None) else None
+
+
 def _author_fields(principal: AuthenticatedPrincipal) -> dict:
     user = principal.user
     worker = getattr(principal, "worker", None)
@@ -134,7 +138,7 @@ def _author_fields(principal: AuthenticatedPrincipal) -> dict:
         "author_name": (getattr(user, "name", None) or "")[:120] or None,
         "author_phone": (getattr(user, "phone", None) or "")[:32] or None,
         "author_role": (getattr(worker, "role", None) or None) if worker is not None else None,
-        "author_department": (getattr(worker, "department", None) or None) if worker is not None else None,
+        "author_department": _department(user, worker),
     }
 
 
