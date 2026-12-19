@@ -354,3 +354,12 @@ document.addEventListener("DOMContentLoaded", function () {
   });
 })();
 
+/* === KEEP-ALIVE PING: keeps the server warm while the app is open === */
+(function () {
+  function ping() {
+    fetch("/ping", { cache: "no-store" }).catch(function () {});
+  }
+  ping();
+  setInterval(ping, 5 * 60 * 1000);
+})();
+

@@ -76,6 +76,11 @@ app.include_router(me_router)
 app.include_router(reader_router)
 
 
+@app.get("/ping")
+def ping():
+    return {"ok": True}
+
+
 @app.get("/health")
 def health_check() -> dict[str, str]:
     return {"status": "ok"}
