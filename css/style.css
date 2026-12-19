@@ -116,13 +116,6 @@ input::placeholder, textarea::placeholder { color: rgba(255, 247, 240, 0.4); }
 }
 
 /* Main shell (kept for after login) */
-.app-header {
-  position: fixed; top: 0; left: 0; right: 0; height: 52px;
-  background: rgba(26, 10, 12, 0.92);
-  border-bottom: 1px solid var(--line);
-  display: flex; align-items: center; padding: 0 0.9rem;
-  z-index: 200; max-width: 480px; margin: 0 auto;
-}
 .app-header .menu-btn {
   background: none; border: none; color: #fff7f0; font-size: 1.25rem;
   cursor: pointer; padding: 0.4rem; margin-right: 0.6rem;
@@ -138,9 +131,6 @@ input::placeholder, textarea::placeholder { color: rgba(255, 247, 240, 0.4); }
   padding: 1.25rem 0;
 }
 .side-drawer.open { transform: translateX(0); }
-.side-drawer a {
-  display: block; padding: 0.85rem 1.25rem; color: #fff7f0; text-decoration: none;
-}
 .side-drawer a.active, .side-drawer a:hover { background: rgba(196, 164, 132, 0.15); color: var(--clay); }
 .drawer-overlay {
   position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 250; display: none;
@@ -159,8 +149,6 @@ input::placeholder, textarea::placeholder { color: rgba(255, 247, 240, 0.4); }
   text-align: center; flex: 1;
 }
 .bottom-nav a i { display: block; font-size: 1.15rem; margin-bottom: 0.15rem; }
-.bottom-nav a.active { color: var(--clay); }
-
 .fab {
   position: fixed; bottom: 5.2rem; right: 1.25rem;
   width: 56px; height: 56px; border-radius: 50%;
@@ -300,15 +288,6 @@ body {
 }
 
 /* === POLL AND SURVEY BUTTONS (distinct from the rest of the app) === */
-.form-cta-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; margin-bottom: 1rem; }
-.form-cta { display: flex; flex-direction: column; gap: 0.15rem; padding: 0.9rem; border-radius: 18px; text-decoration: none; color: #f4efe6; min-height: 96px; box-sizing: border-box; }
-.form-cta strong { font-size: 1rem; }
-.form-cta small { opacity: 0.85; font-size: 0.82rem; }
-.form-cta-tag { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.7rem; letter-spacing: 0.12em; opacity: 0.9; }
-.form-cta-poll { background: linear-gradient(135deg, #e0b07a 0%, #a67c52 100%); color: #0a0c0f; }
-.form-cta-survey { background: linear-gradient(135deg, #a78bfa 0%, #6d28d9 100%); }
-.form-cta:active { transform: scale(0.97); }
-
 /* === POLL AND SURVEY BUTTONS (distinct from the rest of the app) === */
 .form-cta-row { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; margin-bottom: 1rem; }
 .form-cta { display: flex; flex-direction: column; gap: 0.15rem; padding: 0.9rem; border-radius: 18px; text-decoration: none; color: #f4efe6; min-height: 96px; box-sizing: border-box; }
@@ -346,14 +325,11 @@ body .cm-tools { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .fv-head strong { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fv-body { flex: 1; overflow: auto; display: flex; align-items: center; justify-content: center; padding: 0.5rem; }
 .fv-image { max-width: 100%; height: auto; }
-.fv-frame { width: 100%; height: 100%; border: 0; background: #fff; }
 .fv-media { width: 100%; max-width: 640px; }
 
 /* === HOME (one page, partitioned) === */
 body .home-page { max-width: 480px; padding: 4.5rem 1rem 6.5rem; box-sizing: border-box; overflow-x: hidden; }
 .home-section { margin: 0 0 1.1rem; }
-.home-label { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.12em; color: #e0b07a; margin: 0 0 0.5rem; }
-.home-hello { font-size: 1.15rem; margin: 0; }
 .home-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; }
 .home-action { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.35rem; min-height: 84px; border-radius: 16px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.10); color: #f4efe6; text-decoration: none; font-size: 0.85rem; }
 .home-action i { font-size: 1.3rem; color: #e0b07a; }
@@ -361,15 +337,7 @@ body .home-page { max-width: 480px; padding: 4.5rem 1rem 6.5rem; box-sizing: bor
 .home-action-poll i { color: #0a0c0f; }
 .home-action-survey { background: linear-gradient(135deg, #a78bfa 0%, #6d28d9 100%); }
 .home-action-survey i { color: #f4efe6; }
-.grid-bar { display: flex; gap: 0.5rem; align-items: center; margin-bottom: 0.5rem; }
 .home-face-select { flex: 1; min-height: 40px; border-radius: 10px; padding: 0 0.5rem; width: auto; }
-.home-grid-setup { min-height: 40px; display: inline-flex; align-items: center; padding: 0 0.9rem; border-radius: 10px; border: 1px solid rgba(255,255,255,0.14); color: #f4efe6; text-decoration: none; font-size: 0.85rem; }
-.grid-box { border: 2px solid #000; border-radius: 12px; overflow: auto; height: 360px; background: #14181c; -webkit-overflow-scrolling: touch; }
-.grid-box canvas { display: block; }
-.home-grid-msg { font-size: 0.8rem; opacity: 0.75; margin: 0.4rem 0 0; }
-.crm-card { border-radius: 18px; padding: 1rem; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08); position: relative; }
-.crm-card h2 { font-size: 1.1rem; margin: 0 0 0.3rem; }
-.crm-card p { margin: 0; font-size: 0.9rem; opacity: 0.85; }
 .wordbud-cta { width: 100%; min-height: 56px; border-radius: 16px; border: 0; background: #e2cba9; color: #000; font-weight: 700; font-size: 1.05rem; display: flex; align-items: center; justify-content: center; gap: 0.5rem; }
 .wordbud-cta small { font-weight: 400; opacity: 0.7; }
 .read-btn { position: absolute; top: 0.6rem; right: 0.6rem; min-width: 44px; min-height: 44px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.14); background: rgba(255,255,255,0.06); color: #f4efe6; }
@@ -468,8 +436,6 @@ body.screen-home .fab { bottom: 6.2rem; right: 1.1rem; }
 .home-view-label { flex: 1; min-width: 0; min-height: 40px; display: inline-flex; align-items: center; padding: 0 0.6rem; border-radius: 10px; background: rgba(224,176,122,0.12); color: #e0b07a; font-size: 0.85rem; font-weight: 700; }
 
 /* === ADMIN DASHBOARD: inline forms, panels, danger button === */
-.admin-add { display: flex; gap: 0.4rem; margin-top: 0.4rem; }
-.admin-add input { flex: 1; min-height: 40px; border-radius: 10px; padding: 0 0.6rem; border: 1px solid rgba(255,255,255,0.14); background: #0f0c09; color: #f4efe6; }
 .admin-panel { display: grid; gap: 0.3rem; padding: 0.4rem 0 0.2rem 0.6rem; }
 .admin-panel[hidden] { display: none; }
 .admin-switch { display: flex; align-items: center; justify-content: space-between; min-height: 40px; font-size: 0.88rem; }
@@ -485,9 +451,7 @@ body.screen-home .fab { bottom: 6.2rem; right: 1.1rem; }
 .admin-code { word-break: break-all; font-size: 0.85rem; }
 
 /* === HEADER: logo centred, hamburger at the left edge === */
-.app-header { justify-content: center; }
 .app-header .menu-btn { position: absolute; left: 0.4rem; margin: 0; }
-.app-header .hdr-logo { width: 34px; height: 34px; border-radius: 9px; object-fit: cover; }
 .home-actions-row { display: grid; grid-template-columns: 1fr auto; gap: 0.5rem; margin: 0 0 0.9rem; align-items: stretch; }
 .home-actions-row .home-commit-btn { margin: 0; }
 .home-actions-row .wordbud-cta { margin: 0; width: auto; min-width: 150px; min-height: 52px; }
@@ -495,11 +459,6 @@ body.screen-home .fab { bottom: 6.2rem; right: 1.1rem; }
 /* === ADMIN DASHBOARD: segmented cards === */
 .adm-grid { display: grid; gap: 0.75rem; margin-top: 0.7rem; }
 .adm-card { border-radius: 16px; padding: 0.85rem 0.95rem; border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 6px 18px rgba(0,0,0,0.18); }
-.adm-card.tone-1 { background: linear-gradient(135deg, #3a2418 0%, #24160f 100%); }
-.adm-card.tone-2 { background: linear-gradient(135deg, #1f2d3a 0%, #142029 100%); }
-.adm-card.tone-3 { background: linear-gradient(135deg, #2c2a18 0%, #1b1a10 100%); }
-.adm-card.tone-4 { background: linear-gradient(135deg, #2a1d33 0%, #1b1222 100%); }
-.adm-card.tone-5 { background: linear-gradient(135deg, #1e2f24 0%, #132018 100%); }
 .adm-title { margin: 0 0 0.55rem; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.12em; color: #e0b07a; }
 .adm-body { display: grid; gap: 0.45rem; }
 .adm-note { margin: 0; font-size: 0.82rem; opacity: 0.8; }
