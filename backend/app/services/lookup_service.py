@@ -144,6 +144,7 @@ def run_lookup(db: Session, *, tenant_key: str, query: str, language=None, mode=
             "matched": sorted(words.keys()),
             "fields": sorted(f["fields"]),
             "sources": source_map.get(key, []) if "document" in f["fields"] else [],
+            "editable": bool(inst is not None and inst.access_rule == "mutable"),
         }))
     scored.sort(key=lambda t: (-t[0], t[1]["name"]))
     return {"hits": [row for _, row in scored]}

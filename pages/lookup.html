@@ -39,6 +39,7 @@
     <div class="lk-search">
       <input id="q" type="search" placeholder="Search words, names or documents" maxlength="300" autocomplete="off" dir="ltr" />
       <button class="lk-go" type="button" id="go" aria-label="Search" title="Search"><i class="fa fa-magnifying-glass"></i></button>
+      <button class="lk-go lk-mic" type="button" id="mic" aria-label="Dictate a search" title="Dictate a search"><i class="fa fa-microphone"></i></button>
     </div>
     <div class="lk-recent" id="recent" style="margin-top:0.6rem;"></div>
     <p class="lk-summary" id="summary"></p>
@@ -46,6 +47,7 @@
     <p class="err" id="error"></p>
   </div>
 
+  <script src="/js/voice.js"></script>
   <script src="/js/rich-text.js"></script>
   <script src="/js/file-viewer.js"></script>
   <script src="/js/api.js"></script>
@@ -110,7 +112,30 @@
           s.textContent = text;
           meta.appendChild(s);
         });
+        const rdBtn = document.createElement("button");
+        rdBtn.type = "button";
+        rdBtn.className = "lk-read";
+        rdBtn.innerHTML = '<i class="fa fa-volume-high"></i> Read aloud';
+        rdBtn.onclick = function (ev) {
+          ev.stopPropagation();
+          const plain = document.createElement("div");
+          plain.innerHTML = h.description || "";
+          const r = RECCORD_VOICE.speak([h.name, plain.textContent].join(". "));
+          if (!r.ok) errBox.textContent = r.reason;
+        };
         c.appendChild(meta);
+        c.appendChild(rdBtn);
+        if (h.editable && h.sources && h.sources.length) {
+          h.sources.forEach(function (src) {
+            if (!/\.(txt|md|csv|tsv|json|xml|html|css|js|py|sql|log|yaml|yml|ini)$/i.test(src.filename || "")) return;
+            const eb = document.createElement("button");
+            eb.type = "button";
+            eb.className = "lk-read";
+            eb.innerHTML = '<i class="fa fa-pen"></i> Edit ' + (src.filename || "file");
+            eb.onclick = function (ev) { ev.stopPropagation(); lkEdit(src); };
+            c.appendChild(eb);
+          });
+        }
         if (h.sources && h.sources.length) {
           const srcRow = document.createElement("div");
           srcRow.className = "lk-sources";
@@ -157,7 +182,54 @@
         }
       }
 
+      async function lkEdit(src) {
+        let text = "";
+        try {
+          const res = await fetch("/media/object/" + encodeURIComponent(src.object_id) + "/file?key=" + encodeURIComponent(src.key),
+            { headers: { Authorization: "Bearer " + (localStorage.getItem("reccord_token") || "") } });
+          if (!res.ok) throw new Error("Could not open this file");
+          text = await res.text();
+        } catch (e) { errBox.textContent = e.message; return; }
+        const wrap = document.createElement("div");
+        wrap.className = "lk-editor";
+        wrap.innerHTML = '<div class="lk-editor-head"><strong></strong><span class="lk-editor-tools"></span></div><textarea class="lk-editor-text"></textarea><p class="lk-editor-note"></p>';
+        wrap.querySelector("strong").textContent = src.filename || "file";
+        const ta = wrap.querySelector("textarea");
+        ta.value = text;
+        const tools = wrap.querySelector(".lk-editor-tools");
+        const save = document.createElement("button");
+        save.type = "button";
+        save.className = "lk-read";
+        save.innerHTML = '<i class="fa fa-floppy-disk"></i> Save';
+        const cancel = document.createElement("button");
+        cancel.type = "button";
+        cancel.className = "lk-read";
+        cancel.textContent = "Close";
+        cancel.onclick = function () { wrap.remove(); };
+        save.onclick = async function () {
+          const note = wrap.querySelector(".lk-editor-note");
+          note.textContent = "Saving...";
+          try {
+            const r = await api("/media/object/" + encodeURIComponent(src.object_id) + "/file?key=" + encodeURIComponent(src.key),
+              { method: "PUT", body: { text: ta.value } });
+            note.textContent = "Saved. Earlier version kept as revision " + r.revisions + ".";
+          } catch (e) { note.textContent = e.message; }
+        };
+        tools.append(save, cancel);
+        document.body.appendChild(wrap);
+      }
       go.onclick = run;
+      let micHandle = null;
+      document.getElementById("mic").onclick = function () {
+        if (micHandle) { micHandle.stop(); micHandle = null; return; }
+        const h = RECCORD_VOICE.listen({
+          lang: "en-US",
+          onText: function (t, final) { q.value = t; if (final) run(); },
+          onError: function (e) { errBox.textContent = "Dictation: " + e; },
+          onEnd: function () { micHandle = null; }
+        });
+        if (!h.ok) errBox.textContent = h.reason; else micHandle = h;
+      };
       q.addEventListener("keydown", function (e) { if (e.key === "Enter") run(); });
       renderRecent();
     }

@@ -142,11 +142,20 @@
       <div class="wb-row"><a class="wb-btn wide" href="/pages/reader.html"><i class="fa fa-camera"></i> Image reader</a></div>
     </div>
     <div class="wb-sec">
+      <h5>Voice</h5>
+      <div class="wb-row">
+        <button class="wb-btn wide" type="button" id="wbRead"><i class="fa fa-volume-high"></i> Read page</button>
+        <button class="wb-btn wide" type="button" id="wbStopVoice"><i class="fa fa-stop"></i> Stop</button>
+        <button class="wb-btn wide" type="button" id="wbDictate"><i class="fa fa-microphone"></i> Dictate</button>
+      </div>
+    </div>
+    <div class="wb-sec">
       <h5>Background</h5>
       <div class="wb-row"><button class="wb-btn wide" type="button" id="wbBg"><i class="fa fa-circle-half-stroke"></i> Toggle background</button></div>
     </div>
   </aside>
 
+  <script src="/js/voice.js"></script>
   <script src="/js/api.js"></script>
   <script>
     if (requireAuth()) {
@@ -613,6 +622,22 @@
       $("wbSave").onclick = function () { saveGrid(); };
       $("wbExport").onclick = exportText;
       $("wbPrint").onclick = printProject;
+      $("wbRead").onclick = function () {
+        if (!lastEdit) { flash("Click inside a page first."); return; }
+        const r = RECCORD_VOICE.speak(lastEdit.innerText);
+        if (!r.ok) flash(r.reason);
+      };
+      $("wbStopVoice").onclick = function () { RECCORD_VOICE.stop(); };
+      $("wbDictate").onclick = function () {
+        if (!lastEdit) { flash("Click inside a page first."); return; }
+        const target = lastEdit;
+        const h = RECCORD_VOICE.listen({
+          lang: "en-US",
+          onText: function (t, final) { if (final) RECCORD_VOICE.insertInto(target, t + " "); },
+          onError: function (e) { flash("Dictation: " + e); }
+        });
+        if (!h.ok) flash(h.reason); else flash("Listening");
+      };
       $("wbBg").onclick = function () {
         const current = BG.find(function (c) { return document.body.classList.contains(c); }) || BG[0];
         const next = BG[(BG.indexOf(current) + 1) % BG.length];

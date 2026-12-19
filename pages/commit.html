@@ -63,6 +63,7 @@
       <h4>Description</h4>
       <div id="description" class="rt-editor" contenteditable="true" role="textbox" aria-multiline="true" data-placeholder="Write the description"></div>
       <p id="wordCount" class="cm-count">0 / 6000 words</p>
+      <div class="cm-tools"><button type="button" class="cm-icon" id="btnDictate" title="Dictate into the description" aria-label="Dictate"><i class="fa fa-microphone"></i><span class="cm-lbl">Dictate</span></button></div>
           </section>
 
     <section class="cm-box" id="boxMedia">
@@ -104,6 +105,7 @@
   </main>
 
   <script src="/js/rich-text.js"></script>
+  <script src="/js/voice.js"></script>
   <script src="/js/api.js"></script>
   <script>
     if (typeof requireAuth === "function" && !requireAuth()) throw new Error("auth");
@@ -130,6 +132,14 @@
     }
     editor.addEventListener("input", countWords);
     countWords();
+    document.getElementById("btnDictate").onclick = function () {
+      const h = RECCORD_VOICE.listen({
+        lang: "en-US",
+        onText: function (t, final) { if (final) RECCORD_VOICE.insertInto(editor, t + " "); },
+        onError: function (e) { document.getElementById("error").textContent = "Dictation: " + e; }
+      });
+      if (!h.ok) document.getElementById("error").textContent = h.reason;
+    };
     nameInput.addEventListener("input", function () { nameLive.textContent = nameInput.value.trim(); });
 
     function cleanHtml(html) {

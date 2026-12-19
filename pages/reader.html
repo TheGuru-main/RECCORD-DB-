@@ -62,6 +62,7 @@
       <p class="rd-title">Text found</p>
       <div class="rd-lines" id="lines"></div>
       <p class="rd-meta" id="lowNote"></p>
+      <button class="rd-btn" type="button" id="btnRead" style="width:100%;margin-top:0.6rem;"><i class="fa fa-volume-high"></i> Read aloud</button>
     </section>
 
     <section class="rd-card" id="resultTags" hidden>
@@ -79,6 +80,7 @@
     </section>
   </main>
 
+  <script src="/js/voice.js"></script>
   <script src="/js/api.js"></script>
   <script>
     if (requireAuth()) {
@@ -120,6 +122,11 @@
       $("fileCamera").onchange = function () { pick(this.files[0]); this.value = ""; };
       $("fileUpload").onchange = function () { pick(this.files[0]); this.value = ""; };
 
+      $("btnRead").onclick = function () {
+        if (!result) return;
+        const r = RECCORD_VOICE.speak(result.text);
+        if (!r.ok) $("runErr").textContent = r.reason;
+      };
       function confText(c) { return Math.round(c * 100) + "%"; }
 
       function renderResult(data) {

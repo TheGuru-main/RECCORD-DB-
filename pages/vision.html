@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Vision · RECCORD DB</title>
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <script src="/js/shell.js"></script>
+  <style>
+    body.vs { margin: 0; background: linear-gradient(180deg, #f5f5f2 0%, #e9ebee 100%); color: #0b1f3a; min-height: 100vh; }
+    .vs-head { margin: 4.5rem auto 0; max-width: 760px; padding: 2rem 1.3rem 1.6rem; border-radius: 22px 22px 0 0;
+      background: linear-gradient(135deg, #0a2a5e 0%, #123a7a 55%, #1d4f99 100%); color: #f5f5f2; text-align: center; box-shadow: 0 10px 28px rgba(10,42,94,0.35); }
+    .vs-kicker { font: 700 0.72rem ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.22em; text-transform: uppercase; color: #9fc3f2; margin: 0 0 0.5rem; }
+    .vs-head h1 { font: 700 clamp(1.6rem, 5.5vw, 2.3rem) Georgia, "Times New Roman", serif; margin: 0 0 0.6rem; color: #ffffff; }
+    .vs-head p { margin: 0 auto; max-width: 56ch; font: italic 1rem/1.55 Georgia, serif; color: #dbe8f8; }
+    .vs-body { margin: 0 auto 2.5rem; max-width: 760px; padding: 1.6rem 1.4rem 1.8rem; border-radius: 0 0 22px 22px;
+      background: linear-gradient(180deg, #f5f5f2 0%, #ffffff 100%); border: 1px solid rgba(10,42,94,0.12); border-top: 0; box-shadow: 0 10px 28px rgba(10,42,94,0.12); }
+    .vs-body h2 { font: 700 0.78rem ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.16em; text-transform: uppercase; color: #123a7a; margin: 1.4rem 0 0.5rem; border-bottom: 2px solid #1d4f99; padding-bottom: 0.3rem; }
+    .vs-body h2:first-child { margin-top: 0; }
+    .vs-body p { font: 1.02rem/1.75 Georgia, "Times New Roman", serif; color: #1a2a44; text-align: justify; text-justify: inter-word; hyphens: auto; margin: 0 0 0.9rem; }
+    .vs-principle { margin: 1.2rem 0 0; padding: 1rem 1.1rem; border-left: 5px solid #1d4f99; border-radius: 0 12px 12px 0; background: linear-gradient(135deg, #e7eef9 0%, #f3f6fb 100%); }
+    .vs-principle p { margin: 0; color: #0a2a5e; }
+    .vs-principle strong { color: #0a2a5e; }
+    .vs-back { display: inline-flex; margin: 1.2rem 0 0; min-height: 44px; align-items: center; padding: 0 1rem; border-radius: 12px; background: #0a2a5e; color: #f5f5f2; text-decoration: none; font: italic 0.9rem ui-monospace, Menlo, Consolas, monospace; }
+  </style>
+</head>
+<body class="vs">
+  <header class="app-header"></header>
+  <div class="drawer-overlay" id="drawerOverlay" onclick="closeDrawer()"></div>
+  <aside class="side-drawer" id="sideDrawer"></aside>
+
+  <main>
+    <section class="vs-head">
+      <p class="vs-kicker">RECCORD DB</p>
+      <h1>A record system built to last for years</h1>
+      <p>Long-term records, traceable to their authors, readable from any device with your own login.</p>
+    </section>
+    <article class="vs-body">
+      <h2>What RECCORD is</h2>
+      <p>RECCORD DB is a long-term record keeping and database system. It holds an organisation's or a person's records for years, keeps every change traceable to its author, and stays readable from any device with the owner's own login. It needs no external software to read the records back.</p>
+      <p>It serves two kinds of account: regular users (personal records, diaries, journals and schedules) and organisations (businesses, schools, hospitals, NGOs, religious institutions, cooperatives, government departments and more). Workers join an organisation's grid under its rules, and every commit keeps its author.</p>
+      <div class="vs-principle">
+        <h2>The core principle</h2>
+        <p><strong>Placement is one-way and identity-based.</strong> An object is placed on the grid from its owner's phone number and its name, and nothing else. Descriptions, media, documents and checkout details attach to the object without moving it. Access rules are separate from placement.</p>
+      </div>
+      <a class="vs-back" href="/pages/landing.html">Back to the landing page</a>
+    </article>
+  </main>
+
+  <script>
+    if (typeof renderDrawerFor === "function" && localStorage.getItem("reccord_token")) {
+      renderDrawerFor(localStorage.getItem("reccord_account_type") || "");
+    }
+  </script>
+</body>
+</html>

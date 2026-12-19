@@ -560,3 +560,16 @@ body.screen-home .fab { bottom: 6.2rem; right: 1.1rem; }
 .lk-card.lk-tap h3 { color: #0e7490; }
 .home-actions-row { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
 .home-actions-row .wordbud-cta, .home-actions-row .home-commit-btn { min-width: 0; font-size: 0.82rem; }
+
+/* === VOICE: read aloud (TTS) and dictate (STT) buttons === */
+.voice-btn, .lk-read { min-height: 40px; padding: 0 0.8rem; border-radius: 10px; border: 1px solid rgba(34,211,238,0.45); background: rgba(34,211,238,0.1); color: #67e8f9; font-size: 0.82rem; display: inline-flex; align-items: center; gap: 0.4rem; cursor: pointer; }
+.lk-mic { background: linear-gradient(135deg, #22d3ee, #0891b2) !important; color: #042f3a !important; border: 0 !important; }
+.lk-read { margin-top: 0.5rem; }
+.voice-row { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.5rem; }
+
+/* === LOOKUP EDITOR (mutable grids only) === */
+.lk-editor { position: fixed; inset: 0; z-index: 400; background: #07141b; display: flex; flex-direction: column; padding: 0.8rem; gap: 0.6rem; box-sizing: border-box; }
+.lk-editor-head { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; color: #a5f3fc; }
+.lk-editor-text { flex: 1; width: 100%; border-radius: 12px; border: 2px solid #22d3ee; background: #021017; color: #e6fbff; font: 0.9rem/1.5 ui-monospace, Menlo, Consolas, monospace; padding: 0.7rem; box-sizing: border-box; resize: none; }
+.lk-editor-note { margin: 0; font-size: 0.82rem; color: #67e8f9; min-height: 1em; }
+

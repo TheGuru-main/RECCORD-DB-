@@ -340,3 +340,17 @@ document.addEventListener("DOMContentLoaded", function () {
     document.querySelectorAll(".app-header").forEach(buildHeader);
   });
 })();
+
+/* === DRAWER VISION LINK: every drawer on every screen gets the Vision page === */
+(function () {
+  document.addEventListener("DOMContentLoaded", function () {
+    var drawer = document.getElementById("sideDrawer");
+    if (!drawer || drawer.querySelector('a[href="/pages/vision.html"]')) return;
+    var a = document.createElement("a");
+    a.href = "/pages/vision.html";
+    a.innerHTML = '<i class="fa fa-eye"></i> Vision';
+    var logout = drawer.querySelector('a[onclick*="logout"]');
+    drawer.insertBefore(a, logout || null);
+  });
+})();
+
