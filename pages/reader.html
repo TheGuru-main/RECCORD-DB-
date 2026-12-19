@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Image reader · RECCORD DB</title>
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
+  <script src="/js/shell.js"></script>
+  <style>
+    .rd-main { padding: 4.5rem 0.9rem 2.5rem; max-width: 720px; margin: 0 auto; box-sizing: border-box; font-family: ui-monospace, Menlo, Consolas, monospace; font-style: italic; }
+    .rd-card { border-radius: 18px; padding: 0.9rem; margin-bottom: 0.9rem; background: linear-gradient(145deg, rgba(255,255,255,0.09), rgba(255,255,255,0.02)); border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 8px 20px rgba(0,0,0,0.2); }
+    .rd-title { font-size: 0.74rem; letter-spacing: 0.12em; text-transform: uppercase; color: #e0b07a; margin: 0 0 0.6rem; font-weight: 700; }
+    .rd-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+    .rd-btn { min-height: 52px; border-radius: 14px; border: 1px solid rgba(224,176,122,0.4); background: rgba(255,255,255,0.05); color: #f4efe6; display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; font: inherit; font-size: 0.9rem; cursor: pointer; }
+    .rd-btn.primary { background: linear-gradient(135deg, #e0b07a, #b7834a); color: #1b1108; border: 0; font-weight: 700; }
+    .rd-btn:disabled { opacity: 0.5; }
+    .rd-file { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+    .rd-preview { margin-top: 0.7rem; }
+    .rd-preview img { display: block; max-width: 100%; height: auto; border-radius: 12px; }
+    .rd-meta { font-size: 0.78rem; opacity: 0.8; margin: 0.4rem 0 0; word-break: break-word; }
+    .rd-lines { display: grid; gap: 0.4rem; }
+    .rd-line { padding: 0.5rem 0.65rem; border-radius: 10px; background: rgba(0,0,0,0.25); border-left: 3px solid #e0b07a; font-size: 0.92rem; word-break: break-word; }
+    .rd-line.rd-low { opacity: 0.55; border-left: 3px dashed #94a3b8; text-decoration: underline dashed rgba(148,163,184,0.8); }
+    .rd-conf { font-size: 0.72rem; opacity: 0.75; margin-left: 0.4rem; }
+    .rd-tags { display: grid; gap: 0.5rem; }
+    .rd-group { display: grid; gap: 0.3rem; }
+    .rd-label { font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; color: #67e8f9; }
+    .rd-chips { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+    .rd-chip { font-size: 0.8rem; padding: 0.25rem 0.6rem; border-radius: 999px; background: rgba(34,211,238,0.12); border: 1px solid rgba(34,211,238,0.35); color: #a5f3fc; }
+    .rd-input { width: 100%; min-height: 46px; border-radius: 12px; border: 1px solid rgba(224,176,122,0.35); background: #0f0c09; color: #f4efe6; padding: 0 0.8rem; font: inherit; box-sizing: border-box; direction: ltr; text-align: left; }
+    .rd-empty { font-size: 0.88rem; opacity: 0.75; }
+    .rd-err { color: #fca5a5; font-size: 0.85rem; min-height: 1em; }
+    .rd-stack { display: grid; gap: 0.5rem; }
+  </style>
+</head>
+<body>
+  <header class="app-header"></header>
+  <div class="drawer-overlay" id="drawerOverlay" onclick="closeDrawer()"></div>
+  <aside class="side-drawer" id="sideDrawer"></aside>
+
+  <main class="rd-main">
+    <section class="rd-card">
+      <p class="rd-title">1. Take or upload a picture</p>
+      <div class="rd-pick">
+        <button class="rd-btn" type="button" id="btnCamera"><i class="fa fa-camera"></i> Camera</button>
+        <button class="rd-btn" type="button" id="btnUpload"><i class="fa fa-folder-open"></i> From memory</button>
+      </div>
+      <input type="file" id="fileCamera" class="rd-file" accept="image/*" capture="environment" />
+      <input type="file" id="fileUpload" class="rd-file" accept="image/*" />
+      <div class="rd-preview" id="preview"><p class="rd-empty">No picture yet.</p></div>
+      <p class="rd-meta" id="fileMeta"></p>
+    </section>
+
+    <section class="rd-card">
+      <p class="rd-title">2. Run the reader</p>
+      <button class="rd-btn primary" type="button" id="btnRun" disabled style="width:100%;"><i class="fa fa-wand-magic-sparkles"></i> Run job</button>
+      <p class="rd-err" id="runErr"></p>
+    </section>
+
+    <section class="rd-card" id="resultLines" hidden>
+      <p class="rd-title">Text found</p>
+      <div class="rd-lines" id="lines"></div>
+      <p class="rd-meta" id="lowNote"></p>
+    </section>
+
+    <section class="rd-card" id="resultTags" hidden>
+      <p class="rd-title">Tags by data class</p>
+      <div class="rd-tags" id="tags"></div>
+    </section>
+
+    <section class="rd-card" id="saveBox" hidden>
+      <p class="rd-title">3. Save to grid</p>
+      <div class="rd-stack">
+        <input id="objName" class="rd-input" placeholder="Name this picture" maxlength="255" />
+        <button class="rd-btn primary" type="button" id="btnSave"><i class="fa fa-cloud-arrow-up"></i> Save to grid</button>
+        <p class="rd-err" id="saveErr"></p>
+      </div>
+    </section>
+  </main>
+
+  <script src="/js/api.js"></script>
+  <script>
+    if (requireAuth()) {
+      renderDrawerFor(localStorage.getItem("reccord_account_type") || "");
+      const $ = function (id) { return document.getElementById(id); };
+      let picked = null;
+      let result = null;
+
+      function readAsDataUrl(file) {
+        return new Promise(function (resolve, reject) {
+          const r = new FileReader();
+          r.onload = function () { resolve(r.result); };
+          r.onerror = reject;
+          r.readAsDataURL(file);
+        });
+      }
+
+      function pick(file) {
+        if (!file) return;
+        picked = file;
+        result = null;
+        $("btnRun").disabled = false;
+        $("resultLines").hidden = true;
+        $("resultTags").hidden = true;
+        $("saveBox").hidden = true;
+        $("runErr").textContent = "";
+        const url = URL.createObjectURL(file);
+        $("preview").innerHTML = "";
+        const img = document.createElement("img");
+        img.src = url;
+        img.alt = file.name;
+        $("preview").appendChild(img);
+        $("fileMeta").textContent = file.name + " · " + Math.max(1, Math.round(file.size / 1024)) + " KB";
+        if (!$("objName").value) $("objName").value = file.name.replace(/\.[^.]+$/, "");
+      }
+
+      $("btnCamera").onclick = function () { $("fileCamera").click(); };
+      $("btnUpload").onclick = function () { $("fileUpload").click(); };
+      $("fileCamera").onchange = function () { pick(this.files[0]); this.value = ""; };
+      $("fileUpload").onchange = function () { pick(this.files[0]); this.value = ""; };
+
+      function confText(c) { return Math.round(c * 100) + "%"; }
+
+      function renderResult(data) {
+        result = data;
+        const lines = $("lines");
+        lines.innerHTML = "";
+        if (!data.lines.length) {
+          const e = document.createElement("p");
+          e.className = "rd-empty";
+          e.textContent = "No text was found in this picture.";
+          lines.appendChild(e);
+        }
+        data.lines.forEach(function (l) {
+          const d = document.createElement("div");
+          d.className = "rd-line" + (l.low ? " rd-low" : "");
+          d.textContent = l.text;
+          const c = document.createElement("span");
+          c.className = "rd-conf";
+          c.textContent = confText(l.confidence);
+          d.appendChild(c);
+          lines.appendChild(d);
+        });
+        $("lowNote").textContent = data.low_count
+          ? data.low_count + " line(s) read with low confidence, shown faint. Handwriting is read less reliably."
+          : "All lines read with good confidence.";
+        $("resultLines").hidden = false;
+
+        const tags = $("tags");
+        tags.innerHTML = "";
+        const kinds = Object.keys(data.tags);
+        if (!kinds.length) {
+          const e = document.createElement("p");
+          e.className = "rd-empty";
+          e.textContent = "No data classes found.";
+          tags.appendChild(e);
+        }
+        kinds.forEach(function (k) {
+          const g = document.createElement("div");
+          g.className = "rd-group";
+          const label = document.createElement("span");
+          label.className = "rd-label";
+          label.textContent = data.labels[k] || k;
+          const chips = document.createElement("div");
+          chips.className = "rd-chips";
+          data.tags[k].forEach(function (v) {
+            const c = document.createElement("span");
+            c.className = "rd-chip";
+            c.textContent = v;
+            chips.appendChild(c);
+          });
+          g.append(label, chips);
+          tags.appendChild(g);
+        });
+        $("resultTags").hidden = false;
+        $("saveBox").hidden = false;
+      }
+
+      $("btnRun").onclick = async function () {
+        if (!picked) return;
+        $("runErr").textContent = "";
+        $("btnRun").disabled = true;
+        $("btnRun").textContent = "Reading...";
+        try {
+          const dataUrl = await readAsDataUrl(picked);
+          const data = await api("/reader/run", { method: "POST", body: { data_url: dataUrl } });
+          renderResult(data);
+        } catch (e) {
+          $("runErr").textContent = e.message;
+        } finally {
+          $("btnRun").disabled = false;
+          $("btnRun").innerHTML = '<i class="fa fa-wand-magic-sparkles"></i> Run job';
+        }
+      };
+
+      function tagSummary(tags, labels) {
+        return Object.keys(tags).map(function (k) {
+          return (labels[k] || k) + ": " + tags[k].join(", ");
+        });
+      }
+
+      $("btnSave").onclick = async function () {
+        $("saveErr").textContent = "";
+        const name = $("objName").value.trim();
+        if (!name) { $("saveErr").textContent = "Name the picture first."; return; }
+        if (!picked || !result) { $("saveErr").textContent = "Run the job first."; return; }
+        $("btnSave").disabled = true;
+        try {
+          const summary = tagSummary(result.tags, result.labels);
+          const description = (summary.length ? "Tags\n" + summary.join("\n") + "\n\n" : "") + result.text;
+          const obj = await api("/objects", { method: "POST", body: { name: name, description: description, grid_view: "full" } });
+          await MediaAPI.upload(obj.id, picked.name, picked.type || "image/jpeg", await readAsDataUrl(picked));
+          api("/media/object/" + encodeURIComponent(obj.id) + "/ocr", { method: "POST" }).catch(function () {});
+          window.location.href = "/pages/home.html";
+        } catch (e) {
+          $("saveErr").textContent = e.message;
+          $("btnSave").disabled = false;
+        }
+      };
+    }
+  </script>
+</body>
+</html>

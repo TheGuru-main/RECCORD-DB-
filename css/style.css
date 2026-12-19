@@ -551,3 +551,12 @@ body.screen-home .fab { bottom: 6.2rem; right: 1.1rem; }
   content: "";
 }
 
+/* === VIEWER FRAME AND WATERMARK === */
+.fv-framed { margin: 0.5rem; border: 2px solid #22d3ee; border-radius: 14px; background: #07141b; box-shadow: 0 0 0 1px rgba(34,211,238,0.3), 0 0 26px rgba(34,211,238,0.22); overflow: hidden; }
+.fv-mark { flex: 1 1 100%; order: 3; font-size: 0.72rem; letter-spacing: 0.1em; font-style: italic; color: #67e8f9; text-align: center; padding: 0.15rem 0; }
+.fv-head { flex-wrap: wrap; background: linear-gradient(90deg, #0b2530 0%, #0f3443 50%, #0b2530 100%); border-bottom: 1px solid rgba(34,211,238,0.35); }
+.lk-card.lk-tap { cursor: pointer; transition: border-color 0.15s, box-shadow 0.15s; }
+.lk-card.lk-tap:active { box-shadow: 0 0 0 2px rgba(34,211,238,0.4); }
+.lk-card.lk-tap h3 { color: #0e7490; }
+.home-actions-row { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+.home-actions-row .wordbud-cta, .home-actions-row .home-commit-btn { min-width: 0; font-size: 0.82rem; }

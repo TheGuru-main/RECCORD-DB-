@@ -126,7 +126,10 @@
     close.setAttribute("aria-label", "Close");
     close.innerHTML = '<i class="fa fa-xmark"></i>';
     close.onclick = function () { URL.revokeObjectURL(url); closeViewer(); };
-    head.append(title, dl, ext, close);
+    var mark = document.createElement("span");
+    mark.className = "fv-mark";
+    mark.textContent = "Powered by GuruInnovations 🌀";
+    head.append(title, mark, dl, ext, close);
     return head;
   }
 
@@ -149,7 +152,7 @@
     wrap.id = "fvOverlay";
     wrap.className = "fv-overlay";
     var body = document.createElement("div");
-    body.className = "fv-body";
+    body.className = "fv-body fv-framed";
 
     try {
       if (kind === "image") {

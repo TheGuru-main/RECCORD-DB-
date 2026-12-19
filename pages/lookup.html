@@ -84,6 +84,14 @@
         const t = document.createElement("h3");
         t.textContent = h.name || "(unnamed)";
         c.appendChild(t);
+        if (h.sources && h.sources.length) {
+          const main = h.sources[0];
+          c.classList.add("lk-tap");
+          c.addEventListener("click", function (ev) {
+            if (ev.target.closest("button")) return;
+            RECCORD_FILES.openFile(main.object_id, { key: main.key, filename: main.filename, content_type: main.content_type });
+          });
+        }
         if (h.description) {
           const d = document.createElement("div");
           d.className = "lk-desc";
