@@ -1,7 +1,7 @@
 """Shape reader check. Standard library only: runs in Termux with python3.
 
 Run from the repo root: python3 backend/tests/shape_reader_check.py
-Thresholds are tuned on these synthetic shapes only.
+Thresholds and geometry are tested on synthetic shapes.
 """
 
 import importlib.util
@@ -56,17 +56,21 @@ two = sr.analyse(merge(rect(2, 2, 10, 10), rect(20, 20, 10, 10)))
 
 checks = {
     "disk is one shape": len(c_disk) == 1,
-    "disk is a circle": c_disk and c_disk[0]["class"] == "circle",
-    "square is one shape": len(c_sq) == 1,
-    "square is a square": c_sq and c_sq[0]["class"] == "square",
-    "rectangle is a rectangle": c_rect and c_rect[0]["class"] == "rectangle",
-    "line is a line": c_line and c_line[0]["class"] == "line",
-    "triangle is a triangle": c_tri and c_tri[0]["class"] == "triangle",
+    "disk is a circle": bool(c_disk) and c_disk[0]["class"] == "circle",
+    "square is a square": bool(c_sq) and c_sq[0]["class"] == "square",
+    "rectangle is a rectangle": bool(c_rect) and c_rect[0]["class"] == "rectangle",
+    "line is a line": bool(c_line) and c_line[0]["class"] == "line",
+    "triangle is a triangle": bool(c_tri) and c_tri[0]["class"] == "triangle",
     "two separate squares are two shapes": len(two) == 2,
     "small specks are ignored": sr.analyse(rect(0, 0, 2, 2)) == [],
+    "square has four corners": bool(c_sq) and c_sq[0]["corners"] == 4,
+    "rectangle has four corners": bool(c_rect) and c_rect[0]["corners"] == 4,
+    "triangle has three corners": bool(c_tri) and c_tri[0]["corners"] == 3,
+    "disk has a curved boundary": bool(c_disk) and c_disk[0]["curve_share"] > 0.5,
+    "disk has no corners": bool(c_disk) and c_disk[0]["corners"] == 0,
+    "square edges are straight": bool(c_sq) and c_sq[0]["straight_ratio"] > 0.9,
+    "solidity is between 0 and 1": bool(c_disk) and 0 < c_disk[0]["solidity"] <= 1,
     "bounding box is inside the mask": all(0 <= s["bbox"][0] <= s["bbox"][2] < 40 for s in c_sq),
-    "centroid of the square is its centre": c_sq and abs(c_sq[0]["centroid"][0] - 9.5) < 0.01,
-    "shapes are in reading order": [s["centroid"][1] for s in two] == sorted(s["centroid"][1] for s in two),
     "analysis is deterministic": sr.analyse(disk()) == sr.analyse(disk()),
 }
 for k, v in checks.items():

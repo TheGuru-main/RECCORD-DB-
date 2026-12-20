@@ -1,15 +1,24 @@
-"""Shape reading on a binary mask. Pure logic, no learned model, no embedding.
+"""Shape reading on a binary mask. Pure logic, standard library only.
 
-A mask is a list of rows of booleans (True = object pixel). Each 4-connected component becomes a shape
-with features (area, bounding box, centroid, fill, aspect) and a class. Classes are fixed rules.
-Thresholds are tuned on synthetic shapes only. Human detection is not here.
+Each 4-connected object becomes a shape with area, bounding box, centroid, fill, aspect and a class
+(fixed rules), and real boundary geometry:
+  corners         hull vertices whose heading turns by CORNER_DEG degrees or more
+  hull_vertices   vertices of the simplified boundary
+  curve_share     share of vertices turning less than CORNER_DEG (a curved boundary)
+  straight_ratio  share of the perimeter made of edges of at least MIN_EDGE px
+  solidity        object area over its convex hull area
+Boundary: convex hull, then Ramer-Douglas-Peucker simplification with RDP_EPS.
 """
 
 from __future__ import annotations
 
+import math
 from collections import deque
 
 MIN_AREA = 12
+CORNER_DEG = 35.0
+RDP_EPS = 1.5
+MIN_EDGE = 4.0
 
 
 def components(mask):
@@ -65,6 +74,98 @@ def classify(f):
     return "shape"
 
 
+def _dist(a, b):
+    return math.hypot(a[0] - b[0], a[1] - b[1])
+
+
+def _perp(p, a, b):
+    if a == b:
+        return _dist(p, a)
+    num = abs((b[0] - a[0]) * (a[1] - p[1]) - (a[0] - p[0]) * (b[1] - a[1]))
+    return num / _dist(a, b)
+
+
+def rdp(points, eps):
+    if len(points) < 3:
+        return list(points)
+    start, end = points[0], points[-1]
+    dmax, idx = 0.0, 0
+    for i in range(1, len(points) - 1):
+        d = _perp(points[i], start, end)
+        if d > dmax:
+            dmax, idx = d, i
+    if dmax > eps:
+        left = rdp(points[: idx + 1], eps)
+        right = rdp(points[idx:], eps)
+        return left[:-1] + right
+    return [start, end]
+
+
+def convex_hull(points):
+    pts = sorted(set(points))
+    if len(pts) <= 2:
+        return pts
+
+    def cross(o, a, b):
+        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+
+    lower = []
+    for p in pts:
+        while len(lower) >= 2 and cross(lower[-2], lower[-1], p) <= 0:
+            lower.pop()
+        lower.append(p)
+    upper = []
+    for p in reversed(pts):
+        while len(upper) >= 2 and cross(upper[-2], upper[-1], p) <= 0:
+            upper.pop()
+        upper.append(p)
+    return lower[:-1] + upper[:-1]
+
+
+def _turn(a, b, c):
+    h1 = math.atan2(b[1] - a[1], b[0] - a[0])
+    h2 = math.atan2(c[1] - b[1], c[0] - b[0])
+    d = abs(math.degrees(h2 - h1)) % 360
+    return 360 - d if d > 180 else d
+
+
+def _poly_area(poly):
+    s = 0.0
+    for i in range(len(poly)):
+        x1, y1 = poly[i]
+        x2, y2 = poly[(i + 1) % len(poly)]
+        s += x1 * y2 - x2 * y1
+    return abs(s) / 2
+
+
+def geometry(xy):
+    hull = convex_hull(xy)
+    if len(hull) < 3:
+        return {"corners": 0, "hull_vertices": len(hull), "curve_share": 0.0,
+                "straight_ratio": 0.0, "solidity": 1.0, "perimeter": 0.0}
+    closed = hull + [hull[0]]
+    per = sum(_dist(closed[i], closed[i + 1]) for i in range(len(closed) - 1))
+    simp = rdp(closed, RDP_EPS)
+    verts = simp[:-1] if len(simp) > 1 and simp[0] == simp[-1] else simp
+    n = len(verts)
+    turns = [_turn(verts[i - 1], verts[i], verts[(i + 1) % n]) for i in range(n)] if n >= 3 else []
+    sharp = [t >= CORNER_DEG for t in turns]
+    corner_flags = [sharp[i] and sharp[(i + 1) % n] for i in range(n)] if n >= 2 else sharp
+    corners = sum(1 for f in corner_flags if f)
+    curved = sum(1 for t, f in zip(turns, corner_flags) if 0 < t < CORNER_DEG and not f)
+    edges = [_dist(verts[i], verts[(i + 1) % n]) for i in range(n)] if n >= 2 else []
+    straight = sum(e for e in edges if e >= MIN_EDGE)
+    harea = _poly_area(hull)
+    return {
+        "corners": corners,
+        "hull_vertices": n,
+        "curve_share": round(curved / n, 4) if n else 0.0,
+        "straight_ratio": round(min(1.0, straight / per), 4) if per else 0.0,
+        "solidity": round(min(1.0, len(xy) / harea), 4) if harea > 0 else 1.0,
+        "perimeter": round(per, 3),
+    }
+
+
 def analyse(mask, min_area: int = MIN_AREA):
     out = []
     for pts in components(mask):
@@ -72,6 +173,8 @@ def analyse(mask, min_area: int = MIN_AREA):
             continue
         f = features(pts)
         f["class"] = classify(f)
+        xy = [(x, y) for (y, x) in pts]
+        f.update(geometry(xy))
         out.append(f)
     out.sort(key=lambda s: (s["centroid"][1], s["centroid"][0]))
     return out
