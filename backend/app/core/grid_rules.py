@@ -28,8 +28,6 @@ def decide_write(
     new_id = str(object_id)
 
     if rule == "immutable":
-        if existing_pid:
-            raise GridRuleError("immutable: this name and phone are already placed in this grid")
         if parent_placement_id:
             raise GridRuleError("immutable: entries cannot be edited")
         return {"placement_id": new_id, "revision": 1, "parent": None, "marker": None}
