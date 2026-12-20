@@ -584,4 +584,4 @@ body.screen-home .fab { bottom: 6.2rem; right: 1.1rem; }
 /* === CELL POPUP FRAME AND WATERMARK === */
 .cell-pop-framed { border: 2px solid #22d3ee; border-radius: 18px 18px 0 0; box-shadow: 0 0 0 1px rgba(34,211,238,0.35), 0 0 28px rgba(34,211,238,0.25); }
 .cell-pop-mark { margin: 0 0 0.4rem; text-align: center; font-size: 0.72rem; font-style: italic; letter-spacing: 0.08em; color: #67e8f9; }
-
+.rt-pop-close { color: #fca5a5 !important; }

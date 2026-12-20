@@ -1,7 +1,9 @@
 /* Rich text for every editable box.
    RICH.attach(el): formatting bar inside the box, plus the selection popup.
-   RICH.bindEditable(el): popup, own undo and redo history, and the device long-press menu replaced.
-   RICH.clean(html): keeps only the stored formats (bold, italic, underline, headings, lists, alignment). */
+   RICH.bindEditable(el): popup, own undo and redo history, device long-press menu replaced.
+   The popup offers bold, italic, underline, heading, centre, copy, cut, paste, select all, undo, redo,
+   and a close (X) button. Closing it keeps it hidden until the selection changes.
+   RICH.clean(html): keeps only stored formats (bold, italic, underline, headings, lists, alignment). */
 (function () {
   var ALLOWED = { B: 1, STRONG: 1, I: 1, EM: 1, U: 1, H3: 1, UL: 1, OL: 1, LI: 1, BR: 1, DIV: 1, P: 1, SPAN: 1 };
 
@@ -24,6 +26,7 @@
   var histories = new WeakMap();
   var current = null;
   var pop = null;
+  var dismissedText = null;
 
   function caretEnd(el) {
     var r = document.createRange();
@@ -57,48 +60,6 @@
     caretEnd(el);
   }
 
-  function ensurePopup() {
-    if (pop) return pop;
-    pop = document.createElement("div");
-    pop.className = "rt-pop";
-    pop.hidden = true;
-    var items = [
-      ["fa-bold", "Bold", function () { run("bold"); }],
-      ["fa-italic", "Italic", function () { run("italic"); }],
-      ["fa-underline", "Underline", function () { run("underline"); }],
-      ["fa-heading", "Heading", function () { if (current) { current.focus(); document.execCommand("formatBlock", false, "h3"); snapshot(current); } }],
-      ["fa-align-center", "Centre", function () { run("justifyCenter"); }],
-      ["fa-copy", "Copy", function () { if (current) { current.focus(); document.execCommand("copy"); } }],
-      ["fa-scissors", "Cut", function () { if (current) { current.focus(); document.execCommand("cut"); snapshot(current); } }],
-      ["fa-paste", "Paste", pasteHere],
-      ["fa-rotate-left", "Undo", function () { if (current) undo(current); }],
-      ["fa-rotate-right", "Redo", function () { if (current) redo(current); }]
-    ];
-    items.forEach(function (it) {
-      var b = document.createElement("button");
-      b.type = "button";
-      b.className = "rt-pop-btn";
-      b.title = it[1];
-      b.setAttribute("aria-label", it[1]);
-      b.innerHTML = '<i class="fa ' + it[0] + '"></i>';
-      b.addEventListener("mousedown", function (e) { e.preventDefault(); });
-      b.onclick = it[2];
-      pop.appendChild(b);
-    });
-    document.body.appendChild(pop);
-    document.addEventListener("pointerdown", function (e) {
-      if (!pop || pop.hidden) return;
-      if (pop.contains(e.target) || (current && current.contains(e.target))) return;
-      hide();
-    }, true);
-    window.addEventListener("scroll", hide, true);
-    document.addEventListener("selectionchange", function () {
-      if (!current) return;
-      var s = window.getSelection();
-      if (s && !s.isCollapsed && current.contains(s.anchorNode)) show(current, null, null);
-    });
-    return pop;
-  }
   function run(name) {
     if (!current) return;
     current.focus();
@@ -116,6 +77,68 @@
       alert("Paste needs clipboard permission. Press and hold in the box and choose Paste.");
     }
   }
+  function selectAll() {
+    if (!current) return;
+    current.focus();
+    document.execCommand("selectAll", false, null);
+    show(current, null, null);
+  }
+  function closePop() {
+    var s = window.getSelection();
+    dismissedText = s ? s.toString() : "";
+    hide();
+  }
+
+  function ensurePopup() {
+    if (pop) return pop;
+    pop = document.createElement("div");
+    pop.className = "rt-pop";
+    pop.hidden = true;
+    var items = [
+      ["fa-bold", "Bold", function () { run("bold"); }],
+      ["fa-italic", "Italic", function () { run("italic"); }],
+      ["fa-underline", "Underline", function () { run("underline"); }],
+      ["fa-heading", "Heading", function () { if (current) { current.focus(); document.execCommand("formatBlock", false, "h3"); snapshot(current); } }],
+      ["fa-align-center", "Centre", function () { run("justifyCenter"); }],
+      ["fa-copy", "Copy", function () { if (current) { current.focus(); document.execCommand("copy"); } }],
+      ["fa-scissors", "Cut", function () { if (current) { current.focus(); document.execCommand("cut"); snapshot(current); } }],
+      ["fa-paste", "Paste", pasteHere],
+      ["fa-object-group", "Select all", selectAll],
+      ["fa-rotate-left", "Undo", function () { if (current) undo(current); }],
+      ["fa-rotate-right", "Redo", function () { if (current) redo(current); }],
+      ["fa-xmark", "Close", closePop]
+    ];
+    items.forEach(function (it) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "rt-pop-btn" + (it[1] === "Close" ? " rt-pop-close" : "");
+      b.title = it[1];
+      b.setAttribute("aria-label", it[1]);
+      b.innerHTML = '<i class="fa ' + it[0] + '"></i>';
+      b.addEventListener("mousedown", function (e) { e.preventDefault(); });
+      b.onclick = it[2];
+      pop.appendChild(b);
+    });
+    document.body.appendChild(pop);
+    document.addEventListener("pointerdown", function (e) {
+      if (!pop || pop.hidden) return;
+      if (pop.contains(e.target) || (current && current.contains(e.target))) return;
+      hide();
+    }, true);
+    window.addEventListener("scroll", hide, true);
+    document.addEventListener("selectionchange", function () {
+      if (!current) return;
+      var s = window.getSelection();
+      if (!s) return;
+      if (s.isCollapsed) { dismissedText = null; return; }
+      var t = s.toString();
+      if (dismissedText !== null && t === dismissedText) return;
+      dismissedText = null;
+      if (current.contains(s.anchorNode)) show(current, null, null);
+    });
+    return pop;
+  }
+
   function show(el, x, y) {
     current = el;
     var p = ensurePopup();
@@ -147,14 +170,16 @@
       var k = e.key.toLowerCase();
       if (k === "z" && !e.shiftKey) { e.preventDefault(); undo(el); }
       else if (k === "y" || (k === "z" && e.shiftKey)) { e.preventDefault(); redo(el); }
+      else if (k === "a") { e.preventDefault(); current = el; selectAll(); }
     });
     el.addEventListener("contextmenu", function (e) {
       e.preventDefault();
+      dismissedText = null;
       show(el, e.clientX, e.clientY);
     });
     el.addEventListener("keyup", function () {
       var s = window.getSelection();
-      if (s && !s.isCollapsed && el.contains(s.anchorNode)) show(el, null, null);
+      if (s && !s.isCollapsed && el.contains(s.anchorNode) && s.toString() !== dismissedText) show(el, null, null);
     });
   }
 

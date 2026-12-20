@@ -65,6 +65,12 @@
     .rd-tabs { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-bottom: 0.4rem; }
     .rd-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.6rem; }
     .rd-input { width: 100%; min-height: 46px; border-radius: 12px; border: 1px solid rgba(224,176,122,0.35); background: #0f0c09; color: #f4efe6; padding: 0 0.8rem; font: inherit; box-sizing: border-box; direction: ltr; }
+    .rd-media { margin: 0.5rem 0; }
+    .rd-thumb { display: block; max-width: 100%; max-height: 180px; height: auto; border-radius: 10px; border: 1px solid rgba(255,255,255,0.12); }
+    .rd-filetile { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 0.2rem 0.6rem; padding: 0.6rem 0.8rem; border-radius: 12px; background: linear-gradient(135deg, rgba(34,211,238,0.14), rgba(224,176,122,0.10)); border: 1px solid rgba(34,211,238,0.35); }
+    .rd-filetile i { font-size: 1.6rem; color: #67e8f9; grid-row: span 2; }
+    .rd-filetile span { font-size: 0.85rem; font-weight: 700; color: #f4efe6; }
+    .rd-filetile small { font-size: 0.72rem; opacity: 0.75; }
   </style>
 </head>
 <body>
@@ -110,6 +116,7 @@
       <div class="rd-row" style="margin-top:0.6rem;">
         <button class="rd-btn scrape" type="button" id="btnScrape" disabled><i class="fa fa-wand-magic-sparkles"></i> Scrape</button>
         <button class="rd-btn danger" type="button" id="btnCancel" disabled><i class="fa fa-stop"></i> Stop</button>
+        <button class="rd-btn" type="button" id="btnClearImage"><i class="fa fa-image"></i> Clear image</button>
       </div>
       <div class="rd-progress"><div id="progressBar"></div></div>
       <p class="rd-meta" id="progressText"></p>
@@ -156,6 +163,7 @@
       let nextId = 1;
       let cancelRequested = false;
       let currentJob = null;
+      let hidePreview = false;
 
       function say(t) { $("runErr").textContent = t || ""; }
       function kindOf(file) {
@@ -183,13 +191,14 @@
         $("stagedMeta").textContent = S.length ? S.length + " item(s), " + n + " waiting to be scraped" : "No files yet.";
         $("btnScrape").disabled = n === 0 || !!currentJob;
         const first = S.find(function (i) { return i.kind === "image" && i.dataUrl; });
-        if (first && !currentJob) {
+        if (first && !currentJob && !hidePreview) {
           $("scanImg").src = first.dataUrl;
           $("scanImg").hidden = false;
         }
       }
 
       async function addFiles(files) {
+        hidePreview = false;
         const list = Array.from(files || []);
         list.sort(function (a, b) { return String(a.webkitRelativePath || a.name).localeCompare(String(b.webkitRelativePath || b.name)); });
         for (const f of list) {
@@ -336,6 +345,21 @@
         img.src = dataUrl;
       }
 
+      function fileIconFor(it) {
+        const n = (it.name || "").toLowerCase();
+        if (/\.pdf$/.test(n)) return { icon: "fa-file-pdf", label: "PDF" };
+        if (/\.docx$/.test(n)) return { icon: "fa-file-word", label: "Word" };
+        if (/\.(csv|tsv)$/.test(n)) return { icon: "fa-file-csv", label: "CSV" };
+        if (/\.json$/.test(n)) return { icon: "fa-file-code", label: "JSON" };
+        if (/\.zip$/.test(n)) return { icon: "fa-file-zipper", label: "Zip" };
+        if (/\.(html|css|js|py|sql)$/.test(n)) return { icon: "fa-file-code", label: "Code" };
+        if (/\.(txt|md|log)$/.test(n)) return { icon: "fa-file-lines", label: "Text" };
+        return { icon: "fa-file", label: "File" };
+      }
+      function kbOf(it) {
+        const kb = it.size ? Math.max(1, Math.round(it.size * 0.75 / 1024)) : 0;
+        return kb ? kb + " KB" : "";
+      }
       function itemCard(it) {
         const card = document.createElement("div");
         card.className = "rd-item";
@@ -353,6 +377,22 @@
         badge.textContent = it.status;
         head.append(cb, title, badge);
         card.appendChild(head);
+        const media = document.createElement("div");
+        media.className = "rd-media";
+        if (it.kind === "image" && it.dataUrl) {
+          const im = document.createElement("img");
+          im.className = "rd-thumb";
+          im.src = it.dataUrl;
+          im.alt = it.name;
+          media.appendChild(im);
+        } else {
+          const ic = fileIconFor(it);
+          const tile = document.createElement("div");
+          tile.className = "rd-filetile";
+          tile.innerHTML = '<i class="fa ' + ic.icon + '"></i><span>' + ic.label + '</span><small>' + kbOf(it) + '</small>';
+          media.appendChild(tile);
+        }
+        card.appendChild(media);
         if (it.error) {
           const e = document.createElement("p");
           e.className = "rd-err";
@@ -536,11 +576,36 @@
         S.forEach(function (i) { i.selected = !all; });
         render();
       };
+      async function commitBulk(list) {
+        const suggestion = "Batch " + new Date().toISOString().slice(0, 10);
+        const answer = prompt("Name this commit for the " + list.length + " selected files.", suggestion);
+        if (answer === null) return;
+        const nm = answer.trim().slice(0, 255);
+        if (nm.length < 3) { say("Use a name of at least three letters."); return; }
+        const description = list.map(function (i) {
+          return "== " + i.name + " ==\n" + merged(i.result).text;
+        }).join("\n\n").slice(0, 59000) || null;
+        try {
+          const obj = await api("/objects", { method: "POST", body: { name: nm, description: description, grid_view: "full" } });
+          for (const it of list) {
+            if (it.dataUrl) await MediaAPI.upload(obj.id, it.name, it.ctype || "application/octet-stream", it.dataUrl);
+          }
+          api("/media/object/" + encodeURIComponent(obj.id) + "/ocr", { method: "POST" }).catch(function () {});
+          say("Committed " + list.length + " file(s) as " + nm + ".");
+        } catch (e) { say(e.message); }
+      }
       $("btnCommitSel").onclick = async function () {
         const list = selected();
         if (!list.length) { say("Select finished items first."); return; }
-        for (const it of list) await commitItem(it);
-        say("Committed " + list.length + " item(s).");
+        if (list.length === 1) { await commitItem(list[0]); return; }
+        await commitBulk(list);
+      };
+      $("btnClearImage").onclick = function () {
+        hidePreview = true;
+        const im = $("scanImg");
+        im.hidden = true;
+        im.removeAttribute("src");
+        say("Image cleared. Items stay in the list.");
       };
       $("btnExportSel").onclick = function () {
         const list = selected();
