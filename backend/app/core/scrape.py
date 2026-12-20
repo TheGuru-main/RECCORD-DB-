@@ -1,15 +1,16 @@
-"""One picture through the full read, as one function. Used by the scrape endpoint, jobs and zips.
-
-Returns text, lines, tags, shapes (with geometry), humans, colour fingerprint, the four-axis identifier,
-detections and per-stage timing in milliseconds. Nothing is stored here.
+"""One picture through one chosen read. Modes:
+  text   OCR lines, tags
+  shape  shape geometry, heights and per-shape identifiers
+  full   everything: text, shapes, colour fingerprint, humans, four-axis identifier, detections
+Used by the scrape endpoint and the batch jobs. Nothing is stored here.
 """
-
 from __future__ import annotations
 
 import time
 
 LOW = 0.6
 SHAPE_SIDE = 400
+MODES = ("text", "shape", "full")
 
 
 def shape_list(rgb):
@@ -45,37 +46,53 @@ def shape_list(rgb):
     return out, [w, h]
 
 
-def scrape_pil(img, lang: str = "en", job: str = "scrape") -> dict:
+def _ocr_lines(rgb, lang):
     import numpy as np
     from app.core.ocr import _engine, _prepare
-    from app.core.reader_tags import tag_text, LABELS
-    from app.core.boards import letter_chain
-    from app.core.grid4d import identify, detections
-    from app.core.pixel_grid import fingerprint
-    from app.core.labels import detect_humans
-
-    t0 = time.perf_counter()
-    rgb = img.convert("RGB")
-    prepared = _prepare(rgb)
-    t1 = time.perf_counter()
-    found, _ = _engine(lang)(np.array(prepared))
-    t2 = time.perf_counter()
+    found, _ = _engine(lang)(np.array(_prepare(rgb)))
     lines = []
     for item in found or []:
         score = float(item[2]) if len(item) > 2 else 0.0
         lines.append({"text": str(item[1]), "confidence": round(score, 3), "low": score < LOW})
+    return lines
+
+
+def scrape_pil(img, lang: str = "en", job: str = "scrape", mode: str = "full") -> dict:
+    from app.core.reader_tags import LABELS, tag_text
+    from app.core.boards import letter_chain
+    from app.core.grid4d import detections, identify
+    from app.core.labels import detect_humans
+    from app.core.pixel_grid import fingerprint
+
+    mode = mode if mode in MODES else "full"
+    rgb = img.convert("RGB")
+
+    t0 = time.perf_counter()
+    lines = _ocr_lines(rgb, lang) if mode in ("text", "full") else []
     text = "\n".join(l["text"] for l in lines)
-    tags = tag_text(text)
-    shapes, size = shape_list(rgb)
+    tags = tag_text(text) if text else {}
+    t1 = time.perf_counter()
+
+    shapes, size = shape_list(rgb) if mode in ("shape", "full") else ([], None)
+    t2 = time.perf_counter()
+
+    fp = fingerprint(rgb) if mode == "full" else None
+    humans = detect_humans(rgb) if mode == "full" else {"status": "not_run", "reason": "Not part of this scrape", "boxes": []}
     t3 = time.perf_counter()
-    fp = fingerprint(rgb)
-    humans = detect_humans(rgb)
-    t4 = time.perf_counter()
-    name_source = (text.split("\n")[0] if text else "") or "image"
-    ident = identify(job, letter_chain(name_source[:80], "en"),
-                     letter_chain(text[:4000], "en") if text else None, shapes, fp)
+
+    ident = None
+    if mode == "full":
+        name_source = (text.split("\n")[0] if text else "") or "image"
+        ident = identify(job, letter_chain(name_source[:80], "en"),
+                         letter_chain(text[:4000], "en") if text else None, shapes, fp)
+    elif mode == "shape":
+        ident = identify("shape", letter_chain("shape", "en"), None, shapes, None)
+    elif text:
+        ident = identify("test", letter_chain(text.split("\n")[0][:80], "en"), letter_chain(text[:4000], "en"), [], None)
+
     det = detections(shapes, fp, len(lines))
     return {
+        "mode": mode,
         "lang": lang,
         "method": "image scrape",
         "text": text,
@@ -88,24 +105,24 @@ def scrape_pil(img, lang: str = "en", job: str = "scrape") -> dict:
         "identifier": ident,
         "detections": det,
         "timing": {
-            "prepare_ms": round((t1 - t0) * 1000, 1),
-            "ocr_ms": round((t2 - t1) * 1000, 1),
-            "shapes_ms": round((t3 - t2) * 1000, 1),
-            "humans_ms": round((t4 - t3) * 1000, 1),
-            "total": round((t4 - t0) * 1000, 1),
+            "ocr_ms": round((t1 - t0) * 1000, 1),
+            "shapes_ms": round((t2 - t1) * 1000, 1),
+            "humans_ms": round((t3 - t2) * 1000, 1),
+            "total": round((time.perf_counter() - t0) * 1000, 1),
         },
     }
 
 
 def text_result(text: str, name: str, method: str) -> dict:
-    from app.core.reader_tags import tag_text, LABELS
+    from app.core.reader_tags import LABELS, tag_text
     from app.core.boards import letter_chain
-    from app.core.grid4d import identify, detections
+    from app.core.grid4d import detections, identify
     lines = [{"text": l, "confidence": 1.0, "low": False} for l in text.split("\n")]
     tags = tag_text(text)
     ident = identify("test", letter_chain((name or "text")[:80], "en"),
                      letter_chain(text[:4000], "en") if text else None, [], None)
     return {
+        "mode": "text",
         "lang": "",
         "method": method,
         "text": text,

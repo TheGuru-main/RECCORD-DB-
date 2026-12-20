@@ -17,9 +17,17 @@ def _ext(name: str) -> str:
     return name.rsplit(".", 1)[-1].lower() if "." in (name or "") else ""
 
 
-@lru_cache(maxsize=1)
-def _engine():
+@lru_cache(maxsize=16)
+def _engine(lang: str = "en"):
+    """RapidOCR for one language: its own recognition model when installed, otherwise the default engine."""
     from rapidocr_onnxruntime import RapidOCR
+    from app.core.ocr_langs import engine_params, normalise
+    params = engine_params(normalise(lang))
+    if params:
+        try:
+            return RapidOCR(params=params)
+        except Exception:
+            pass
     return RapidOCR()
 
 
@@ -39,10 +47,10 @@ def _prepare(img):
     return img.convert("RGB")
 
 
-def _ocr_pil(img) -> str:
+def _ocr_pil(img, lang: str = "en") -> str:
     import numpy as np
     img = _prepare(img)
-    result, _ = _engine()(np.array(img))
+    result, _ = _engine(lang)(np.array(img))
     if not result:
         return ""
     return "\n".join(item[1] for item in result)
@@ -54,12 +62,12 @@ def _pdf_text(data: bytes) -> str:
     return " ".join((p.extract_text() or "") for p in reader.pages[:MAX_PAGES]).strip()
 
 
-def _pdf_ocr(data: bytes) -> str:
+def _pdf_ocr(data: bytes, lang: str = "en") -> str:
     import pypdfium2 as pdfium
     pdf = pdfium.PdfDocument(data)
     parts = []
     for i in range(min(len(pdf), MAX_PAGES)):
-        parts.append(_ocr_pil(pdf[i].render(scale=1.6).to_pil()))
+        parts.append(_ocr_pil(pdf[i].render(scale=1.6).to_pil(), lang))
     return "\n".join(parts).strip()
 
 
@@ -73,7 +81,7 @@ def _docx_text(data: bytes) -> str:
     return "\n".join(parts).strip()
 
 
-def extract(name: str, content_type: str, data: bytes) -> tuple[str, str]:
+def extract(name: str, content_type: str, data: bytes, lang: str = "en") -> tuple[str, str]:
     """Returns (method, text). Method is 'none' when the file has no readable text."""
     if len(data) > MAX_BYTES:
         return ("skipped-too-large", "")
@@ -83,12 +91,12 @@ def extract(name: str, content_type: str, data: bytes) -> tuple[str, str]:
         text = _pdf_text(data)
         if text:
             return ("pdf-text", text)
-        return ("pdf-ocr", _pdf_ocr(data))
+        return ("pdf-ocr", _pdf_ocr(data, lang))
     if ext == "docx":
         return ("docx", _docx_text(data))
     if ext in IMAGE_EXT or ctype.startswith("image/"):
         from PIL import Image
-        return ("image-ocr", _ocr_pil(Image.open(io.BytesIO(data))))
+        return ("image-ocr", _ocr_pil(Image.open(io.BytesIO(data)), lang))
     if ext in TEXT_EXT or ctype.startswith("text/"):
         return ("text", data.decode("utf-8", errors="replace"))
     return ("none", "")

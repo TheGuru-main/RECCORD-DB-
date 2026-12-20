@@ -155,7 +155,7 @@ def _run(store, uid, job, raw_inputs):
                 pages, batch = [], []
 
                 def flush():
-                    futs = [(p, lang, pool.submit(scrape_pil, img, lang, "scrape")) for p, lang, img in batch]
+                    futs = [(p, lang, pool.submit(scrape_pil, img, lang, "scrape", state.get("mode", "full"))) for p, lang, img in batch]
                     for p, lang, f in futs:
                         pages.append({"page": p, "lang": lang, **f.result()})
                         item["pages_done"] += 1
@@ -213,7 +213,7 @@ def _start(store, uid, job, raw_inputs):
     t.start()
 
 
-def create(store, uid, items, langs):
+def create(store, uid, items, langs, mode="full"):
     if not items:
         raise ValueError("No files to read")
     if len(items) > MAX_ITEMS:
@@ -232,7 +232,7 @@ def create(store, uid, items, langs):
     created = time.time()
     langs = list(langs) or ["en"]
     state = {
-        "id": job, "uid": uid, "status": "queued", "langs": langs, "created": created,
+        "id": job, "uid": uid, "status": "queued", "langs": langs, "created": created, "mode": mode,
         "items": [{"name": str(it.get("name") or "file")[:255], "ctype": str(it.get("content_type") or ""),
                    "kind": _kind(it.get("name"), it.get("content_type")), "status": "queued",
                    "pages_done": 0, "pages_total": 0, "error": ""} for it in items],

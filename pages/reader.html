@@ -71,6 +71,11 @@
     .rd-filetile i { font-size: 1.6rem; color: #67e8f9; grid-row: span 2; }
     .rd-filetile span { font-size: 0.85rem; font-weight: 700; color: #f4efe6; }
     .rd-filetile small { font-size: 0.72rem; opacity: 0.75; }
+    .scrape-part { flex: 1 1 30%; min-height: 52px; border: 0; border-radius: 12px; font: inherit; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; cursor: pointer; }
+    .scrape-part:disabled { opacity: 0.45; }
+    .scrape-text { background: linear-gradient(135deg, #0891b2, #0e7490); color: #ecfeff; }
+    .scrape-shape { background: linear-gradient(135deg, #7c3aed, #5b21b6); color: #f5f3ff; }
+    .scrape-full { background: linear-gradient(135deg, #e0b07a, #b7834a); color: #1b1108; }
   </style>
 </head>
 <body>
@@ -114,7 +119,9 @@
         <div class="rd-scanline" id="scanLine"></div>
       </div>
       <div class="rd-row" style="margin-top:0.6rem;">
-        <button class="rd-btn scrape" type="button" id="btnScrape" disabled><i class="fa fa-wand-magic-sparkles"></i> Scrape</button>
+        <button class="rd-btn scrape-part scrape-text" type="button" id="btnScrapeText" disabled><i class="fa fa-align-left"></i> Text scrape</button>
+        <button class="rd-btn scrape-part scrape-shape" type="button" id="btnScrapeShape" disabled><i class="fa fa-shapes"></i> Shape scrape</button>
+        <button class="rd-btn scrape-part scrape-full" type="button" id="btnScrapeFull" disabled><i class="fa fa-wand-magic-sparkles"></i> Full scrape</button>
         <button class="rd-btn danger" type="button" id="btnCancel" disabled><i class="fa fa-stop"></i> Stop</button>
         <button class="rd-btn" type="button" id="btnClearImage"><i class="fa fa-image"></i> Clear image</button>
       </div>
@@ -189,7 +196,7 @@
       function stagedUpdate() {
         const n = S.filter(function (i) { return i.status === "staged" || i.status === "failed" || i.status === "cancelled"; }).length;
         $("stagedMeta").textContent = S.length ? S.length + " item(s), " + n + " waiting to be scraped" : "No files yet.";
-        $("btnScrape").disabled = n === 0 || !!currentJob;
+        ["btnScrapeText", "btnScrapeShape", "btnScrapeFull"].forEach(function (id) { $(id).disabled = n === 0 || !!currentJob; });
         const first = S.find(function (i) { return i.kind === "image" && i.dataUrl; });
         if (first && !currentJob && !hidePreview) {
           $("scanImg").src = first.dataUrl;
@@ -470,8 +477,8 @@
         $("progressText").textContent = text || (pagesDone + " of " + pagesTotal + " pages");
       }
 
-      async function runBatch(batch, langs) {
-        const body = { items: batch.map(function (i) { return { name: i.name, content_type: i.ctype, data_url: i.dataUrl }; }), langs: langs };
+      async function runBatch(batch, langs, mode) {
+        const body = { items: batch.map(function (i) { return { name: i.name, content_type: i.ctype, data_url: i.dataUrl }; }), langs: langs, mode: mode };
         const created = await api("/reader/jobs", { method: "POST", body: body });
         currentJob = created.id;
         $("btnCancel").disabled = false;
@@ -493,7 +500,7 @@
         }
       }
 
-      $("btnScrape").onclick = async function () {
+      async function startScrape(mode) {
         const todo = S.filter(function (i) { return i.status === "staged" || i.status === "failed" || i.status === "cancelled"; });
         if (!todo.length) { say("Add files first."); return; }
         const langs = selectedLangs();
@@ -515,7 +522,7 @@
             if (cancelRequested) break;
             b.forEach(function (i) { i.status = "running"; });
             render();
-            await runBatch(b, langs);
+            await runBatch(b, langs, mode);
           }
           progress(1, 1, cancelRequested ? "Stopped" : "Done");
         } catch (e) {
@@ -524,7 +531,10 @@
           setRunning(false);
           render();
         }
-      };
+      }
+      $("btnScrapeText").onclick = function () { startScrape("text"); };
+      $("btnScrapeShape").onclick = function () { startScrape("shape"); };
+      $("btnScrapeFull").onclick = function () { startScrape("full"); };
       $("btnCancel").onclick = async function () {
         cancelRequested = true;
         if (currentJob) {

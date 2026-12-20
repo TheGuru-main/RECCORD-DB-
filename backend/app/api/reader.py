@@ -60,6 +60,7 @@ class JobItem(BaseModel):
 class JobCreate(BaseModel):
     items: list[JobItem] = Field(max_length=100)
     langs: list[str] = Field(default_factory=lambda: ["en"], max_length=10)
+    mode: str = Field(default="full", max_length=8)
 
 
 def _decode(data_url: str, limit: int = MAX_BYTES) -> bytes:
@@ -206,7 +207,7 @@ def pixel_match(payload: PixelMatchRequest, principal: AuthenticatedPrincipal = 
 @router.post("/jobs")
 def create_job(payload: JobCreate, principal: AuthenticatedPrincipal = Depends(get_current_principal)):
     try:
-        job_id = jobs.create(_store(), _user_key(principal), [i.model_dump() for i in payload.items], payload.langs)
+        job_id = jobs.create(_store(), _user_key(principal), [i.model_dump() for i in payload.items], payload.langs, payload.mode if payload.mode in ("text", "shape", "full") else "full")
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     return {"id": job_id}
