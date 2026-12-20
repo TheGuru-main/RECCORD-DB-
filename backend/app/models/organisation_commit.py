@@ -38,10 +38,10 @@ class OrganisationCommit(Base):
         nullable=False,
     )
 
-    narration_id: Mapped[uuid.UUID] = mapped_column(
+    narration_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("narrations.id", ondelete="RESTRICT"),
-        nullable=False,
+        nullable=True,
     )
 
     user_id: Mapped[uuid.UUID] = mapped_column(
