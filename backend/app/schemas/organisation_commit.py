@@ -1,4 +1,7 @@
-"""RECCORD DB organisation commit schemas."""
+"""RECCORD DB organisation commit schemas.
+
+The description on the object is the only text of a commit. narration_id is an optional legacy reference.
+"""
 
 import uuid
 from datetime import datetime
@@ -11,7 +14,7 @@ class OrganisationCommitCreate(BaseModel):
 
     organisation_id: uuid.UUID
     object_id: uuid.UUID
-    narration_id: uuid.UUID
+    narration_id: uuid.UUID | None = None
     user_id: uuid.UUID
     role: str
     status: str = "active"
@@ -25,7 +28,7 @@ class OrganisationCommitRead(BaseModel):
     id: uuid.UUID
     organisation_id: uuid.UUID
     object_id: uuid.UUID
-    narration_id: uuid.UUID
+    narration_id: uuid.UUID | None = None
     user_id: uuid.UUID
     role: str
     status: str

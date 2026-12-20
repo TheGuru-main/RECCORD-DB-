@@ -11,16 +11,29 @@
     <a class="back-link" href="/pages/home.html">← Back</a>
     <h2 id="title">Placement</h2>
     <div class="card" id="meta"></div>
-    <h3 style="font-size:1rem;">Narration</h3>
-    <div id="narr" class="card"><p style="margin:0;opacity:0.85;">—</p></div>
+    <h3 style="font-size:1rem;">Description</h3>
+    <div id="desc" class="card"><p style="margin:0;opacity:0.85;">—</p></div>
     <h3 style="font-size:1rem;">Media</h3>
     <div id="mediaBox" class="card"><p style="margin:0;opacity:0.85;">—</p></div>
     <p class="err" id="error"></p>
   </div>
   <script src="/js/api.js"></script>
+  <script src="/js/rich-text.js"></script>
   <script>
     function escapeHtml(s) {
-      return String(s || "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+      return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+    async function findDescription(oid, p) {
+      if (p.description) return p.description;
+      const sources = ["/objects/mine", "/objects/org"];
+      for (let i = 0; i < sources.length; i++) {
+        try {
+          const d = await api(sources[i]);
+          const hit = (d.commits || []).find(function (c) { return c.id === oid; });
+          if (hit) return hit.description || "";
+        } catch (e) { /* this account may not use that list */ }
+      }
+      return "";
     }
     async function load() {
       let p = {};
@@ -40,18 +53,12 @@
           lines.push(["Status", obj.status]);
         } catch (e) {}
         try {
-          if (NarrationsAPI.byObject) {
-            const n = await NarrationsAPI.byObject(oid);
-            const list = n.narrations || [];
-            document.getElementById("narr").innerHTML = list.length
-              ? list.map(function (x) {
-                  return "<p style=\"margin:0 0 0.5rem;white-space:pre-wrap;\">" +
-                    escapeHtml(x.content) + "</p>";
-                }).join("")
-              : "<p style=\"margin:0;opacity:0.85;\">No narration</p>";
-          }
+          const html = await findDescription(oid, p);
+          document.getElementById("desc").innerHTML = html
+            ? RICH.clean(html)
+            : "<p style=\"margin:0;opacity:0.85;\">No description</p>";
         } catch (e) {
-          document.getElementById("narr").innerHTML = "<p style=\"margin:0;opacity:0.85;\">—</p>";
+          document.getElementById("desc").innerHTML = "<p style=\"margin:0;opacity:0.85;\">—</p>";
         }
         try {
           if (typeof MediaAPI !== "undefined") {
@@ -74,8 +81,7 @@
               : "<p style=\"margin:0;opacity:0.85;\">No media files</p>";
           }
         } catch (e) {
-          window.mediaFallback =
-            "<p style=\"margin:0;opacity:0.85;\">Media list unavailable</p>";
+          window.mediaFallback = "<p style=\"margin:0;opacity:0.85;\">Media list unavailable</p>";
         }
       }
       document.getElementById("meta").innerHTML = lines
