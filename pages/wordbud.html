@@ -343,13 +343,19 @@
         pages().forEach(updateCounts);
         touched();
       }
+      function overLimit(edit) {
+        const text = edit.innerText || "";
+        const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+        const lines = text === "" ? 0 : text.split("\n").length;
+        return words > WL || lines > LL;
+      }
       function reflowNow(startIdx) {
         let p = startIdx;
         for (let guard = 0; guard < 5000; guard++) {
           const list = pages();
           if (p >= list.length) break;
           const edit = editOf(list[p]);
-          if (edit.scrollHeight <= edit.clientHeight + 2 || edit.childNodes.length <= 1) { p++; continue; }
+          if (!overLimit(edit) || edit.childNodes.length <= 1) { p++; continue; }
           const next = ensurePage(p + 1);
           const ne = editOf(next);
           ne.insertBefore(edit.lastChild, ne.firstChild);
@@ -455,6 +461,12 @@
           r.readAsDataURL(new Blob([text], { type: type }));
         });
       }
+      function projectDescription(plain) {
+        const esc = function (t) { return t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); };
+        const paras = String(plain || "").split("\n").filter(function (x) { return x.trim(); })
+          .map(function (x) { return "<p>" + esc(x) + "</p>"; });
+        return ("<p>Wordbud project</p>" + paras.join("")).slice(0, 59000);
+      }
       async function saveGrid() {
         const chosen = await ensureProjectName();
         if (!chosen) { flash("Name the project to save it to the grid."); return; }
@@ -463,7 +475,7 @@
         const plain = model.pages.map(function (p) { return plainOfBlocks(p.blocks); }).join("\n\n");
         flash("Saving...");
         try {
-          const obj = await api("/objects", { method: "POST", body: { name: st.name, description: "Wordbud project", grid_view: "full" } });
+          const obj = await api("/objects", { method: "POST", body: { name: st.name, description: projectDescription(plain), grid_view: "full" } });
           await MediaAPI.upload(obj.id, st.name + ".wordbud", "application/json", await dataUrl(JSON.stringify(model), "application/json"));
           await MediaAPI.upload(obj.id, st.name + ".txt", "text/plain", await dataUrl(plain, "text/plain"));
           st.objectId = obj.id;
@@ -534,7 +546,7 @@
         try {
           const data = await api("/objects/mine");
           (data.commits || []).forEach(function (c) {
-            if (c.description === "Wordbud project" && !byId[c.id]) {
+            if (String(c.description || "").indexOf("<p>Wordbud project</p>") === 0 && !byId[c.id]) {
               byId[c.id] = { id: c.id, name: c.name, at: Date.parse(c.created_at) || 0 };
             }
           });

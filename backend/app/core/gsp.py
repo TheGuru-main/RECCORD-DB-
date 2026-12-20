@@ -1,11 +1,11 @@
 """
-RECCORD DB — Guru Separation Protocol (platform grid).
+RECCORD DB: Guru Separation Protocol (the grid).
 
 Grid: 64 rows x PLATFORM_COLS columns. The width comes from the language
 boards in app/core/boards.py, not from a hardcoded number.
 
 Rules:
-  - User signup: Startrow from full name + phone uID (platform grid, full columns).
+  - User signup: Startrow from full name + phone uID (grid, full columns).
   - Org signup: Startrow from org name + org phone.
   - Worker: no Startrow at register.
   - Object / vote: k = 0..4 replicas, D = 8.

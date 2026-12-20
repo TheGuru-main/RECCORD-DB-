@@ -172,7 +172,10 @@
             e.textContent = "No match for " + term + ".";
             out.appendChild(e);
           } else {
-            data.hits.forEach(function (h) { out.appendChild(card(h)); });
+            data.hits.forEach(function (h) {
+              h.sources = (h.sources || []).filter(function (x) { return !/\.wordbud$/i.test(x.filename || ""); });
+              out.appendChild(card(h));
+            });
           }
           saveRecent(term);
         } catch (e) {

@@ -1,4 +1,4 @@
-"""Language boards for the platform grid.
+"""Language boards for the grid.
 
 Each base board lists its letters in alphabetical order, separated by spaces. A letter can be a
 digraph (ch, gb, sh, ts, ...) and counts as one letter.
