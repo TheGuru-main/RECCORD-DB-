@@ -82,13 +82,11 @@ def scrape_pil(img, lang: str = "en", job: str = "scrape", mode: str = "full") -
     label_norm = normalize_label(name_source[:80])
     if mode == "full":
         ident = identify(job, letter_chain(label_norm, "en"),
-                         letter_chain(text[:4000], "en") if text else None, shapes, fp,
-                         label_len=len(label_norm))
+                         letter_chain(text[:4000], "en") if text else None, shapes, fp)
     elif mode == "shape":
         ident = identify("shape", letter_chain("shape", "en"), None, shapes, None)
     elif text:
-        ident = identify("test", letter_chain(label_norm, "en"), letter_chain(text[:4000], "en"), [], None,
-                         label_len=len(label_norm))
+        ident = identify("test", letter_chain(label_norm, "en"), letter_chain(text[:4000], "en"), [], None)
     else:
         ident = None
 
@@ -132,7 +130,7 @@ def text_result(text: str, name: str, method: str) -> dict:
     tags = tag_text(text)
     label_norm = normalize_label((name or "text")[:80])
     ident = identify("test", letter_chain(label_norm, "en"),
-                     letter_chain(text[:4000], "en") if text else None, [], None, label_len=len(label_norm))
+                     letter_chain(text[:4000], "en") if text else None, [], None)
     ruid = ruid_read(label=(name or "text")[:80], text=text[:4000], language="en", job="scrape")
     return {
         "mode": "text",

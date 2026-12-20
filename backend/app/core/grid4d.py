@@ -83,12 +83,11 @@ def curves_axis(shapes) -> float:
     return sum(vals) / len(vals) if vals else 0.0
 
 
-def identify(job: str, name_chain, text_chain, shapes, fingerprint, span: int = TEXT_SPAN,
-             label_len: int | None = None) -> dict:
+def identify(job: str, name_chain, text_chain, shapes, fingerprint, span: int = TEXT_SPAN) -> dict:
     weights = dict(JOB_WEIGHTS.get(job, JOB_WEIGHTS["scrape"]))
     name_chain = list(name_chain or [0])
-    chain_row = start_row(len(name_chain), sum(name_chain))
-    row = start_row(label_len if label_len is not None else len(name_chain), sum(name_chain))
+    row = start_row(len(name_chain), sum(name_chain))
+    chain_row = row
     column = name_chain[0] % GRID_COLS
     shapes = shapes or []
     axes = {
