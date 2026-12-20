@@ -153,6 +153,7 @@ def run_archive(payload: ArchiveRequest, principal: AuthenticatedPrincipal = Dep
             entry["text"] = text_all
             entry["tags"] = tag_text(text_all)
             entry["labels"] = {k: LABELS.get(k, k) for k in entry["tags"]}
+            entry["shapes"] = _shape_list(img)
         except Exception:
             entry["error"] = "This image could not be read"
         results.append(entry)
@@ -233,5 +234,81 @@ def read_shapes(payload: RunRequest, principal: AuthenticatedPrincipal = Depends
         "count": len(shapes),
         "shapes": shapes,
         "humans": humans,
+    }
+
+
+def _shape_list(img_rgb):
+    """Shapes with their four-axis identifiers, from an RGB PIL image (test path and scrape)."""
+    from app.core.shape_reader import analyse
+    from app.core.boards import letter_chain
+    from app.core.grid4d import GRID_COLS, identify, start_row
+    from app.core.labels import object_label
+    small = img_rgb.convert("L")
+    small.thumbnail((400, 400))
+    w, h = small.size
+    px = list(small.getdata())
+    dark = sum(px) / len(px) > 127
+    flat = [(v < 128) if dark else (v > 127) for v in px]
+    mask = [flat[y * w:(y + 1) * w] for y in range(h)]
+    out = []
+    for sh in analyse(mask):
+        chain = letter_chain(sh["class"], "en")
+        row = start_row(len(chain), sum(chain))
+        ident = identify(index_chain=chain, row=row, column=chain[0], first_index=chain[0],
+                         letter_span=GRID_COLS, replica=0)
+        out.append({"class": sh["class"], "label": object_label(sh["class"])["label"], "bbox": sh["bbox"],
+                    "centroid": sh["centroid"], "area": sh["area"], "fill": sh["fill"], "aspect": sh["aspect"],
+                    "identifier": ident})
+    return out
+
+
+@router.post("/scrape")
+def scrape(payload: RunRequest, principal: AuthenticatedPrincipal = Depends(get_current_principal)):
+    import time
+    import numpy as np
+    from PIL import Image
+    from app.core.ocr import _engine, _prepare
+    from app.core.labels import detect_humans
+
+    t0 = time.perf_counter()
+    raw = _decode(payload.data_url)
+    try:
+        img = Image.open(io.BytesIO(raw)).convert("RGB")
+    except Exception:
+        raise HTTPException(status_code=400, detail="The image could not be opened") from None
+    t_open = time.perf_counter()
+
+    prepared = _prepare(img)
+    t_prep = time.perf_counter()
+    found, _ = _engine(payload.lang)(np.array(prepared))
+    t_ocr = time.perf_counter()
+
+    lines = []
+    for item in found or []:
+        score = float(item[2]) if len(item) > 2 else 0.0
+        lines.append({"text": str(item[1]), "confidence": round(score, 3), "low": score < LOW_CONFIDENCE})
+    text_all = "\n".join(l["text"] for l in lines)
+    tags = tag_text(text_all)
+
+    shapes = _shape_list(img)
+    t_shape = time.perf_counter()
+    humans = detect_humans(img)
+    t_end = time.perf_counter()
+
+    return {
+        "text": text_all,
+        "lines": lines,
+        "tags": tags,
+        "labels": {k: LABELS.get(k, k) for k in tags},
+        "shapes": shapes,
+        "humans": humans,
+        "timing": {
+            "open_ms": round((t_open - t0) * 1000, 1),
+            "prepare_ms": round((t_prep - t_open) * 1000, 1),
+            "ocr_ms": round((t_ocr - t_prep) * 1000, 1),
+            "shapes_ms": round((t_shape - t_ocr) * 1000, 1),
+            "humans_ms": round((t_end - t_shape) * 1000, 1),
+            "total": round((t_end - t0) * 1000, 1),
+        },
     }
 

@@ -78,7 +78,7 @@
         <button class="rd-btn" type="button" id="btnUpload"><i class="fa fa-folder-open"></i> Choose file</button>
       </div>
       <input type="file" id="fileCamera" class="rd-file" accept="image/*" capture="environment" />
-      <input type="file" id="fileUpload" class="rd-file" accept="image/*" />
+      <input type="file" id="fileUpload" class="rd-file" accept="image/*" multiple />
       <div class="rd-scanbox" id="scanBox" style="margin-top:0.6rem;">
         <div class="rd-preview" id="preview"><p class="rd-empty">No picture yet.</p></div>
         <div class="rd-scanline" id="scanLine"></div>
@@ -116,7 +116,6 @@
       <p class="rd-meta" id="wsStatus"></p>
       <div class="rd-row" style="margin-top:0.5rem;">
         <button class="rd-btn" type="button" id="btnWsSelectAll"><i class="fa fa-square-check"></i> Select all</button>
-        <button class="rd-btn" type="button" id="btnWsScrapeSel"><i class="fa fa-wand-magic-sparkles"></i> Scrape selected</button>
         <button class="rd-btn commit" type="button" id="btnWsCommitSel"><i class="fa fa-cloud-arrow-up"></i> Commit selected</button>
         <button class="rd-btn export" type="button" id="btnWsExportSel"><i class="fa fa-file-export"></i> Export selected</button>
         <button class="rd-btn ship" type="button" id="btnWsShipSel"><i class="fa fa-file-lines"></i> Ship selected</button>
@@ -396,7 +395,13 @@
         $("fileMeta").textContent = file.name + " · " + Math.max(1, Math.round(file.size / 1024)) + " KB";
       }
       $("fileCamera").onchange = function () { pick(this.files[0]); this.value = ""; };
-      $("fileUpload").onchange = function () { pick(this.files[0]); this.value = ""; };
+      $("fileUpload").onchange = function () {
+        const files = Array.from(this.files || []);
+        this.value = "";
+        if (!files.length) return;
+        pick(files[0]);
+        if (files.length > 1) wsAdd(files);
+      };
 
       $("btnScrape").onclick = async function () {
         if (!picked) return;
@@ -584,7 +589,7 @@
           const d = await api("/reader/archive", { method: "POST", body: { data_url: dataUrl, lang: selectedLang()[0] } });
           d.results.forEach(function (r) {
             ws.items.push({ id: ++ws.n, name: r.file, file: null, kind: "image", text: r.text || "", tags: r.tags || {}, labels: r.labels || {},
-              lines: r.lines || [], method: "zip scrape", error: r.error || "", selected: false, data_url: r.data_url || null });
+              lines: r.lines || [], shapes: r.shapes || [], method: "zip scrape", error: r.error || "", selected: false, data_url: r.data_url || null });
           });
           wsRender();
           wsStatus(d.images_read + " image(s) read from the zip.");
@@ -596,10 +601,6 @@
         ws.items.forEach(function (i) { i.selected = !all; });
         wsRender();
         wsStatus(all ? "Selection cleared." : ws.items.length + " selected.");
-      };
-      $("btnWsScrapeSel").onclick = async function () {
-        const s = wsNeedSel();
-        for (const it of s) await wsRebuild(it);
       };
       $("btnWsCommitSel").onclick = async function () {
         const s = wsNeedSel();
