@@ -46,7 +46,7 @@ def sample_helper(row: int, column: int) -> float:
 
 
 def position_axis(row: int, column: int) -> float:
-    return _clamp(row * column / (GRID_ROWS * GRID_COLS))
+    return _clamp(((row - 1) * GRID_COLS + column + 1) / (GRID_ROWS * GRID_COLS))
 
 
 def text_axis(chain, span: int = TEXT_SPAN) -> float:
@@ -83,10 +83,12 @@ def curves_axis(shapes) -> float:
     return sum(vals) / len(vals) if vals else 0.0
 
 
-def identify(job: str, name_chain, text_chain, shapes, fingerprint, span: int = TEXT_SPAN) -> dict:
+def identify(job: str, name_chain, text_chain, shapes, fingerprint, span: int = TEXT_SPAN,
+             label_len: int | None = None) -> dict:
     weights = dict(JOB_WEIGHTS.get(job, JOB_WEIGHTS["scrape"]))
     name_chain = list(name_chain or [0])
-    row = start_row(len(name_chain), sum(name_chain))
+    chain_row = start_row(len(name_chain), sum(name_chain))
+    row = start_row(label_len if label_len is not None else len(name_chain), sum(name_chain))
     column = name_chain[0] % GRID_COLS
     shapes = shapes or []
     axes = {
@@ -101,6 +103,7 @@ def identify(job: str, name_chain, text_chain, shapes, fingerprint, span: int = 
     return {
         "job": job,
         "row": row,
+        "chain_row": chain_row,
         "column": column,
         "axes": axes,
         "weights": weights,

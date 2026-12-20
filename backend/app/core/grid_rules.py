@@ -41,7 +41,7 @@ def decide_write(
             return {
                 "placement_id": new_id,
                 "revision": prior_revision + 1,
-                "parent": existing_pid,
+                "parent": parent_placement_id,
                 "marker": APPEND_MARKER,
             }
         return {"placement_id": new_id, "revision": 1, "parent": None, "marker": None}

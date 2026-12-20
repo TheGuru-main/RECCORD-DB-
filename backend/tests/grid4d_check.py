@@ -27,7 +27,7 @@ shp = g.identify("shape", [3, 5, 9], None, shapes, None)
 
 checks = {
     "sample helper is StartRow*col/1331^3 times the rescale": abs(g.sample_helper(7, 500) - 7 * 500 / 1331 ** 3) < 1e-15,
-    "position axis is row*col/(64*1331)": abs(g.position_axis(7, 500) - 7 * 500 / (64 * 1331)) < 1e-9,
+    "position axis is the linear cell index": abs(g.position_axis(7, 500) - ((7 - 1) * 1331 + 500 + 1) / (64 * 1331)) < 1e-9,
     "start row follows the GSP formula": g.start_row(10, 5) == ((10 + 5 - 1) % 64) + 1,
     "start row stays in 1..64": all(1 <= g.start_row(l, s) <= 64 for l in range(0, 60) for s in range(0, 60)),
     "all seven axes are in [0, 1]": all(0 <= v <= 1 for v in a["axes"].values()),

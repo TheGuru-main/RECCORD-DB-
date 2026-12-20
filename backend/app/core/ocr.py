@@ -1,9 +1,10 @@
-"""OCR and text extraction for placed files. RapidOCR and pypdfium2 run on Render's free Python runtime."""
-
+"""OCR and text extraction for placed files. RapidOCR per language on Render's free Python runtime."""
 from __future__ import annotations
 
 import io
 from functools import lru_cache
+
+from app.core.ocr_langs import engine_params, normalise
 
 MAX_BYTES = 25 * 1024 * 1024
 MAX_PAGES = 30
@@ -21,7 +22,6 @@ def _ext(name: str) -> str:
 def _engine(lang: str = "en"):
     """RapidOCR for one language: its own recognition model when installed, otherwise the default engine."""
     from rapidocr_onnxruntime import RapidOCR
-    from app.core.ocr_langs import engine_params, normalise
     params = engine_params(normalise(lang))
     if params:
         try:
@@ -32,7 +32,6 @@ def _engine(lang: str = "en"):
 
 
 def _prepare(img):
-    """Grey, enlarge small or blurry images, stretch contrast, sharpen. Keeps memory bounded."""
     from PIL import Image, ImageFilter, ImageOps
     img = img.convert("L")
     w, h = img.size
@@ -47,13 +46,54 @@ def _prepare(img):
     return img.convert("RGB")
 
 
-def _ocr_pil(img, lang: str = "en") -> str:
+def ocr_boxes_pil(img, lang: str = "en") -> list:
+    """OCR with bounding boxes, grouped into reading-order rows so an item and its price share a line."""
     import numpy as np
-    img = _prepare(img)
-    result, _ = _engine(lang)(np.array(img))
+    result, _ = _engine(lang)(np.array(_prepare(img)))
     if not result:
-        return ""
-    return "\n".join(item[1] for item in result)
+        return []
+    items, heights = [], []
+    for item in result:
+        box = item[0]
+        text = str(item[1]).strip()
+        score = float(item[2]) if len(item) > 2 else 0.0
+        if not text:
+            continue
+        xs = [float(p[0]) for p in box]
+        ys = [float(p[1]) for p in box]
+        x0, y0, x1, y1 = min(xs), min(ys), max(xs), max(ys)
+        heights.append(max(1.0, y1 - y0))
+        items.append({"text": text, "conf": score,
+                      "bbox": [round(x0, 1), round(y0, 1), round(x1, 1), round(y1, 1)],
+                      "yc": 0.5 * (y0 + y1)})
+    if not items:
+        return []
+    heights.sort()
+    tol = max(6.0, heights[len(heights) // 2] * 0.55)
+    items.sort(key=lambda r: (r["yc"], r["bbox"][0]))
+    rows = []
+    for it in items:
+        if rows and abs(it["yc"] - rows[-1][0]["yc"]) <= tol:
+            rows[-1].append(it)
+        else:
+            rows.append([it])
+    lines = []
+    for row in rows:
+        row.sort(key=lambda r: r["bbox"][0])
+        conf = sum(r["conf"] for r in row) / len(row)
+        lines.append({
+            "text": "  ".join(r["text"] for r in row),
+            "confidence": round(conf, 3),
+            "low": conf < 0.6,
+            "bbox": [min(r["bbox"][0] for r in row), min(r["bbox"][1] for r in row),
+                     max(r["bbox"][2] for r in row), max(r["bbox"][3] for r in row)],
+            "cells": [r["text"] for r in row],
+        })
+    return lines
+
+
+def _ocr_pil(img, lang: str = "en") -> str:
+    return "\n".join(line["text"] for line in ocr_boxes_pil(img, lang=lang))
 
 
 def _pdf_text(data: bytes) -> str:
@@ -65,9 +105,7 @@ def _pdf_text(data: bytes) -> str:
 def _pdf_ocr(data: bytes, lang: str = "en") -> str:
     import pypdfium2 as pdfium
     pdf = pdfium.PdfDocument(data)
-    parts = []
-    for i in range(min(len(pdf), MAX_PAGES)):
-        parts.append(_ocr_pil(pdf[i].render(scale=1.6).to_pil(), lang))
+    parts = [_ocr_pil(pdf[i].render(scale=1.6).to_pil(), lang) for i in range(min(len(pdf), MAX_PAGES))]
     return "\n".join(parts).strip()
 
 
@@ -81,8 +119,8 @@ def _docx_text(data: bytes) -> str:
     return "\n".join(parts).strip()
 
 
-def extract(name: str, content_type: str, data: bytes, lang: str = "en") -> tuple[str, str]:
-    """Returns (method, text). Method is 'none' when the file has no readable text."""
+def extract(name: str, content_type: str, data: bytes, lang: str = "en") -> tuple:
+    """Returns (method, text). The language selects the OCR model for scanned pages and images."""
     if len(data) > MAX_BYTES:
         return ("skipped-too-large", "")
     ext = _ext(name)

@@ -77,12 +77,11 @@ def run_lookup(db: Session, *, tenant_key: str, query: str, language=None, mode=
                    if e.cell_index in indexes]
         doc_found = {str(k): v for k, v in phrase_candidates(db, inst.id, qwords).items()}
 
-    parents = {str(e.parent_placement_id) for e in entries if e.parent_placement_id}
     hits: dict = {}
     found: dict = {}
     for e in entries:
         key = str(e.placement_id)
-        if key in parents or key in hits:
+        if key in hits:
             continue
         name_words = set(words_of(e.object_name))
         desc_words = set(words_of(plain_text(e.description)))

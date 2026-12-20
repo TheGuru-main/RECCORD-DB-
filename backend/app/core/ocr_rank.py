@@ -32,3 +32,11 @@ def rank(results: list, entry: int) -> list:
         scored.append({**r, "crawl_step": step, "rank": rank_score(step)})
     scored.sort(key=lambda r: (-r["rank"], r["found_at"]))
     return scored
+
+
+def combined_rank(step: int, confidence: float, similarity: float, total: int = FORWARD_K) -> float:
+    """0.50 * crawl rank + 0.30 * OCR confidence + 0.20 * similarity. All inputs clamped to [0, 1]."""
+    c = min(1.0, max(0.0, float(confidence)))
+    s_ = min(1.0, max(0.0, float(similarity)))
+    return round(min(1.0, max(0.0, 0.50 * rank_score(step, total) + 0.30 * c + 0.20 * s_)), 6)
+

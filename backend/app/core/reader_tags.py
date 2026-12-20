@@ -117,3 +117,73 @@ def tag_text(text: str) -> dict:
         if seen:
             out[kind] = seen
     return out
+
+
+_MONEY_RE = re.compile(r"(?:₦|\$|€|£|¥|GHS|KSh|FCFA|CFA|NGN|USD|EUR|GBP)?\s*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{1,2})?|[0-9]+(?:\.[0-9]{1,2})?)")
+_QTY_PRE = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*[xX*]\s+(.+)$")
+_QTY_SUF = re.compile(r"^(.+?)\s+[xX*]\s*(\d+(?:\.\d+)?)\s*$")
+_SUMMARY = {
+    "subtotal": ("subtotal", "sub total", "sub-total", "net amount"),
+    "tax": ("vat", "tax", "service charge", "gst", "levy"),
+    "discount": ("discount", "less", "promo", "rebate"),
+    "grand_total": ("grand total", "total", "amount due", "balance due", "amount paid", "cash paid", "pos paid"),
+}
+
+
+def _money(token: str):
+    m = _MONEY_RE.search(token or "")
+    if not m:
+        return None
+    try:
+        return round(float(m.group(1).replace(",", "")), 2)
+    except ValueError:
+        return None
+
+
+def parse_receipt_slip(text: str) -> dict:
+    """Structured items from a receipt or checkout slip. math_verified: subtotal + tax - discount matches the total."""
+    raw = [ln.strip() for ln in (text or "").splitlines() if ln.strip()]
+    tags = tag_text(text)
+    merchant = raw[0][:120] if raw else ""
+    items, totals = [], {}
+    for idx, line in enumerate(raw):
+        low = line.lower()
+        summary = next((k for k, aliases in _SUMMARY.items() if any(a in low for a in aliases)), None)
+        amounts = [a for a in (_money(m.group(0)) for m in _MONEY_RE.finditer(line)) if a is not None]
+        if summary and amounts:
+            totals[summary] = amounts[-1]
+            continue
+        if idx == 0 or not amounts:
+            continue
+        line_total = amounts[-1]
+        desc = _MONEY_RE.sub("", line).strip(" -:.\t")
+        if len(desc) < 2:
+            continue
+        qty = 1.0
+        pre, suf = _QTY_PRE.match(desc), _QTY_SUF.match(desc)
+        if pre:
+            qty, desc = float(pre.group(1)), pre.group(2).strip()
+        elif suf:
+            desc, qty = suf.group(1).strip(), float(suf.group(2))
+        unit = round(line_total / qty, 2) if qty > 0 else line_total
+        if len(amounts) >= 2 and qty > 1:
+            unit = amounts[-2]
+        items.append({"desc": desc[:120], "qty": qty, "unit_price": unit, "total": line_total})
+    computed = round(sum(i["total"] for i in items), 2)
+    subtotal = totals.get("subtotal", computed)
+    tax = totals.get("tax", 0.0)
+    discount = totals.get("discount", 0.0)
+    expected = round(subtotal + tax - discount, 2)
+    grand = totals.get("grand_total", expected)
+    return {
+        "merchant": merchant,
+        "date": tags["date"][0] if tags.get("date") else None,
+        "items": items,
+        "subtotal": subtotal,
+        "tax": tax,
+        "discount": discount,
+        "grand_total": grand,
+        "math_verified": bool(items) and abs(grand - expected) <= 1.0,
+        "tags": tags,
+    }
+
