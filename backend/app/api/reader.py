@@ -247,3 +247,28 @@ def resume_job(job_id: str, principal: AuthenticatedPrincipal = Depends(get_curr
     if not jobs.resume(_store(), _user_key(principal), job_id):
         raise HTTPException(status_code=404, detail="Job not found")
     return {"status": "resumed"}
+
+
+class CellWindowRequest(BaseModel):
+    data_url: str = Field(min_length=20)
+    row0: int = Field(ge=0, le=64)
+    row1: int = Field(ge=1, le=64)
+    col0: int = Field(ge=0, le=1331)
+    col1: int = Field(ge=1, le=1331)
+
+
+@router.post("/cells/summary")
+def cells_summary(payload: RunRequest, principal: AuthenticatedPrincipal = Depends(get_current_principal)):
+    from app.core.cell_grid import summary
+    return summary(_open(_decode(payload.data_url)))
+
+
+@router.post("/cells/window")
+def cells_window(payload: CellWindowRequest, principal: AuthenticatedPrincipal = Depends(get_current_principal)):
+    from app.core.cell_grid import window
+    if payload.row1 <= payload.row0 or payload.col1 <= payload.col0:
+        raise HTTPException(status_code=400, detail="The window is empty")
+    try:
+        return window(_open(_decode(payload.data_url)), payload.row0, payload.row1, payload.col0, payload.col1)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc

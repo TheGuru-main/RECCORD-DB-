@@ -93,6 +93,10 @@ def scrape_pil(img, lang: str = "en", job: str = "scrape", mode: str = "full") -
     ruid = ruid_read(label=name_source[:80], text=text[:4000], language=lang, shapes=shapes,
                      fingerprint=fp, line_confidences=[l["confidence"] for l in lines], job=job,
                      curvature=curv["mean"])
+    cell_summary = None
+    if mode == "full":
+        from app.core.cell_grid import summary as cell_grid_summary
+        cell_summary = cell_grid_summary(rgb)
     det = detections(shapes, fp, len(lines))
     return {
         "mode": mode,
@@ -111,6 +115,7 @@ def scrape_pil(img, lang: str = "en", job: str = "scrape", mode: str = "full") -
         "identifier": ident,
         "ruid": ruid,
         "detections": det,
+        "cell_summary": cell_summary,
         "timing": {
             "ocr_ms": round((t1 - t0) * 1000, 1),
             "shapes_ms": round((t2 - t1) * 1000, 1),
