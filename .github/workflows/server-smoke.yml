@@ -1,0 +1,21 @@
+name: server-smoke
+on:
+  workflow_dispatch:
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgresql+psycopg://smoke:smoke@localhost:5432/smoke
+      JWT_SECRET_KEY: smoke-test-only-not-a-real-key-0000000000000000
+      ENVIRONMENT: test
+      APP_ORIGIN: http://localhost
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install requirements
+        run: |
+          if [ -f backend/requirements.txt ]; then pip install -r backend/requirements.txt; else pip install -r requirements.txt; fi
+      - name: Run smoke checks
+        run: python3 backend/tests/server_smoke.py
