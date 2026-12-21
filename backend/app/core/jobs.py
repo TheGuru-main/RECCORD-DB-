@@ -25,7 +25,7 @@ MAX_ITEMS = 100
 MAX_BYTES = 60 * 1024 * 1024
 MAX_PAGES = 60
 INDEX_KEEP = 20
-WORKERS = max(1, min(4, os.cpu_count() or 1))
+WORKERS = 1
 SAVE_EVERY = 2.0
 IMAGE_EXT = (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif", ".tif", ".tiff")
 

@@ -18,7 +18,7 @@ def _ext(name: str) -> str:
     return name.rsplit(".", 1)[-1].lower() if "." in (name or "") else ""
 
 
-@lru_cache(maxsize=16)
+@lru_cache(maxsize=1)
 def _engine(lang: str = "en"):
     """RapidOCR for one language: its own recognition model when installed, otherwise the default engine."""
     from rapidocr_onnxruntime import RapidOCR
