@@ -45,7 +45,7 @@ def engine_params(code: str) -> dict | None:
     if not has_model(code):
         return None
     onnx, keys = model_files(code)
-    return {"Rec.model_path": str(onnx), "Rec.rec_keys_path": str(keys)}
+    return {"Rec.model_path": str(onnx), "Rec.keys_path": str(keys)}
 
 
 def language_list() -> list:
