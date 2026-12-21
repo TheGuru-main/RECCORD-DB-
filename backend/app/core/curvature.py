@@ -1,11 +1,13 @@
-"""Pixel-count curvature of an object mask. Pure logic.
+"""Pixel-count curvature of an object mask. Vectorized tensor sliding-window kernel.
 
 A 5x5 window is scanned over every boundary pixel of the object mask, and the object pixels inside it are
-counted inline. A straight edge fills about half the window, so its curvature is near 0. A corner or a tight
-curve moves the count away from half, so its curvature rises toward 1.
+counted via contiguous 2D tensor shifting. A straight edge fills about half the window, so its curvature is
+near 0. A corner or a tight curve moves the count away from half, so its curvature rises toward 1.
   curvature_pixel = 2 * |n / 25 - 0.5|, where n is the object pixel count in the window.
 """
 from __future__ import annotations
+
+import numpy as np
 
 WINDOW = 5
 
@@ -15,40 +17,43 @@ def object_mask(rgb, side: int = 400):
     small = rgb.convert("L")
     small.thumbnail((side, side))
     w, h = small.size
-    px = list(small.getdata())
-    dark = sum(px) / len(px) > 127
-    flat = [(v < 128) if dark else (v > 127) for v in px]
-    mask = [flat[y * w:(y + 1) * w] for y in range(h)]
-    return mask, w, h
+    arr = np.asarray(small, dtype=np.uint8)
+    dark = float(arr.mean()) > 127.0
+    binary = (arr < 128) if dark else (arr > 127)
+    return binary.tolist(), w, h
 
 
 def pixel_curvature(mask, window: int = WINDOW) -> dict:
     h = len(mask)
     w = len(mask[0]) if h else 0
+    if h == 0 or w == 0:
+        return {"mean": 0.0, "boundary_pixels": 0}
+
+    m = np.asarray(mask, dtype=np.int32)
     r = window // 2
     total = float(window * window)
-    acc = 0.0
-    count = 0
-    for y in range(h):
-        row = mask[y]
-        for x in range(w):
-            if not row[x]:
-                continue
-            on_edge = (y > 0 and y < h - 1 and x > 0 and x < w - 1
-                       and mask[y - 1][x] and mask[y + 1][x] and row[x - 1] and row[x + 1])
-            if on_edge:
-                continue
-            n = 0
-            for dy in range(-r, r + 1):
-                yy = y + dy
-                if yy < 0 or yy >= h:
-                    continue
-                mr = mask[yy]
-                for dx in range(-r, r + 1):
-                    xx = x + dx
-                    if 0 <= xx < w and mr[xx]:
-                        n += 1
-            acc += 2.0 * abs(n / total - 0.5)
-            count += 1
-    mean = (acc / count) if count else 0.0
+
+    # 4-connected interior check across the entire tensor at once
+    p1 = np.pad(m, 1, mode="constant", constant_values=0)
+    interior = (
+        (m == 1)
+        & (p1[:-2, 1:-1] == 1)
+        & (p1[2:, 1:-1] == 1)
+        & (p1[1:-1, :-2] == 1)
+        & (p1[1:-1, 2:] == 1)
+    )
+    boundary = (m == 1) & (~interior)
+    count = int(boundary.sum())
+    if count == 0:
+        return {"mean": 0.0, "boundary_pixels": 0}
+
+    # 2D sliding-window tensor accumulation (5x5 kernel)
+    pr = np.pad(m, r, mode="constant", constant_values=0)
+    win_sum = np.zeros((h, w), dtype=np.int32)
+    for dy in range(window):
+        for dx in range(window):
+            win_sum += pr[dy : dy + h, dx : dx + w]
+
+    curv_vals = 2.0 * np.abs((win_sum[boundary].astype(np.float64) / total) - 0.5)
+    mean = float(curv_vals.mean())
     return {"mean": round(min(1.0, mean), 6), "boundary_pixels": count}

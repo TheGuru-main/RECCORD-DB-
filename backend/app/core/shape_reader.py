@@ -2,21 +2,21 @@
 
 Each 4-connected object becomes a shape with area, bounding box, centroid, fill, aspect and a class
 (fixed rules), and real boundary geometry:
-  corners         hull vertices whose heading turns by CORNER_DEG degrees or more
-  hull_vertices   vertices of the simplified boundary
-  curve_share     share of vertices turning less than CORNER_DEG (a curved boundary)
-  straight_ratio  share of the perimeter made of edges of at least MIN_EDGE px
-  solidity        object area over its convex hull area
+  corners        hull vertices whose heading turns by CORNER_DEG degrees or more
+  hull_vertices  vertices of the simplified boundary
+  curve_share    share of vertices turning less than CORNER_DEG (a curved boundary)
+  straight_ratio share of the perimeter made of edges of at least MIN_EDGE px
+  solidity       object area over its convex hull area
 Boundary: convex hull, then Ramer-Douglas-Peucker simplification with RDP_EPS.
 """
-
 from __future__ import annotations
 
 import math
 from collections import deque
 
 MIN_AREA = 12
-CORNER_DEG = 35.0
+MAX_COMPONENTS = 250
+CORNER_DEG = 50.0
 RDP_EPS = 1.5
 MIN_EDGE = 4.0
 
@@ -27,18 +27,28 @@ def components(mask):
     seen = [[False] * w for _ in range(h)]
     out = []
     for y in range(h):
+        row = mask[y]
+        srow = seen[y]
         for x in range(w):
-            if mask[y][x] and not seen[y][x]:
+            if row[x] and not srow[x]:
                 q = deque([(y, x)])
-                seen[y][x] = True
+                srow[x] = True
                 pts = []
                 while q:
                     cy, cx = q.popleft()
                     pts.append((cy, cx))
-                    for ny, nx in ((cy - 1, cx), (cy + 1, cx), (cy, cx - 1), (cy, cx + 1)):
-                        if 0 <= ny < h and 0 <= nx < w and mask[ny][nx] and not seen[ny][nx]:
-                            seen[ny][nx] = True
-                            q.append((ny, nx))
+                    if cy > 0 and mask[cy - 1][cx] and not seen[cy - 1][cx]:
+                        seen[cy - 1][cx] = True
+                        q.append((cy - 1, cx))
+                    if cy + 1 < h and mask[cy + 1][cx] and not seen[cy + 1][cx]:
+                        seen[cy + 1][cx] = True
+                        q.append((cy + 1, cx))
+                    if cx > 0 and mask[cy][cx - 1] and not seen[cy][cx - 1]:
+                        seen[cy][cx - 1] = True
+                        q.append((cy, cx - 1))
+                    if cx + 1 < w and mask[cy][cx + 1] and not seen[cy][cx + 1]:
+                        seen[cy][cx + 1] = True
+                        q.append((cy, cx + 1))
                 out.append(pts)
     return out
 
@@ -141,8 +151,10 @@ def _poly_area(poly):
 def geometry(xy):
     hull = convex_hull(xy)
     if len(hull) < 3:
-        return {"corners": 0, "hull_vertices": len(hull), "curve_share": 0.0,
-                "straight_ratio": 0.0, "solidity": 1.0, "perimeter": 0.0}
+        return {
+            "corners": 0, "hull_vertices": len(hull), "curve_share": 0.0,
+            "straight_ratio": 0.0, "solidity": 1.0, "perimeter": 0.0,
+        }
     closed = hull + [hull[0]]
     per = sum(_dist(closed[i], closed[i + 1]) for i in range(len(closed) - 1))
     simp = rdp(closed, RDP_EPS)
@@ -167,10 +179,12 @@ def geometry(xy):
 
 
 def analyse(mask, min_area: int = MIN_AREA):
+    valid = [pts for pts in components(mask) if len(pts) >= min_area]
+    if len(valid) > MAX_COMPONENTS:
+        valid.sort(key=len, reverse=True)
+        valid = valid[:MAX_COMPONENTS]
     out = []
-    for pts in components(mask):
-        if len(pts) < min_area:
-            continue
+    for pts in valid:
         f = features(pts)
         f["class"] = classify(f)
         xy = [(x, y) for (y, x) in pts]

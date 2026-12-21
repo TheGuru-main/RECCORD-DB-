@@ -1,13 +1,15 @@
 """Pixel grid: 8x8 colour and contrast fingerprint, 708-palette histogram, and GSP placement for images.
 
-Pure logic plus Pillow. Palette matching uses a quantised lookup cache (32 levels per channel), so each
-distinct colour is matched once. Placement uses the grid's start-row rule on the image's label.
+Tensor-tiled reduction over (8, 8, 64, 3) blocks + quantised palette lookup cache (32 levels per channel).
+Placement uses the grid's start-row rule on the image's label.
 """
 from __future__ import annotations
 
 import math
 from functools import lru_cache
 from typing import Any
+
+import numpy as np
 
 from app.core.boards import letter_chain
 from app.core.grid4d import GRID_COLS, GRID_ROWS, start_row
@@ -59,44 +61,49 @@ def placement(name: str, language: str = "en") -> dict[str, Any]:
 
 def fingerprint(img_rgb) -> dict[str, Any]:
     rgb = img_rgb.convert("RGB").resize((WORK, WORK))
-    raw = list(rgb.getdata())
+    arr = np.asarray(rgb, dtype=np.uint8)
     block = WORK // FP_COLS
+
+    # Vectorized WCAG luminance across all 4,096 pixels simultaneously
+    norm_rgb = arr.astype(np.float64) / 255.0
+    lin_rgb = np.where(norm_rgb <= 0.03928, norm_rgb / 12.92, ((norm_rgb + 0.055) / 1.055) ** 2.4)
+    lum_map = 0.2126 * lin_rgb[..., 0] + 0.7152 * lin_rgb[..., 1] + 0.0722 * lin_rgb[..., 2]
+
+    # Reshape into 8x8 warp tiles of 64 pixels each: (8, 8, 64, 3) and (8, 8, 64)
+    tiles_rgb = arr.reshape(FP_ROWS, block, FP_COLS, block, 3).transpose(0, 2, 1, 3, 4).reshape(FP_ROWS, FP_COLS, -1, 3)
+    tiles_lum = lum_map.reshape(FP_ROWS, block, FP_COLS, block).transpose(0, 2, 1, 3).reshape(FP_ROWS, FP_COLS, -1)
+
+    mean_lums = tiles_lum.mean(axis=-1)
+    rms_cs = np.sqrt(np.mean((tiles_lum - mean_lums[..., None]) ** 2, axis=-1))
+    mean_rgb = tiles_rgb.mean(axis=2) / 255.0
+
     cells: list[list[float]] = []
-    hist = [0.0] * _PALETTE_LEN
-    all_lums: list[float] = []
     for gy in range(FP_ROWS):
         for gx in range(FP_COLS):
-            rs, gs, bs, lums = [], [], [], []
-            for py in range(gy * block, (gy + 1) * block):
-                off = py * WORK
-                for px in range(gx * block, (gx + 1) * block):
-                    r, g, b = raw[off + px]
-                    rs.append(r)
-                    gs.append(g)
-                    bs.append(b)
-                    lum = luminance((r, g, b))
-                    lums.append(lum)
-                    all_lums.append(lum)
-                    hist[nearest_palette_index((r, g, b))] += 1.0
-            n = float(len(rs)) or 1.0
-            mean_lum = sum(lums) / n
-            rms_c = math.sqrt(sum((v - mean_lum) ** 2 for v in lums) / n)
             cells.append([
-                round(1.0 - mean_lum, 5),
-                round(min(1.0, rms_c * 2.0), 5),
-                round(sum(rs) / (255.0 * n), 5),
-                round(sum(gs) / (255.0 * n), 5),
-                round(sum(bs) / (255.0 * n), 5),
+                round(float(1.0 - mean_lums[gy, gx]), 5),
+                round(float(min(1.0, rms_cs[gy, gx] * 2.0)), 5),
+                round(float(mean_rgb[gy, gx, 0]), 5),
+                round(float(mean_rgb[gy, gx, 1]), 5),
+                round(float(mean_rgb[gy, gx, 2]), 5),
             ])
+
+    # Palette histogram via quantised key grouping
+    q_arr = (arr.reshape(-1, 3) >> 3).astype(np.int32)
+    q_keys = (q_arr[:, 0] << 10) | (q_arr[:, 1] << 5) | q_arr[:, 2]
+    uniq_keys, uniq_counts = np.unique(q_keys, return_counts=True)
+    hist = [0.0] * _PALETTE_LEN
+    for k, cnt in zip(uniq_keys.tolist(), uniq_counts.tolist()):
+        idx = _nearest_quantised(((k >> 10) & 31, (k >> 5) & 31, k & 31))
+        hist[idx] += float(cnt)
+
     total = float(WORK * WORK) or 1.0
     norm_hist = [round(v / total, 6) for v in hist]
     dominant = max(range(_PALETTE_LEN), key=lambda i: hist[i])
-    lmin, lmax = min(all_lums), max(all_lums)
+
     from app.core.ruid_formulas import contrast_metrics
-    cm = contrast_metrics(all_lums)
-    michelson = cm["michelson"]
-    mean_all = sum(all_lums) / total
-    rms_all = cm["rms"]
+    cm = contrast_metrics(lum_map.ravel().tolist())
+
     return {
         "rows": FP_ROWS,
         "cols": FP_COLS,
@@ -104,7 +111,7 @@ def fingerprint(img_rgb) -> dict[str, Any]:
         "palette_hist": norm_hist,
         "dominant_palette": dominant,
         "dominant_hex": _PALETTE[dominant]["hex"],
-        "contrast": {"michelson": round(michelson, 5), "rms": round(rms_all, 5)},
+        "contrast": {"michelson": round(cm["michelson"], 5), "rms": round(cm["rms"], 5)},
     }
 
 

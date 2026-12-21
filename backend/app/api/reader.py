@@ -274,3 +274,78 @@ def cells_window(payload: CellWindowRequest, principal: AuthenticatedPrincipal =
         return window(_open(_decode(payload.data_url)), payload.row0, payload.row1, payload.col0, payload.col1)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+class WarpRequest(BaseModel):
+    data_url: str = Field(min_length=20)
+    src_keypoints: list[list[float]]
+    dst_keypoints: list[list[float]]
+    gain: float = Field(default=1.0, ge=0.1, le=3.0)
+
+
+@router.get("/models")
+def models_status(principal: AuthenticatedPrincipal = Depends(get_current_principal)):
+    from app.core.gpu_pixel_warp import gpu_status
+    from app.core.labels import MODEL as PERSON_MODEL, person_detector
+    from app.core.ocr import _engine
+    from app.core.ocr_langs import language_list
+
+    ocr_ok, ocr_err = True, ""
+    try:
+        _engine("en")
+    except Exception as exc:
+        ocr_ok, ocr_err = False, str(exc)
+
+    p_exists = PERSON_MODEL.is_file()
+    p_loads, p_err = False, ""
+    if p_exists:
+        try:
+            p_loads = person_detector() is not None
+        except Exception as exc:
+            p_err = str(exc)
+
+    return {
+        "gpu": gpu_status(),
+        "ocr_default_engine": {"loads": ocr_ok, "error": ocr_err},
+        "person_detector": {"exists": p_exists, "loads": p_loads, "error": p_err},
+        "languages": language_list(),
+    }
+
+
+@router.post("/warp")
+def warp_pixel_grid(payload: WarpRequest, principal: AuthenticatedPrincipal = Depends(get_current_principal)):
+    import numpy as np
+    from PIL import Image
+    from app.core.gpu_pixel_warp import gpu_status, warp_image_array
+
+    img = _open(_decode(payload.data_url))
+    arr = np.asarray(img, dtype=np.uint8)
+    warped = warp_image_array(arr, payload.src_keypoints, payload.dst_keypoints, gain=payload.gain)
+    buf = io.BytesIO()
+    Image.fromarray(warped).save(buf, format="JPEG", quality=88)
+    b64 = base64.b64encode(buf.getvalue()).decode("ascii")
+    return {
+        "data_url": f"data:image/jpeg;base64,{b64}",
+        "device": gpu_status()["device"],
+    }
+
+class CrawlTextMatchRequest(BaseModel):
+    data_url: str = Field(min_length=20)
+    text: str = Field(min_length=1, max_length=4000)
+    lang: str = Field(default="en", max_length=8)
+
+@router.post("/crawl/match-text")
+def crawl_match_text_endpoint(payload: CrawlTextMatchRequest, principal: AuthenticatedPrincipal = Depends(get_current_principal)):
+    from app.core.boards import letter_chain
+    from app.core.cell_grid import compute as cell_grid_compute
+    from app.core.crawler import crawl_match_text_pixels
+    from app.core.ruid_formulas import placement_rows
+    img = _open(_decode(payload.data_url))
+    entry = placement_rows(payload.text[:80], payload.lang)
+    return crawl_match_text_pixels(letter_chain(payload.text, payload.lang), cell_grid_compute(img), start=(entry["row"], entry["col"]))
+
+@router.post("/crawl/match-image")
+def crawl_match_image_endpoint(payload: PixelMatchRequest, principal: AuthenticatedPrincipal = Depends(get_current_principal)):
+    from app.core.cell_grid import compute as cell_grid_compute
+    from app.core.crawler import crawl_match_image_pixels
+    return crawl_match_image_pixels(cell_grid_compute(_open(_decode(payload.first))), cell_grid_compute(_open(_decode(payload.second))))

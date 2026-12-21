@@ -1,5 +1,4 @@
-"""Backblaze B2 storage client (S3-compatible)."""
-
+"""Backblaze B2 storage client (S3-compatible) with connection pooling and adaptive retries."""
 from __future__ import annotations
 
 import json
@@ -34,7 +33,13 @@ class B2Service:
                 endpoint_url=self.settings.endpoint,
                 aws_access_key_id=self.settings.key_id,
                 aws_secret_access_key=self.settings.app_key,
-                config=Config(signature_version="s3v4"),
+                config=Config(
+                    signature_version="s3v4",
+                    max_pool_connections=32,
+                    connect_timeout=10,
+                    read_timeout=30,
+                    retries={"max_attempts": 5, "mode": "adaptive"},
+                ),
             )
             return self._client
         except Exception as exc:
@@ -90,7 +95,6 @@ class B2Service:
             raw = resp["Body"].read()
             return json.loads(raw.decode("utf-8"))
         except Exception as exc:
-            # NoSuchKey and other misses
             logger.debug("B2 get miss/fail for %s: %s", key, exc)
             return None
 

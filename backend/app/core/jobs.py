@@ -1,21 +1,21 @@
 """Reader jobs persisted to B2 under the account's phone UID (never a SQL id).
 
 Layout, per job:
-  reader_jobs/<uid>/<job>/state.json      status, items, progress
-  reader_jobs/<uid>/<job>/input/<i>       the uploaded bytes of item i
+  reader_jobs/<uid>/<job>/state.json     status, items, progress
+  reader_jobs/<uid>/<job>/input/<i>      the uploaded bytes of item i
   reader_jobs/<uid>/<job>/result/<i>.json the result of item i
-  reader_jobs/<uid>/index.json            the account's recent jobs
-Work runs in a background thread. Pages of one file scrape in a small worker pool.
+  reader_jobs/<uid>/index.json           the account's recent jobs
+
+Work runs in a background thread. Pages of one file scrape in a parallel worker pool.
 After a restart the state says the job was running; it is reported as interrupted, and resume
 re-reads the inputs from B2 and continues from the first unfinished item.
 """
-
 from __future__ import annotations
 
 import base64
 import binascii
+import gc
 import io
-import os
 import threading
 import time
 import uuid
@@ -25,8 +25,8 @@ MAX_ITEMS = 100
 MAX_BYTES = 60 * 1024 * 1024
 MAX_PAGES = 60
 INDEX_KEEP = 20
-WORKERS = 1
-SAVE_EVERY = 2.0
+WORKERS = 3
+SAVE_EVERY = 4.0
 IMAGE_EXT = (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif", ".tif", ".tiff")
 
 _lock = threading.Lock()
@@ -89,21 +89,30 @@ def _units(kind, raw):
     """Yields (page, text, image). Text is set when a text layer exists; otherwise the page image is rendered."""
     if kind == "image":
         from PIL import Image
-        img = Image.open(io.BytesIO(raw))
-        img.thumbnail((2400, 2400))
-        yield 0, None, img.convert("RGB")
+        with Image.open(io.BytesIO(raw)) as im:
+            im.thumbnail((2400, 2400))
+            yield 0, None, im.convert("RGB")
         return
     if kind == "pdf":
         from pypdf import PdfReader
         import pypdfium2 as pdfium
         reader = PdfReader(io.BytesIO(raw))
         pdf = pdfium.PdfDocument(raw)
-        for i in range(min(len(reader.pages), MAX_PAGES)):
-            txt = (reader.pages[i].extract_text() or "").strip()
-            if txt:
-                yield i, txt, None
-            else:
-                yield i, None, pdf[i].render(scale=1.6).to_pil().convert("RGB")
+        try:
+            for i in range(min(len(reader.pages), MAX_PAGES)):
+                txt = (reader.pages[i].extract_text() or "").strip()
+                if txt:
+                    yield i, txt, None
+                else:
+                    page = pdf[i]
+                    bitmap = page.render(scale=1.5)
+                    pil_img = bitmap.to_pil().convert("RGB")
+                    bitmap.close()
+                    page.close()
+                    yield i, None, pil_img
+        finally:
+            pdf.close()
+            gc.collect()
         return
     if kind == "docx":
         from app.core.ocr import _docx_text
@@ -134,13 +143,15 @@ def _run(store, uid, job, raw_inputs):
         ctl = _live.setdefault(job, {"cancel": False, "thread": None})
     state["status"] = "running"
     _save(store, uid, job, state)
-    pool = ThreadPoolExecutor(max_workers=WORKERS)
+    pool = ThreadPoolExecutor(max_workers=WORKERS, thread_name_prefix="ruid-job")
+    save_lock = threading.Lock()
     last = [time.time()]
 
-    def progress(item):
-        if time.time() - last[0] >= SAVE_EVERY:
-            last[0] = time.time()
-            _save(store, uid, job, state)
+    def progress():
+        with save_lock:
+            if time.time() - last[0] >= SAVE_EVERY:
+                last[0] = time.time()
+                _save(store, uid, job, state)
 
     try:
         for idx, item in enumerate(state["items"]):
@@ -157,26 +168,34 @@ def _run(store, uid, job, raw_inputs):
                 pages, batch = [], []
 
                 def flush():
-                    futs = [(p, lang, pool.submit(scrape_pil, img, lang, "scrape", state.get("mode", "full"))) for p, lang, img in batch]
+                    if not batch:
+                        return
+                    futs = [
+                        (p, lang, pool.submit(scrape_pil, img, lang, "scrape", state.get("mode", "full")))
+                        for p, lang, img in batch
+                    ]
                     for p, lang, f in futs:
                         pages.append({"page": p, "lang": lang, **f.result()})
                         item["pages_done"] += 1
-                        progress(item)
+                        progress()
                     batch.clear()
 
                 for page, text, img in _units(item["kind"], raw):
                     if ctl["cancel"]:
                         raise _Cancelled()
                     if text is not None:
-                        pages.append({"page": page, "lang": "", **text_result(text, item["name"],
-                                      "pdf-text" if item["kind"] == "pdf" else item["kind"])})
+                        pages.append({
+                            "page": page,
+                            "lang": "",
+                            **text_result(text, item["name"], "pdf-text" if item["kind"] == "pdf" else item["kind"]),
+                        })
                         item["pages_total"] += 1
                         item["pages_done"] += 1
-                        progress(item)
+                        progress()
                         continue
                     for lang in state["langs"]:
                         batch.append((page, lang, img))
-                    item["pages_total"] += len(state["langs"])
+                        item["pages_total"] += 1
                     if len(batch) >= WORKERS * 2:
                         flush()
                 flush()
@@ -190,7 +209,8 @@ def _run(store, uid, job, raw_inputs):
             except Exception as exc:
                 item["status"] = "failed"
                 item["error"] = str(exc)[:240]
-            _save(store, uid, job, state)
+                _save(store, uid, job, state)
+
         state["status"] = "cancelled" if ctl["cancel"] else "done"
         _save(store, uid, job, state)
         idx_doc = store.get_json(_index_key(uid)) or {"jobs": []}
@@ -212,7 +232,7 @@ def _start(store, uid, job, raw_inputs):
         _live[job] = {"cancel": False, "thread": None}
         t = threading.Thread(target=_run, args=(store, uid, job, raw_inputs), daemon=True)
         _live[job]["thread"] = t
-    t.start()
+        t.start()
 
 
 def create(store, uid, items, langs, mode="full"):
@@ -230,14 +250,24 @@ def create(store, uid, items, langs, mode="full"):
     job = uuid.uuid4().hex
     base = _base(uid, job)
     for i, raw in enumerate(raws):
-        store.put_bytes(f"{base}/input/{i}", raw, content_type=items[i].get("content_type") or "application/octet-stream")
+        store.put_bytes(
+            f"{base}/input/{i}",
+            raw,
+            content_type=items[i].get("content_type") or "application/octet-stream",
+        )
     created = time.time()
     langs = list(langs) or ["en"]
     state = {
         "id": job, "uid": uid, "status": "queued", "langs": langs, "created": created, "mode": mode,
-        "items": [{"name": str(it.get("name") or "file")[:255], "ctype": str(it.get("content_type") or ""),
-                   "kind": _kind(it.get("name"), it.get("content_type")), "status": "queued",
-                   "pages_done": 0, "pages_total": 0, "error": ""} for it in items],
+        "items": [{
+            "name": str(it.get("name") or "file")[:255],
+            "ctype": str(it.get("content_type") or ""),
+            "kind": _kind(it.get("name"), it.get("content_type")),
+            "status": "queued",
+            "pages_done": 0,
+            "pages_total": 0,
+            "error": "",
+        } for it in items],
     }
     _save(store, uid, job, state)
     _index_set(store, uid, job, created, len(items), "queued")

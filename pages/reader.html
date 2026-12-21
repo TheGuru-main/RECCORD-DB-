@@ -242,8 +242,7 @@
         const shapes = pages.reduce(function (a, p) { return a.concat(p.shapes || []); }, []);
         const first = pages[0] || {};
         const ms = pages.reduce(function (t, p) { return t + ((p.timing && p.timing.total) || 0); }, 0);
-        return { text: text, lines: lines, tags: tags, labels: labels, shapes: shapes, identifier: first.identifier,
-          detections: first.detections, humans: first.humans, imageSize: first.image_size, ms: Math.round(ms), pages: pages.length };
+        return { text: text, lines: lines, tags: tags, labels: labels, shapes: shapes, identifier: first.identifier, ruid: first.ruid, cellSummary: first.cell_summary, crawlRead: first.crawl_read, textPixelMatch: first.text_pixel_match, lineQualityCdf: first.line_quality_cdf, detections: first.detections, humans: first.humans, imageSize: first.image_size, ms: Math.round(ms), pages: pages.length };
       }
 
       function tabBody(it, view) {
@@ -311,7 +310,7 @@
             const info = document.createElement("div");
             info.className = "rd-meta";
             info.style.margin = "0";
-            info.textContent = sh.label + " · corners " + sh.corners + " · curve " + sh.curve_share + " · straight " + sh.straight_ratio + " · area " + sh.area + " px";
+            const gc = sh.grid_cell ? " · cell [" + sh.grid_cell.row + "," + sh.grid_cell.col + "]" : ""; const h5s = sh.h5_binding ? " · H5 " + sh.h5_binding.binding_score.toFixed(3) : ""; info.textContent = sh.label + " · corners " + sh.corners + " · curve " + sh.curve_share + " · straight " + sh.straight_ratio + " · area " + sh.area + " px" + gc + h5s;
             row.append(c, info);
             box.appendChild(row);
           });
@@ -338,6 +337,22 @@
               box.appendChild(r);
             });
           }
+        } else if (view === "RUID") {
+          const r = m.ruid || {}, f = r.formulas || {}, h = r.helpers || {}, cr = m.crawlRead || {}, tpm = m.textPixelMatch || null, f5m = (m.cellSummary && m.cellSummary.f5_gradient_entropy) || {};
+          const chips = [
+            "Composite " + (r.composite_score != null ? r.composite_score.toFixed(4) : "-"),
+            "F1 Lattice " + (f.F1_spatial_lattice != null ? f.F1_spatial_lattice.toFixed(4) : "-"),
+            "F2 Spectral " + (f.F2_lexical_spectral != null ? f.F2_lexical_spectral.toFixed(4) : "-"),
+            "F3 Contour " + (f.F3_geometric_contour != null ? f.F3_geometric_contour.toFixed(4) : "-"),
+            "F4 Biometric " + (f.F4_chromatic_biometric != null ? f.F4_chromatic_biometric.toFixed(4) : "-"),
+            "F5 Grid Entropy " + (f.F5_grid_gradient_entropy != null ? f.F5_grid_gradient_entropy.toFixed(4) : "-"),
+            "H5 Binding " + (h.H5_spatial_lexical_binding != null ? h.H5_spatial_lexical_binding.toFixed(4) : "-"),
+            "Binomial CDF " + (m.lineQualityCdf != null ? m.lineQualityCdf.toFixed(4) : "-")
+          ];
+          box.innerHTML = '<div class="rd-label">RUID Formulas (F1-F5 &amp; H5)</div><div class="rd-chips" style="margin:0.35rem 0;">' + chips.map(function (c) { return '<span class="rd-chip">' + c + '</span>'; }).join("") + '</div>' +
+            '<div class="rd-label">64 x 1331 Grid Derivatives</div><p class="rd-meta">Grad mag: ' + (f5m.mean_grad_mag || 0) + ' · Laplacian: ' + (f5m.mean_laplacian || 0) + ' · Row/Col energy: ' + (f5m.row_energy || 0) + ' / ' + (f5m.col_energy || 0) + '</p>' +
+            '<div class="rd-label">One-Shot Crawl (K = 85,001 x 6 splits)</div><p class="rd-meta">Entry: [' + (cr.entry || []).join(", ") + '] · Splits: ' + (cr.splits_evaluated || 0) + ' · Decay weight: ' + (cr.crawl_decay_weight || 0) + ' · Density: ' + (cr.crawl_object_density || 0) + '</p>' +
+            (tpm ? '<div class="rd-label">Text-to-Pixel Crawl Match</div><p class="rd-meta">Score: ' + tpm.score + ' · Pearson r: ' + tpm.correlation + ' · Object hit: ' + tpm.object_hit_ratio + '</p>' : '');
         } else {
           box.innerHTML = '<p class="rd-meta">Pages: ' + m.pages + " · Server time: " + m.ms + " ms</p>" +
             (it.result && it.result.pages && it.result.pages[0] && it.result.pages[0].timing
@@ -415,8 +430,7 @@
           const tabs = document.createElement("div");
           tabs.className = "rd-tabs";
           const body = document.createElement("div");
-          const views = ["Text", "Lines", "Tags", "Shapes", "Detections", "Identifier", "Timing"];
-          const icons = { Text: "fa-align-left", Lines: "fa-list", Tags: "fa-tags", Shapes: "fa-shapes", Detections: "fa-eye", Identifier: "fa-fingerprint", Timing: "fa-stopwatch" };
+          const views = ["Text", "Lines", "Tags", "Shapes", "RUID", "Detections", "Identifier", "Timing"]; const icons = { Text: "fa-align-left", Lines: "fa-list", Tags: "fa-tags", Shapes: "fa-shapes", RUID: "fa-atom", Detections: "fa-eye", Identifier: "fa-fingerprint", Timing: "fa-stopwatch" };
           views.forEach(function (v) {
             const b = document.createElement("button");
             b.type = "button";
@@ -687,8 +701,12 @@
         if (!f || !first) { $("compareOut").textContent = "Add a picture first."; return; }
         $("compareOut").textContent = "Comparing...";
         try {
-          const r = await api("/reader/pixel/match", { method: "POST", body: { first: first.dataUrl, second: await readAsDataUrl(f) } });
-          $("compareOut").textContent = "Colour grid match: " + Math.round(r.score * 100) + "% (" + first.name + " and " + f.name + ")";
+          const secUrl = await readAsDataUrl(f);
+        const [r, cr] = await Promise.all([
+          api("/reader/pixel/match", { method: "POST", body: { first: first.dataUrl, second: secUrl } }),
+          api("/reader/crawl/match-image", { method: "POST", body: { first: first.dataUrl, second: secUrl } })
+        ]);
+        $("compareOut").textContent = "Colour grid match: " + Math.round(r.score * 100) + "% · Crawl K=85,001 match: " + Math.round(cr.score * 100) + "% (r=" + cr.crawl_correlation + ") (" + first.name + " and " + f.name + ")";
         } catch (e) { $("compareOut").textContent = e.message; }
       };
 
