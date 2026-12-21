@@ -46,13 +46,15 @@ def sample_helper(row: int, column: int) -> float:
 
 
 def position_axis(row: int, column: int) -> float:
-    return _clamp(((row - 1) * GRID_COLS + column + 1) / (GRID_ROWS * GRID_COLS))
+    from app.core.ruid_formulas import h1_linear_position
+    return h1_linear_position(row, column)
 
 
 def text_axis(chain, span: int = TEXT_SPAN) -> float:
     if not chain:
         return 0.0
-    return _clamp((sum(chain) / len(chain)) / span)
+    from app.core.ruid_formulas import f2_mean_index
+    return f2_mean_index(chain, span)
 
 
 def shape_axis(shapes) -> float:

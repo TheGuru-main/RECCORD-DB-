@@ -92,9 +92,11 @@ def fingerprint(img_rgb) -> dict[str, Any]:
     norm_hist = [round(v / total, 6) for v in hist]
     dominant = max(range(_PALETTE_LEN), key=lambda i: hist[i])
     lmin, lmax = min(all_lums), max(all_lums)
-    michelson = (lmax - lmin) / (lmax + lmin) if (lmax + lmin) > 0 else 0.0
+    from app.core.ruid_formulas import contrast_metrics
+    cm = contrast_metrics(all_lums)
+    michelson = cm["michelson"]
     mean_all = sum(all_lums) / total
-    rms_all = math.sqrt(sum((v - mean_all) ** 2 for v in all_lums) / total)
+    rms_all = cm["rms"]
     return {
         "rows": FP_ROWS,
         "cols": FP_COLS,

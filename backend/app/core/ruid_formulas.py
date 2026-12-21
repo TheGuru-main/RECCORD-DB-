@@ -95,6 +95,13 @@ def f1_spatial_lattice(r0: int, c0: int) -> float:
     return _clamp(sum(vals) / REPLICAS)
 
 
+def f2_mean_index(chain, span: int = TEXT_SPAN) -> float:
+    """Owner of the mean alphabet index: mean(chain) / span. Read by F2 and by the identifier's text axis."""
+    if not chain:
+        return 0.0
+    return _clamp((sum(chain) / len(chain)) / span)
+
+
 def f2_lexical_spectral(text: str, language: str = "en", line_confidences=None) -> tuple:
     chain = (letter_chain(text, language) or [])[:DFT_CAP] if text else []
     n = len(chain)
@@ -186,6 +193,11 @@ def ruid_compare(a: dict, b: dict) -> float:
 def wcag_contrast(rgb1, rgb2) -> float:
     y1, y2 = luminance(rgb1), luminance(rgb2)
     return round((max(y1, y2) + 0.05) / (min(y1, y2) + 0.05), 3)
+
+
+def contrast_metrics(lums) -> dict:
+    """Owner of Michelson and RMS contrast. pixel_grid and cell_grid read this; nothing else computes them."""
+    return michelson_rms(lums)
 
 
 def michelson_rms(lums) -> dict:
