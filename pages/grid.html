@@ -50,6 +50,8 @@
         <select id="homeSel"></select>
         <label>Second face</label>
         <select id="secondSel"></select>
+        <label>Home face nickname (optional)</label>
+        <input id="homeNick" maxlength="24" placeholder="e.g. Full grid" />
         <label>Second face nickname (optional)</label>
         <input id="nick" maxlength="24" placeholder="e.g. Sales view" />
         <button class="btn primary" type="button" id="saveFaces" style="width:100%;" disabled>Save faces</button>
@@ -96,6 +98,7 @@
         document.getElementById("homeSel").disabled = true;
         document.getElementById("secondSel").disabled = true;
         document.getElementById("nick").disabled = true;
+        document.getElementById("homeNick").disabled = true;
       }
 
       const CELL = 10;
@@ -265,6 +268,7 @@
         homeSel.value = faces.home ? faceOptionValue(faces.home) : "full";
         secondSel.value = faces.second ? faceOptionValue(faces.second) : "none";
         document.getElementById("nick").value = faces.second && faces.second.nickname ? faces.second.nickname : "";
+        document.getElementById("homeNick").value = faces.home && faces.home.nickname ? faces.home.nickname : "";
         document.getElementById("saveFaces").disabled = !isOwner;
         if (!isOwner) document.getElementById("faceNote").textContent = "Your organisation admin sets the faces.";
       }
@@ -312,9 +316,10 @@
         const homeVal = document.getElementById("homeSel").value;
         const secondVal = document.getElementById("secondSel").value;
         const nickname = document.getElementById("nick").value.trim() || null;
+        const homeNick = document.getElementById("homeNick").value.trim() || null;
         try {
           const h = parseFace(homeVal);
-          await api("/grid/faces/home", { method: "PUT", body: h ? { face_cols: h.face_cols, face_rows: h.face_rows } : {} });
+          await api("/grid/faces/home", { method: "PUT", body: h ? { face_cols: h.face_cols, face_rows: h.face_rows, nickname: homeNick } : {} });
           const s = parseFace(secondVal);
           await api("/grid/faces/second", { method: "PUT", body: s ? { face_cols: s.face_cols, face_rows: s.face_rows, nickname: nickname } : {} });
           document.getElementById("faceNote").textContent = "Faces saved.";
