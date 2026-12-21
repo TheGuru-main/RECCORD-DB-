@@ -153,6 +153,11 @@
       </div>
       <p class="rd-meta" id="compareOut"></p>
     </section>
+    <section class="rd-card">
+      <h3>6. Model status</h3>
+      <button class="rd-btn" type="button" id="btnModels"><i class="fa fa-microscope"></i> Check models</button>
+      <pre id="modelsOut" class="rd-meta" style="white-space:pre-wrap;word-break:break-all;"></pre>
+    </section>
   </main>
 
   <script src="/js/rich-text.js"></script>
@@ -717,5 +722,24 @@
       stagedUpdate();
     })();
   </script>
+<script>
+document.getElementById("btnModels").onclick = async function () {
+  var out = document.getElementById("modelsOut");
+  out.textContent = "Checking...";
+  try {
+    var d = await api("/reader/models");
+    var p = d.person_detector || {};
+    var langs = d.languages || [];
+    var own = langs.filter(function (l) { return l.own_model; }).length;
+    out.textContent = [
+      "Default OCR engine: " + (d.ocr_default_engine && d.ocr_default_engine.loads ? "loads" : "does not load"),
+      "Person detector: exists " + p.exists + ", loads " + p.loads + (p.error ? " (" + p.error + ")" : ""),
+      "Languages with their own model: " + own + " of " + langs.length
+    ].join("\n");
+  } catch (e) {
+    out.textContent = e.message;
+  }
+};
+</script>
 </body>
 </html>
