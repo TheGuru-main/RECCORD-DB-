@@ -101,6 +101,10 @@ def _entry_dict(e: GridEntry) -> dict[str, Any]:
         "revision": e.revision,
         "parent_placement_id": e.parent_placement_id,
         "marker": e.marker,
+        "access_rule": e.access_rule,
+        "author_name": e.author_name,
+        "author_role": e.author_role,
+        "author_department": e.author_department,
         "created_at": e.created_at.isoformat() if e.created_at else None,
     }
 
@@ -118,6 +122,7 @@ def write_object_placement(
     parent_placement_id: str | None = None,
     host_phone: str | None = None,
     session: Session | None = None,
+    author: dict | None = None,
 ) -> dict[str, Any]:
     """Place an object (or a vote's roll status) on the tenant grid.
 
@@ -168,6 +173,10 @@ def write_object_placement(
                 start_row=row,
                 start_col=col,
                 created_at=now,
+                access_rule=inst.access_rule,
+                author_name=(author or {}).get("author_name"),
+                author_role=(author or {}).get("author_role"),
+                author_department=(author or {}).get("author_department"),
             ))
 
         if key_row is None:

@@ -336,6 +336,75 @@
         } catch (e) { showError(e); }
       };
 
+      let lpTimer = null, lpPending = false, lpStart = null;
+      canvas.style.userSelect = "none";
+      canvas.style.webkitTouchCallout = "none";
+      canvas.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+      canvas.addEventListener("pointerdown", function (e) {
+        lpStart = { x: e.clientX, y: e.clientY };
+        clearTimeout(lpTimer);
+        lpTimer = setTimeout(function () {
+          lpPending = true;
+          canvas.dispatchEvent(new MouseEvent("click", { clientX: lpStart.x, clientY: lpStart.y, bubbles: true }));
+          lpPending = false;
+        }, 550);
+      });
+      canvas.addEventListener("pointermove", function (e) {
+        if (lpStart && Math.hypot(e.clientX - lpStart.x, e.clientY - lpStart.y) > 10) clearTimeout(lpTimer);
+      });
+      ["pointerup", "pointercancel", "pointerleave"].forEach(function (t) {
+        canvas.addEventListener(t, function () { clearTimeout(lpTimer); });
+      });
+      const detailBase = renderEntries;
+      renderEntries = function (entries) {
+        detailBase(entries);
+        if (lpPending) { lpPending = false; showRulePopup(entries); }
+      };
+      function showRulePopup(entries) {
+        const old = document.getElementById("rulePop");
+        if (old) old.remove();
+        const pop = document.createElement("div");
+        pop.id = "rulePop";
+        pop.style.cssText = "position:fixed;left:8px;right:8px;bottom:8px;z-index:600;max-height:70vh;overflow:auto;" +
+          "border-radius:18px;padding:14px;background:linear-gradient(135deg,#1f2937,#0f172a);" +
+          "border:1px solid rgba(34,211,238,0.45);box-shadow:0 12px 30px rgba(0,0,0,0.5);" +
+          "color:#f4efe6;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;";
+        const head = document.createElement("div");
+        head.style.cssText = "display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;";
+        const title = document.createElement("strong");
+        title.style.color = "#67e8f9";
+        title.textContent = "Grid rule and committer";
+        const close = document.createElement("button");
+        close.type = "button";
+        close.textContent = "\u2715";
+        close.style.cssText = "background:transparent;border:0;color:#fca5a5;font-size:18px;";
+        close.onclick = function () { pop.remove(); };
+        head.append(title, close);
+        pop.appendChild(head);
+        if (!entries || !entries.length) {
+          const p = document.createElement("p");
+          p.textContent = "Empty cell.";
+          pop.appendChild(p);
+        }
+        (entries || []).forEach(function (e) {
+          const card = document.createElement("div");
+          card.style.cssText = "border-left:3px solid #22d3ee;padding:8px 10px;margin-bottom:8px;" +
+            "background:rgba(255,255,255,0.04);border-radius:10px;";
+          const who = [e.author_name, e.author_role, e.author_department].filter(Boolean).join(" · ") || "committer not recorded";
+          [
+            ["Name", e.object_name],
+            ["Committed by", who],
+            ["Rule for this record", e.access_rule || (meta && meta.access_rule) || "not recorded"],
+            ["Revision", e.revision + (e.marker ? " · " + e.marker : "")]
+          ].forEach(function (r) {
+            const d = document.createElement("div");
+            d.textContent = r[0] + ": " + r[1];
+            card.appendChild(d);
+          });
+          pop.appendChild(card);
+        });
+        document.body.appendChild(pop);
+      }
       loadAll();
     }
   </script>

@@ -84,6 +84,7 @@ def create_object_endpoint(
                 object_name=record.name,
                 description=payload.description,
                 language=lang,
+                author=_author_fields(principal),
             )
         elif principal.organisation is not None:
             # organisation admin and worker → org phone only (org grid fixed)
@@ -97,6 +98,7 @@ def create_object_endpoint(
                 object_name=record.name,
                 description=payload.description,
                 language=lang,
+                author=_author_fields(principal),
             )
         if principal.account_type == "worker" and principal.organisation is not None:
             from app.services.notification_service import notify

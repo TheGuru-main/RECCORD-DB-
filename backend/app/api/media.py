@@ -294,7 +294,15 @@ def edit_file(
         raise HTTPException(status_code=404, detail="Object not found")
 
     inst = instance_for(db, kind=kind, tenant_id=tenant_id)
-    if inst.access_rule != "mutable":
+    from sqlalchemy import select as _select
+    from app.models.grid import GridEntry
+    entry_rule = db.scalar(
+        _select(GridEntry.access_rule)
+        .where(GridEntry.placement_id == str(obj.id))
+        .order_by(GridEntry.revision.desc())
+        .limit(1)
+    ) or inst.access_rule
+    if entry_rule != "mutable":
         raise HTTPException(status_code=403, detail="This grid is not mutable. Commit a new revision instead.")
 
     is_author = principal.user is not None and getattr(obj, "author_user_id", None) == principal.user.id
