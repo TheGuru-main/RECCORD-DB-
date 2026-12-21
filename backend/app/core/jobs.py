@@ -89,7 +89,9 @@ def _units(kind, raw):
     """Yields (page, text, image). Text is set when a text layer exists; otherwise the page image is rendered."""
     if kind == "image":
         from PIL import Image
-        yield 0, None, Image.open(io.BytesIO(raw)).convert("RGB")
+        img = Image.open(io.BytesIO(raw))
+        img.thumbnail((2400, 2400))
+        yield 0, None, img.convert("RGB")
         return
     if kind == "pdf":
         from pypdf import PdfReader

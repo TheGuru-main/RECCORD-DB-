@@ -79,7 +79,9 @@ def _decode(data_url: str, limit: int = MAX_BYTES) -> bytes:
 def _open(raw: bytes):
     from PIL import Image
     try:
-        return Image.open(io.BytesIO(raw)).convert("RGB")
+        img = Image.open(io.BytesIO(raw))
+        img.thumbnail((2400, 2400))
+        return img.convert("RGB")
     except Exception:
         raise HTTPException(status_code=400, detail="The image could not be opened") from None
 
