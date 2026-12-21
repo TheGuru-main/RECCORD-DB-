@@ -46,7 +46,7 @@
     .wb-page-tools { display: flex; align-items: center; gap: 0.4rem; }
     .wb-warn { color: #b45309; font-weight: 700; }
     .wb-rm { min-width: 32px; min-height: 32px; border-radius: 9px; border: 1px solid rgba(180,30,30,0.45); background: rgba(180,30,30,0.08); color: #b91c1c; }
-    .wb-edit { flex: 1 1 auto; min-height: 0; overflow: hidden; outline: none; color: inherit; font-family: Georgia, "Times New Roman", serif; font-size: 16px; line-height: 1.6; word-wrap: break-word; }
+    .wb-edit { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; outline: none; color: inherit; font-family: Georgia, "Times New Roman", serif; font-size: 16px; line-height: 1.6; word-wrap: break-word; }
     .wb-edit h3 { margin: 0.4rem 0; font-size: 1.25em; }
     .wb-edit ul, .wb-edit ol { margin: 0.3rem 0 0.3rem 1.4rem; }
 
@@ -176,7 +176,7 @@
       }
       function sizePage(page) {
         const d = dims();
-        page.style.width = Math.min(100, (d[0] / MM_LONG) * 100) + "%";
+        page.style.width = "100%";
         page.style.aspectRatio = d[0] + " / " + d[1];
       }
       function sizeAll() { pages().forEach(sizePage); pages().forEach(updateCounts); }
