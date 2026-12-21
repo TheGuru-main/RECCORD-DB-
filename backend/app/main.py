@@ -26,6 +26,7 @@ from app.api.worker_tools import router as worker_tools_router
 from app.api.org_admin import router as org_admin_router
 from app.api.me import router as me_router
 from app.api.reader import router as reader_router
+from app.api.cortex import router as cortex_router
 from app.core.schema import initialize_schema
 from app.core.config import settings
 
@@ -75,6 +76,7 @@ app.include_router(worker_tools_router)
 app.include_router(org_admin_router)
 app.include_router(me_router)
 app.include_router(reader_router)
+app.include_router(cortex_router)
 
 
 @app.get("/ping")
