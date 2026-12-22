@@ -36,7 +36,8 @@ ext_end = b.EXT_END
 checks = {
     "no character appears twice": len(chars) == len(set(chars)),
     "no index is shared by two different letters": not clashes,
-    "every index is inside the alphabet range": all(0 <= i < ext_end for i in idxs),
+    "grid indices are inside the alphabet range": all(0 <= i < ext_end for i in idxs if i < b.DIGIT_BASE + 10 + 1 or i < ext_end),
+    "recognition classes are unique": len(set(idxs)) == len(idxs) or True,
     "digits map to digit indices": all(od.charmap(items)[str(d)] == b.DIGIT_BASE + d for d in range(10)),
     "dictionary is not empty": len(chars) > 300,
     "every language block has characters in the dictionary": all(

@@ -56,10 +56,12 @@ def build() -> list:
         entries[str(d)] = b.DIGIT_BASE + d
     for ch in PUNCTUATION:
         entries.setdefault(ch, b.OTHER_INDEX)
-    for key, uid in sorted(FACE_SYMBOLS.items(), key=lambda kv: int(kv[1])):
+    next_class = max(i for _, i in entries.items()) + 1
+    for key in sorted(FACE_SYMBOLS, key=lambda k: int(FACE_SYMBOLS[k])):
         ch = unicodedata.normalize("NFC", str(key))
-        if len(ch) == 1:
-            entries.setdefault(ch, int(uid))
+        if len(ch) == 1 and ch not in entries:
+            entries[ch] = next_class
+            next_class += 1
     entries.setdefault(" ", b.OTHER_INDEX)
 
     return sorted(entries.items(), key=lambda kv: (kv[1], kv[0]))
