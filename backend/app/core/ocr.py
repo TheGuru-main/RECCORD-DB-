@@ -16,6 +16,7 @@ TEXT_EXT = {
 }
 
 _engine_lock = threading.Lock()
+_ocr_sem = threading.BoundedSemaphore(1)
 _engines: dict[str, object] = {}
 _MAX_CACHED_ENGINES = 3
 
@@ -89,9 +90,11 @@ def ocr_boxes_pil(img, lang: str = "en") -> list:
     eng = _engine(lang)
     if eng is None:
         return []
-    arr = np.array(_prepare(img))
-    result, _ = eng(arr)
-    del arr
+    with _ocr_sem:
+        arr = np.array(_prepare(img))
+        result, _ = eng(arr)
+        del arr
+        gc.collect()
     if not result:
         return []
     items, heights = [], []

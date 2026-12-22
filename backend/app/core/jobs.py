@@ -25,8 +25,8 @@ MAX_ITEMS = 100
 MAX_BYTES = 60 * 1024 * 1024
 MAX_PAGES = 60
 INDEX_KEEP = 20
-WORKERS = 3
-SAVE_EVERY = 4.0
+WORKERS = 2
+SAVE_EVERY = 5.0
 IMAGE_EXT = (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif", ".tif", ".tiff")
 
 _lock = threading.Lock()
@@ -122,8 +122,11 @@ def _units(kind, raw):
 
 
 def _save(store, uid, job, state):
+    from app.services.upstash_queue import upstash_queue
     state["saved_at"] = time.time()
-    store.put_json(_base(uid, job) + "/state.json", state)
+    key = _base(uid, job) + "/state.json"
+    upstash_queue.set_json(key, state)
+    store.put_json(key, state)
 
 
 def _index_set(store, uid, job, created, items, status):
@@ -271,12 +274,16 @@ def create(store, uid, items, langs, mode="full"):
     }
     _save(store, uid, job, state)
     _index_set(store, uid, job, created, len(items), "queued")
+    from app.services.upstash_queue import upstash_queue
+    upstash_queue.enqueue("ruid:ocr:jobs", {"uid": uid, "job": job})
     _start(store, uid, job, raws)
     return job
 
 
 def _owned(store, uid, job):
-    state = store.get_json(_base(uid, job) + "/state.json")
+    from app.services.upstash_queue import upstash_queue
+    key = _base(uid, job) + "/state.json"
+    state = upstash_queue.get_json(key) or store.get_json(key)
     if not state or state.get("uid") != uid:
         return None
     return state
