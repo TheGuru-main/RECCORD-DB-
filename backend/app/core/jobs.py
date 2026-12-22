@@ -25,8 +25,8 @@ MAX_ITEMS = 100
 MAX_BYTES = 60 * 1024 * 1024
 MAX_PAGES = 60
 INDEX_KEEP = 20
-WORKERS = 2
-SAVE_EVERY = 5.0
+WORKERS = 1
+SAVE_EVERY = 2.0
 IMAGE_EXT = (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif", ".tif", ".tiff")
 
 _lock = threading.Lock()
@@ -42,17 +42,37 @@ class Store:
         self.b2 = b2
 
     def put_json(self, key, value):
-        self.b2.put_json(key, value)
+        from app.services.upstash_queue import upstash_queue
+        upstash_queue.set_json(key, value)
+        if self.b2 and getattr(self.b2, "enabled", False):
+            try:
+                self.b2.put_json(key, value)
+            except Exception:
+                pass
 
     def get_json(self, key):
-        return self.b2.get_json(key)
+        from app.services.upstash_queue import upstash_queue
+        hit = upstash_queue.get_json(key)
+        if hit is not None:
+            return hit
+        if self.b2 and getattr(self.b2, "enabled", False):
+            return self.b2.get_json(key)
+        return None
 
     def put_bytes(self, key, data, content_type="application/octet-stream"):
-        if not self.b2.put_bytes(key, data, content_type=content_type):
-            raise RuntimeError("The job could not be saved to storage")
+        from app.services.upstash_queue import upstash_queue
+        upstash_queue.set_json(key + ":b64", {"b64": base64.b64encode(data).decode("ascii")})
+        if self.b2 and getattr(self.b2, "enabled", False):
+            self.b2.put_bytes(key, data, content_type=content_type)
 
     def get_bytes(self, key):
-        return self.b2.get_bytes(key)
+        from app.services.upstash_queue import upstash_queue
+        cached = upstash_queue.get_json(key + ":b64")
+        if cached and cached.get("b64"):
+            return base64.b64decode(cached["b64"])
+        if self.b2 and getattr(self.b2, "enabled", False):
+            return self.b2.get_bytes(key)
+        return None
 
 
 def _base(uid, job):

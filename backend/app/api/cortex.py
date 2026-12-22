@@ -1,4 +1,4 @@
-"""RUID Real-Time WebSocket Robot/Vision Cortex (/ruid/stream) & Step API (/ruid/step)."""
+"""RUID Real-Time Robot/Vision Cortex (/ruid/stream & /ruid/step) — Fast 64x1331 Tracking Loop."""
 from __future__ import annotations
 
 import base64
@@ -26,14 +26,15 @@ class CortexFrameRequest(BaseModel):
 def _decode_b64_image(raw_b64: str) -> Image.Image:
     body = raw_b64.split(",", 1)[1] if "," in raw_b64 else raw_b64
     im = Image.open(io.BytesIO(base64.b64decode(body)))
-    im.thumbnail((640, 640))
+    im.thumbnail((480, 480))
     return im.convert("RGB")
+
 def process_cortex_step(payload: dict[str, Any]) -> dict[str, Any]:
     from app.core.boards import letter_chain
-    from app.core.cell_grid import compute as cell_grid_compute, summary as cell_grid_summary
+    from app.core.cell_grid import COLS, ROWS, _curvature, _local_std, letterbox
     from app.core.crawler import crawl_match_text_pixels, crawl_read_image
     from app.core.gpu_pixel_warp import gpu_status, warp_image_array
-    from app.core.ruid_formulas import bearing, h5_spatial_lexical_binding, placement_rows, ruid_read
+    from app.core.ruid_formulas import bearing, f5_grid_gradient_entropy, h5_spatial_lexical_binding, placement_rows, ruid_read
     from app.core.scrape import shape_list
 
     t0 = time.perf_counter()
@@ -50,10 +51,15 @@ def process_cortex_step(payload: dict[str, Any]) -> dict[str, Any]:
         return out
 
     rgb = _decode_b64_image(raw_b64)
-    comp = cell_grid_compute(rgb)
-    csum = cell_grid_summary(rgb, precomputed=comp)
-    shapes, size, _ = shape_list(rgb)
+    # Fast 64x1331 tensor projection without 60M-op palette loop so live tracking runs in <40ms
+    arr_64, _ = letterbox(rgb)
+    lum = 0.299 * arr_64[:, :, 0] + 0.587 * arr_64[:, :, 1] + 0.114 * arr_64[:, :, 2]
+    mask_64 = (lum < 128) if lum.mean() > 127 else (lum > 127)
+    weight_64 = 1.0 - lum / 255.0
+    comp = {"mask": mask_64, "weight": weight_64, "contrast": _local_std(lum)}
+    f5_val = f5_grid_gradient_entropy(weight_64)
 
+    shapes, _, _ = shape_list(rgb)
     primary = shapes[0] if shapes else None
     motion = None
     prev_c = payload.get("prev_centroid")
@@ -66,10 +72,10 @@ def process_cortex_step(payload: dict[str, Any]) -> dict[str, Any]:
         "shapes_count": len(shapes),
         "primary_target": primary,
         "motion_bearing": motion,
-        "f5_grid_entropy": csum["f5_gradient_entropy"],
+        "f5_grid_entropy": {"f5_score": f5_val},
         "crawl_read": crawl_read_image(comp, start=estart),
         "text_pixel_match": crawl_match_text_pixels(tchain, comp, start=estart) if tchain else None,
-        "ruid": ruid_read(label=cmd[:80] or "cortex", text=cmd, language=lang, shapes=shapes, job="shape", grid_f5=csum["f5_gradient_entropy"]["f5_score"], h5_binding_score=h5_avg),
+        "ruid": ruid_read(label=cmd[:80] or "cortex", text=cmd, language=lang, shapes=shapes, job="shape", grid_f5=f5_val, h5_binding_score=h5_avg),
     })
 
     src_kp, dst_kp = payload.get("src_keypoints"), payload.get("dst_keypoints")
@@ -81,6 +87,7 @@ def process_cortex_step(payload: dict[str, Any]) -> dict[str, Any]:
 
     out["latency_ms"] = round((time.perf_counter() - t0) * 1000, 1)
     return out
+
 @router.post("/step")
 def cortex_step_http(payload: CortexFrameRequest):
     return process_cortex_step(payload.model_dump())

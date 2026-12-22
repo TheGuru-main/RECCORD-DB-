@@ -74,13 +74,13 @@ def _prepare(img):
     img = img.convert("L")
     w, h = img.size
     short = max(1, min(w, h))
-    if short < 1000:
-        scale = 1000 / short
+    if short < 720:
+        scale = 720 / short
         img = img.resize((int(w * scale), int(h * scale)), Image.LANCZOS)
     img = ImageOps.autocontrast(img, cutoff=1)
     img = img.filter(ImageFilter.SHARPEN)
-    if max(img.size) > 2000:
-        img.thumbnail((2000, 2000))
+    if max(img.size) > 1280:
+        img.thumbnail((1280, 1280))
     return img.convert("RGB")
 
 def ocr_boxes_pil(img, lang: str = "en") -> list:

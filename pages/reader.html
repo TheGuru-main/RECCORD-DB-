@@ -125,7 +125,7 @@
       <h3>2. Language</h3>
       <select id="ocrLang" class="rd-select" aria-label="Language"></select>
       <p class="rd-meta">Tick more than one language to read each page in each of them. Results are merged in order.</p>
-      <div id="multiLang" class="rd-multi"></div>
+      <div class="rd-row" style="margin-top:0.45rem;"><button class="rd-btn" type="button" id="btnLangAll">Select all languages</button><button class="rd-btn" type="button" id="btnLangClear">Clear extra</button><span class="rd-meta" id="langCount" style="align-self:center;">1 selected</span></div><div id="multiLang" class="rd-multi"></div>
     </section>
 
     <section class="rd-card">
@@ -726,131 +726,181 @@
         } catch (e) { $("compareOut").textContent = e.message; }
       };
 
-      async function loadLanguages() {
-        try {
-          const d = await api("/reader/languages");
-          const sel = $("ocrLang");
-          const box = $("multiLang");
-          sel.innerHTML = "";
-          box.innerHTML = "";
-          d.languages.forEach(function (l) {
-            const o = document.createElement("option");
-            o.value = l.code;
-            o.textContent = l.name + (l.own_model ? "" : " (default)");
-            if (l.code === "en") o.selected = true;
-            sel.appendChild(o);
-            const lab = document.createElement("label");
-            const cb = document.createElement("input");
-            cb.type = "checkbox";
-            cb.value = l.code;
-            lab.append(cb, document.createTextNode(l.name));
-            box.appendChild(lab);
-          });
-        } catch (e) {
-          $("ocrLang").innerHTML = '<option value="en">English</option>';
-        }
-      }
+      const FALLBACK_LANGS = [
+  ["en","English"],["fr","French"],["es","Spanish"],["pt","Portuguese"],["de","German"],
+  ["it","Italian"],["nl","Dutch"],["tr","Turkish"],["sw","Swahili"],["yo","Yoruba"],
+  ["ha","Hausa"],["ig","Igbo"],["ru","Russian"],["el","Greek"],["ar","Arabic"],
+  ["bn","Bengali"],["cs","Czech"],["da","Danish"],["fi","Finnish"],["he","Hebrew"],
+  ["hi","Hindi"],["id","Indonesian"],["ja","Japanese"],["ko","Korean"],["no","Norwegian"],
+  ["pl","Polish"],["sv","Swedish"],["th","Thai"],["uk","Ukrainian"],["vi","Vietnamese"],["zh","Chinese (pinyin)"]
+];
 
-      loadLanguages();
- render();
- stagedUpdate();
+function updateLangCount() {
+  const n = selectedLangs().length;
+  if ($("langCount")) $("langCount").textContent = n + " language(s) active";
+}
 
- let liveStream = null, liveWs = null, liveActive = false, liveBusy = false, facing = "environment", lastTarget = "live";
- const grab = document.createElement("canvas");
+function paintLanguages(list) {
+  const sel = $("ocrLang"), box = $("multiLang");
+  const prevSel = sel.value || "en";
+  const prevChecked = new Set(Array.from(box.querySelectorAll("input:checked")).map(function (i) { return i.value; }));
+  sel.innerHTML = "";
+  box.innerHTML = "";
+  list.forEach(function (l) {
+    const code = l.code || l[0], name = l.name || l[1], own = !!l.own_model;
+    const o = document.createElement("option");
+    o.value = code;
+    o.textContent = name + (own ? " (trained)" : "");
+    if (code === prevSel) o.selected = true;
+    sel.appendChild(o);
+    const lab = document.createElement("label");
+    const cb = document.createElement("input");
+    cb.type = "checkbox";
+    cb.value = code;
+    cb.checked = prevChecked.has(code);
+    cb.onchange = updateLangCount;
+    lab.append(cb, document.createTextNode(name));
+    box.appendChild(lab);
+  });
+  sel.onchange = updateLangCount;
+  updateLangCount();
+}
 
- function renderHud(d) {
-   if (!d || !d.ok) { $("liveHud").textContent = (d && d.error) || "Waiting for frame..."; return; }
-   const pt = d.primary_target, br = d.motion_bearing, cr = d.crawl_read || {}, f5 = d.f5_grid_entropy || {};
-   const h5 = d.ruid && d.ruid.helpers ? d.ruid.helpers.H5_spatial_lexical_binding : null;
-   $("liveHud").innerHTML =
-     "<strong>RUID Cortex (" + (d.device || "cpu") + " · " + (d.latency_ms || 0) + " ms)</strong><br>" +
-     "64×1331 Entry: [" + d.entry_cell.row + ", " + d.entry_cell.col + "] · Shapes: " + (d.shapes_count || 0) +
-     (pt ? " (" + pt.label + " @ [" + pt.grid_cell.row + "," + pt.grid_cell.col + "])" : "") + "<br>" +
-     "H5 Binding: " + (h5 != null ? h5.toFixed(4) : "-") + " · F5 Entropy: " + (f5.f5_score != null ? f5.f5_score.toFixed(4) : "-") +
-     (br ? " · Bearing: " + br.compass + " (" + br.bearing_deg + "°)" : "") + "<br>" +
-     "Crawl K=85,001 Decay: " + (cr.crawl_decay_weight || 0) + " · Density: " + (cr.crawl_object_density || 0);
- }
+$("btnLangAll").onclick = function () {
+  document.querySelectorAll("#multiLang input").forEach(function (cb) { cb.checked = true; });
+  updateLangCount();
+};
+$("btnLangClear").onclick = function () {
+  document.querySelectorAll("#multiLang input").forEach(function (cb) { cb.checked = false; });
+  updateLangCount();
+};
 
- function grabDataUrl(maxDim, q) {
-   const v = $("liveVideo");
-   if (!v.videoWidth || !v.videoHeight) return null;
-   const sc = Math.min(1, maxDim / Math.max(v.videoWidth, v.videoHeight));
-   grab.width = Math.max(1, Math.round(v.videoWidth * sc));
-   grab.height = Math.max(1, Math.round(v.videoHeight * sc));
-   grab.getContext("2d").drawImage(v, 0, 0, grab.width, grab.height);
-   return grab.toDataURL("image/jpeg", q);
- }
- async function pumpLive() {
-   if (!liveActive || liveBusy) return;
-   const frame = grabDataUrl(320, 0.65);
-   if (!frame) { setTimeout(pumpLive, 150); return; }
-   liveBusy = true;
-   const payload = { frame_b64: frame, command: lastTarget, lang: selectedLangs()[0] || "en", mode: "shape" };
-   if (liveWs && liveWs.readyState === WebSocket.OPEN) {
-     liveWs.send(JSON.stringify(payload));
-   } else {
-     try {
-       const res = await api("/ruid/step", { method: "POST", body: payload });
-       if (res.primary_target) lastTarget = res.primary_target.class || lastTarget;
-       renderHud(res);
-     } catch (e) { $("liveHud").textContent = e.message; }
-     liveBusy = false;
-     if (liveActive) setTimeout(pumpLive, 220);
-   }
- }
+async function loadLanguages() {
+  paintLanguages(FALLBACK_LANGS);
+  try {
+    const d = await api("/reader/languages");
+    if (d && Array.isArray(d.languages) && d.languages.length) paintLanguages(d.languages);
+  } catch (e) {}
+}
 
- function connectWs() {
-   const proto = location.protocol === "https:" ? "wss://" : "ws://";
-   try {
-     liveWs = new WebSocket(proto + location.host + "/ruid/stream");
-     liveWs.onopen = function () { pumpLive(); };
-     liveWs.onmessage = function (ev) {
-       const d = JSON.parse(ev.data || "{}");
-       if (d.primary_target) lastTarget = d.primary_target.class || lastTarget;
-       renderHud(d);
-       liveBusy = false;
-       if (liveActive) setTimeout(pumpLive, 90);
-     };
-     liveWs.onerror = function () { liveBusy = false; };
-     liveWs.onclose = function () { liveWs = null; liveBusy = false; if (liveActive) setTimeout(pumpLive, 250); };
-   } catch (e) { pumpLive(); }
- }
+const origStartScrape = startScrape;
+startScrape = async function (mode) {
+  const todo = S.filter(function (i) { return i.status === "staged" || i.status === "failed" || i.status === "cancelled"; });
+  const langs = selectedLangs();
+  if (todo.length === 1 && todo[0].kind === "image" && langs.length === 1) {
+    const it = todo[0];
+    say("");
+    cancelRequested = false;
+    setRunning(true);
+    progress(0, 1, "Reading image (" + mode + ")...");
+    it.status = "running";
+    render();
+    try {
+      const res = await api("/reader/scrape", { method: "POST", body: { data_url: it.dataUrl, lang: langs[0] } });
+      it.status = "done";
+      it.result = { kind: "image", pages: [{ page: 0, lang: langs[0], ...res }] };
+      progress(1, 1, "Done in " + (res.timing && res.timing.total ? res.timing.total + " ms" : "1 pass"));
+    } catch (e) {
+      it.status = "failed";
+      it.error = e.message;
+      say(e.message);
+    } finally {
+      setRunning(false);
+      render();
+    }
+    return;
+  }
+  return origStartScrape(mode);
+};
 
- async function startLive() {
-   try {
-     stopLive();
-     liveStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing }, audio: false });
-     $("liveVideo").srcObject = liveStream;
-     $("liveTrackBox").hidden = false;
-     $("btnLiveTrack").classList.add("active");
-     $("btnLiveTrack").innerHTML = '<i class="fa fa-tower-broadcast"></i> Tracking live';
-     liveActive = true;
-     connectWs();
-   } catch (e) { say("Camera access failed: " + e.message); }
- }
+loadLanguages();
+render();
+stagedUpdate();
 
- function stopLive() {
-   liveActive = false; liveBusy = false;
-   if (liveWs) { try { liveWs.close(); } catch (e) {} liveWs = null; }
-   if (liveStream) { liveStream.getTracks().forEach(function (t) { t.stop(); }); liveStream = null; }
-   $("liveTrackBox").hidden = true;
-   $("btnLiveTrack").classList.remove("active");
-   $("btnLiveTrack").innerHTML = '<i class="fa fa-tower-broadcast"></i> Live track';
- }
+let liveStream = null, liveActive = false, liveBusy = false, facing = "environment", lastTarget = "live", prevCentroid = null;
+const grab = document.createElement("canvas");
 
- $("btnLiveTrack").onclick = function () { if (liveActive) stopLive(); else startLive(); };
- $("btnLiveStop").onclick = stopLive;
- $("btnLiveFlip").onclick = function () { facing = facing === "environment" ? "user" : "environment"; startLive(); };
- $("btnLiveSnap").onclick = function () {
-   const fullUrl = grabDataUrl(1600, 0.9);
-   if (!fullUrl) return;
-   const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
-   S.push({ id: nextId++, name: "ruid-cam-" + stamp + ".jpg", ctype: "image/jpeg", kind: "image", dataUrl: fullUrl, size: fullUrl.length, selected: true, status: "staged", result: null, error: "" });
-   render(); stagedUpdate();
-   say("Captured camera frame into RUID queue.");
- };
-    })();
-  </script>
+function renderHud(d) {
+  if (!d || !d.ok) { $("liveHud").textContent = (d && d.error) || "Tracking frame..."; return; }
+  const pt = d.primary_target, br = d.motion_bearing, cr = d.crawl_read || {}, f5 = d.f5_grid_entropy || {};
+  const h5 = d.ruid && d.ruid.helpers ? d.ruid.helpers.H5_spatial_lexical_binding : null;
+  $("liveHud").innerHTML =
+    "<strong>RUID Live Track (" + (d.device || "cpu") + " · " + (d.latency_ms || 0) + " ms)</strong><br>" +
+    "64×1331 Entry: [" + d.entry_cell.row + ", " + d.entry_cell.col + "] · Shapes: " + (d.shapes_count || 0) +
+    (pt ? " · Lock: " + pt.label + " @ [" + pt.grid_cell.row + "," + pt.grid_cell.col + "]" : " · Scanning...") + "<br>" +
+    "H5 Binding: " + (h5 != null ? h5.toFixed(4) : "-") + " · F5 Entropy: " + (f5.f5_score != null ? f5.f5_score.toFixed(4) : "-") +
+    (br ? " · Move: " + br.compass + " (" + br.bearing_deg + "°)" : "") + "<br>" +
+    "Crawl K=85,001 Decay: " + (cr.crawl_decay_weight || 0) + " · Density: " + (cr.crawl_object_density || 0);
+}
+
+function grabDataUrl(maxDim, q) {
+  const v = $("liveVideo");
+  if (!v.videoWidth || !v.videoHeight) return null;
+  const sc = Math.min(1, maxDim / Math.max(v.videoWidth, v.videoHeight));
+  grab.width = Math.max(1, Math.round(v.videoWidth * sc));
+  grab.height = Math.max(1, Math.round(v.videoHeight * sc));
+  grab.getContext("2d").drawImage(v, 0, 0, grab.width, grab.height);
+  return grab.toDataURL("image/jpeg", q);
+}
+
+async function pumpLive() {
+  if (!liveActive || liveBusy) return;
+  const frame = grabDataUrl(256, 0.55);
+  if (!frame) { setTimeout(pumpLive, 150); return; }
+  liveBusy = true;
+  const payload = { frame_b64: frame, command: lastTarget, lang: selectedLangs()[0] || "en", mode: "shape", prev_centroid: prevCentroid };
+  try {
+    const res = await api("/ruid/step", { method: "POST", body: payload });
+    if (res.primary_target) {
+      lastTarget = res.primary_target.class || lastTarget;
+      prevCentroid = res.primary_target.centroid;
+    }
+    renderHud(res);
+  } catch (e) {
+    $("liveHud").textContent = "Tracking step: " + e.message;
+  } finally {
+    liveBusy = false;
+    if (liveActive) setTimeout(pumpLive, 180);
+  }
+}
+
+async function startLive() {
+  try {
+    stopLive();
+    liveStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing }, audio: false });
+    const v = $("liveVideo");
+    v.srcObject = liveStream;
+    await v.play().catch(function () {});
+    $("liveTrackBox").hidden = false;
+    $("btnLiveTrack").classList.add("active");
+    $("btnLiveTrack").innerHTML = '<i class="fa fa-tower-broadcast"></i> Tracking live';
+    liveActive = true;
+    prevCentroid = null;
+    pumpLive();
+  } catch (e) { say("Camera access failed: " + e.message); }
+}
+
+function stopLive() {
+  liveActive = false; liveBusy = false; prevCentroid = null;
+  if (liveStream) { liveStream.getTracks().forEach(function (t) { t.stop(); }); liveStream = null; }
+  $("liveTrackBox").hidden = true;
+  $("btnLiveTrack").classList.remove("active");
+  $("btnLiveTrack").innerHTML = '<i class="fa fa-tower-broadcast"></i> Live track';
+}
+
+$("btnLiveTrack").onclick = function () { if (liveActive) stopLive(); else startLive(); };
+$("btnLiveStop").onclick = stopLive;
+$("btnLiveFlip").onclick = function () { facing = facing === "environment" ? "user" : "environment"; startLive(); };
+$("btnLiveSnap").onclick = function () {
+  const fullUrl = grabDataUrl(1280, 0.88);
+  if (!fullUrl) return;
+  const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+  S.push({ id: nextId++, name: "ruid-cam-" + stamp + ".jpg", ctype: "image/jpeg", kind: "image", dataUrl: fullUrl, size: fullUrl.length, selected: true, status: "staged", result: null, error: "" });
+  render(); stagedUpdate();
+  say("Captured camera frame into RUID queue.");
+};
+})();
+</script>
 <script>
 document.getElementById("btnModels").onclick = async function () {
   var out = document.getElementById("modelsOut");
