@@ -16,7 +16,9 @@
     <input id="hostName" />
     <label>Phone *</label>
     <input id="hostPhone" type="tel" placeholder="+234…" />
-    <label>School / National ID *</label>
+    <label>Date of birth *</label>
+    <input id="hostDob" type="date" />
+    <label>School / National ID (optional for now)</label>
     <input id="hostIdentity" />
     <label>Password *</label>
     <input id="password" type="password" minlength="6" placeholder="Min 6 characters" />
@@ -29,12 +31,13 @@
     async function saveHost() {
       const host_name = document.getElementById("hostName").value.trim();
       const host_phone = document.getElementById("hostPhone").value.trim();
-      const identity_number = document.getElementById("hostIdentity").value.trim();
+      const date_of_birth = document.getElementById("hostDob").value;
+      const identity_number = document.getElementById("hostIdentity").value.trim() || ("PLACEHOLDER-" + Date.now());
       const password = document.getElementById("password").value;
       const err = document.getElementById("error");
       const btn = document.getElementById("btn");
-      if (!host_name || !host_phone || !identity_number || password.length < 6) {
-        err.textContent = "All fields required (password min 6)";
+      if (!host_name || !host_phone || !date_of_birth || password.length < 6) {
+        err.textContent = "Name, phone, date of birth and a password of 6+ characters are required";
         return;
       }
       btn.disabled = true;
@@ -42,7 +45,7 @@
       try {
         const hostReg = await api("/hosts/register", {
           method: "POST",
-          body: { host_phone, host_name, password, identity_number }
+          body: { host_phone, host_name, password, identity_number, date_of_birth }
         });
         localStorage.setItem("reccord_token", hostReg.access_token || "");
         if (hostReg.refresh_token) localStorage.setItem("reccord_refresh", hostReg.refresh_token);

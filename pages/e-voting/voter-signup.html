@@ -17,13 +17,15 @@
     <input id="fullName" />
     <label>Phone *</label>
     <input id="phone" type="tel" placeholder="+234…" />
-    <label>School ID or National ID *</label>
+    <label>Date of birth *</label>
+    <input id="dob" type="date" />
+    <label>School ID or National ID (optional for now)</label>
     <input id="identity" />
     <label>Country *</label>
     <input id="country" value="NG" />
-    <label>State</label>
+    <label>State (optional)</label>
     <input id="state" />
-    <label>LGA *</label>
+    <label>LGA (optional)</label>
     <input id="lga" />
     <button class="btn primary" id="btn" onclick="reg()">Continue to vote</button>
     <p class="err" id="error"></p>
@@ -34,15 +36,16 @@
       const election_credential = document.getElementById("credential").value.trim();
       const full_name = document.getElementById("fullName").value.trim();
       const phone = document.getElementById("phone").value.trim();
-      const identity_number = document.getElementById("identity").value.trim();
+      const date_of_birth = document.getElementById("dob").value;
+      const identity_number = document.getElementById("identity").value.trim() || ("PLACEHOLDER-" + Date.now());
       const country = document.getElementById("country").value.trim();
       const state = document.getElementById("state").value.trim();
       const lga = document.getElementById("lga").value.trim();
       const err = document.getElementById("error");
       const btn = document.getElementById("btn");
 
-      if (!election_credential || !full_name || !phone || !identity_number || !country || !lga) {
-        err.textContent = "Fill required fields";
+      if (!election_credential || !full_name || !phone || !date_of_birth || !country) {
+        err.textContent = "Fill required fields (including date of birth)";
         return;
       }
 
@@ -57,7 +60,8 @@
           identity_number: identity_number,
           country: country,
           state: state || null,
-          lga: lga
+          lga: lga || null,
+          date_of_birth: date_of_birth
         });
 
         sessionStorage.setItem("voterId", data.voter_id);
