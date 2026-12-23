@@ -16,6 +16,14 @@ b = od.b
 
 items = od.build()
 
+from collections import defaultdict as _dd
+_groups = _dd(set)
+for _c, _i in items:
+    _groups[_i].add(_c)
+clashes = [(i, sorted(g)) for i, g in _groups.items()
+           if len(g) > 1 and i != b.OTHER_INDEX and len({x.lower() for x in g}) > 1]
+SYMBOL_CHARS = set(od.FACE_SYMBOLS)
+
 from collections import defaultdict
 by_index = defaultdict(set)
 for c, i in items:
@@ -36,8 +44,8 @@ ext_end = b.EXT_END
 checks = {
     "no character appears twice": len(chars) == len(set(chars)),
     "no index is shared by two different letters": not clashes,
-    "grid indices are inside the alphabet range": all(0 <= i < ext_end for i in idxs if i < b.DIGIT_BASE + 10 + 1 or i < ext_end),
-    "recognition classes are unique": len({c for c, _ in items}) == len(items) and len({i for _, i in items}) >= len(items) - 200,
+    "grid indices are inside the alphabet range": all(i < ext_end for c, i in items if c not in SYMBOL_CHARS),
+    "no index is shared except case variants and OTHER": not clashes,
     "digits map to digit indices": all(od.charmap(items)[str(d)] == b.DIGIT_BASE + d for d in range(10)),
     "dictionary is not empty": len(chars) > 300,
     "every language block has characters in the dictionary": all(

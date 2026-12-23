@@ -1,7 +1,7 @@
 """Train a per-language text recogniser (CTC) and export it in RapidOCR's format.
 
 Run in Colab, after cloning the repo and installing fonts (see the Colab steps):
-  python3 backend/tools/train_recogniser.py --lang en --steps 6000
+  python3 backend/tools/train_recogniser.py --lang en --steps 40 --ckpt-dir /content/drive/MyDrive/reccord_ckpt
 Writes backend/models/ocr/<lang>/rec.onnx and keys.txt. keys.txt lists the language's characters only,
 in index order, with no blank: RapidOCR's loader adds the blank as class 0.
 """
@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import glob
 import importlib.util
+import os
 import pathlib
 import random
 import unicodedata
@@ -171,6 +172,19 @@ def acceptance(onnx, chars, fonts):
     print("acceptance expected:", repr(text), "got:", repr(got), flush=True)
 
 
+def _ckpt_path(args):
+    d = pathlib.Path(args.ckpt_dir) if args.ckpt_dir else BACKEND / "models/ocr" / args.lang / "ckpt"
+    d.mkdir(parents=True, exist_ok=True)
+    return d / "latest.pt"
+
+
+def _save(path, model, opt, sched, step, chars):
+    tmp = path.with_suffix(".tmp")
+    torch.save({"model": model.state_dict(), "opt": opt.state_dict(), "sched": sched.state_dict(),
+                "step": step, "chars": chars}, tmp)
+    os.replace(tmp, path)
+
+
 def train(args):
     chars = language_chars(args.lang)
     if not chars:
@@ -185,8 +199,20 @@ def train(args):
     opt = torch.optim.AdamW(model.parameters(), lr=1e-3)
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, args.steps)
     ctc = nn.CTCLoss(blank=0, zero_infinity=True)
+    ckpt = _ckpt_path(args)
+    start = 1
+    if args.resume and ckpt.is_file():
+        state = torch.load(ckpt, map_location=dev)
+        if state["chars"] != chars:
+            raise SystemExit("Checkpoint was made with a different character list. Start a new run.")
+        model.load_state_dict(state["model"])
+        opt.load_state_dict(state["opt"])
+        sched.load_state_dict(state["sched"])
+        start = state["step"] + 1
+        print(f"resumed from step {state['step']}", flush=True)
+    print("device:", dev, "| steps:", args.steps, "| checkpoint:", ckpt, flush=True)
     model.train()
-    for step in range(1, args.steps + 1):
+    for step in range(start, args.steps + 1):
         x, tgt, tl = batch(args.batch, fonts, index, pal)
         x, tgt, tl = x.to(dev), tgt.to(dev), tl.to(dev)
         logp = model(x).log_softmax(2).permute(1, 0, 2)
@@ -197,8 +223,10 @@ def train(args):
         nn.utils.clip_grad_norm_(model.parameters(), 5.0)
         opt.step()
         sched.step()
-        if step % 200 == 0:
+        if step % 10 == 0 or step == args.steps:
             print(f"step {step} loss {loss.item():.4f}", flush=True)
+        if step % args.ckpt_every == 0 or step == args.steps:
+            _save(ckpt, model, opt, sched, step, chars)
     onnx = export(model.cpu().eval(), chars, args.lang)
     acceptance(onnx, chars, fonts)
 
@@ -206,6 +234,9 @@ def train(args):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--lang", required=True)
-    ap.add_argument("--steps", type=int, default=6000)
+    ap.add_argument("--steps", type=int, default=40)
+    ap.add_argument("--ckpt-every", type=int, default=10)
+    ap.add_argument("--ckpt-dir", default=None, help="e.g. a Google Drive folder, so checkpoints survive a session loss")
+    ap.add_argument("--resume", action="store_true")
     ap.add_argument("--batch", type=int, default=32)
     train(ap.parse_args())
