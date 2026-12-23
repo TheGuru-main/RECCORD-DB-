@@ -146,6 +146,12 @@
         navigator.serviceWorker.register("/sw.js").catch(function () {});
       });
     }
+    (function () {
+      var last = localStorage.getItem("reccord_last_page");
+      if (last && localStorage.getItem("reccord_token")) {
+        location.replace(last);
+      }
+    })();
     let deferredPrompt = null;
     window.addEventListener("beforeinstallprompt", function (e) {
       e.preventDefault();

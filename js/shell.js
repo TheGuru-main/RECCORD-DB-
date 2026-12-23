@@ -381,3 +381,13 @@ document.addEventListener("DOMContentLoaded", function () {
     });
   }
 })();
+
+/* === RESUME: remember the last app page; go back to it on relaunch === */
+(function () {
+  var p = location.pathname;
+  var isAppPage = /^\/pages\//.test(p) && !/(login|register|signup|landing|entry|type|role|worker-join|e-voting\/(entry|type|role|voter-signup|host-signup|host-login))/.test(p);
+  var token = localStorage.getItem("reccord_token");
+  if (isAppPage && token) {
+    localStorage.setItem("reccord_last_page", location.pathname + location.search);
+  }
+})();
