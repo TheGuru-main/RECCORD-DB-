@@ -76,6 +76,11 @@
   </header>
 
   <main class="wrap">
+    <section class="panel panel-d">
+      <h2>Start from the e-voting entry</h2>
+      <p class="intro">Voters and election hosts begin at the e-voting entry. Voters need a credential from their host.</p>
+      <div class="actions"><a class="btn primary" href="/pages/e-voting/entry.html">Enter E-Voting</a></div>
+    </section>
     <section class="panel-vision">
       <p class="vision-kicker">Our vision</p>
       <h2>RECCORD DB</h2>
@@ -121,11 +126,6 @@
       </div>
     </section>
 
-    <section class="panel panel-d">
-      <h2>Start from the e-voting entry</h2>
-      <p class="intro">Voters and election hosts begin at the e-voting entry. Voters need a credential from their host.</p>
-      <div class="actions"><a class="btn primary" href="/pages/e-voting/entry.html">Enter E-Voting</a></div>
-    </section>
 
     <section class="panel panel-install">
       <h2>Add RECCORD to your phone</h2>
@@ -141,6 +141,11 @@
   </footer>
 
   <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", function () {
+        navigator.serviceWorker.register("/sw.js").catch(function () {});
+      });
+    }
     let deferredPrompt = null;
     window.addEventListener("beforeinstallprompt", function (e) {
       e.preventDefault();
