@@ -185,6 +185,22 @@ def _save(path, model, opt, sched, step, chars):
     os.replace(tmp, path)
 
 
+def _hf_push(args, local, remote):
+    if not args.hf_repo:
+        return
+    from huggingface_hub import HfApi
+    HfApi().upload_file(path_or_fileobj=str(local), path_in_repo=remote,
+                        repo_id=args.hf_repo, repo_type="model")
+
+
+def _hf_pull(args, remote, local):
+    import shutil
+    from huggingface_hub import hf_hub_download
+    got = hf_hub_download(repo_id=args.hf_repo, filename=remote, repo_type="model")
+    local.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy(got, local)
+
+
 def train(args):
     chars = language_chars(args.lang)
     if not chars:
@@ -200,6 +216,15 @@ def train(args):
     sched = torch.optim.lr_scheduler.CosineAnnealingLR(opt, args.steps)
     ctc = nn.CTCLoss(blank=0, zero_infinity=True)
     ckpt = _ckpt_path(args)
+    if args.hf_repo:
+        from huggingface_hub import create_repo
+        create_repo(args.hf_repo, repo_type="model", private=True, exist_ok=True)
+        if args.resume and not ckpt.is_file():
+            try:
+                _hf_pull(args, f"ckpt/{args.lang}/latest.pt", ckpt)
+                print("pulled checkpoint from", args.hf_repo, flush=True)
+            except Exception as e:
+                print("no remote checkpoint yet:", str(e)[:120], flush=True)
     start = 1
     if args.resume and ckpt.is_file():
         state = torch.load(ckpt, map_location=dev)
@@ -227,7 +252,10 @@ def train(args):
             print(f"step {step} loss {loss.item():.4f}", flush=True)
         if step % args.ckpt_every == 0 or step == args.steps:
             _save(ckpt, model, opt, sched, step, chars)
+            _hf_push(args, ckpt, f"ckpt/{args.lang}/latest.pt")
     onnx = export(model.cpu().eval(), chars, args.lang)
+    _hf_push(args, onnx, f"models/{args.lang}/rec.onnx")
+    _hf_push(args, onnx.parent / "keys.txt", f"models/{args.lang}/keys.txt")
     acceptance(onnx, chars, fonts)
 
 
@@ -235,8 +263,9 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--lang", required=True)
     ap.add_argument("--steps", type=int, default=550)
-    ap.add_argument("--ckpt-every", type=int, default=10)
+    ap.add_argument("--ckpt-every", type=int, default=25)
     ap.add_argument("--ckpt-dir", default=None, help="e.g. a Google Drive folder, so checkpoints survive a session loss")
     ap.add_argument("--resume", action="store_true")
+    ap.add_argument("--hf-repo", default=None, help="Hugging Face model repo, e.g. user/reccord-recogniser")
     ap.add_argument("--batch", type=int, default=2)
     train(ap.parse_args())
