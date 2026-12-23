@@ -154,7 +154,7 @@ def export(model, chars, lang):
     out.mkdir(parents=True, exist_ok=True)
     onnx = out / "rec.onnx"
     torch.onnx.export(Export(model), torch.randn(1, 3, H, W), str(onnx), input_names=["x"], output_names=["y"],
-                      opset_version=12, dynamic_axes={"x": {0: "n", 3: "w"}, "y": {0: "n", 1: "t"}})
+                      opset_version=12, dynamo=False, dynamic_axes={"x": {3: "w"}, "y": {1: "t"}})
     (out / "keys.txt").write_text("\n".join(chars) + "\n", encoding="utf-8")
     print("wrote", onnx, "and keys.txt with", len(chars), "characters", flush=True)
     return onnx
@@ -234,9 +234,9 @@ def train(args):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--lang", required=True)
-    ap.add_argument("--steps", type=int, default=40)
+    ap.add_argument("--steps", type=int, default=100)
     ap.add_argument("--ckpt-every", type=int, default=10)
     ap.add_argument("--ckpt-dir", default=None, help="e.g. a Google Drive folder, so checkpoints survive a session loss")
     ap.add_argument("--resume", action="store_true")
-    ap.add_argument("--batch", type=int, default=32)
+    ap.add_argument("--batch", type=int, default=1)
     train(ap.parse_args())
