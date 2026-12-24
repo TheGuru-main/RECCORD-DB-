@@ -1,0 +1,519 @@
+advertisements, contracts, presentations and pitch decks.Schools and educational institutions
+Fees, attendance, staff duties, parent enquiries, results and approvals
+School CRM and administrative operations
+Hospitals and clinics
+Patient enquiries, appointments, billing, staff responsibilities and service records
+Patient relationship and administrative management
+Churches and religious organisations
+Membership, donations, projects, welfare, departments and expenditure
+Membership and institutional accountability
+NGOs and charities
+Donations, grants, beneficiaries, field activities and project reporting
+Donor, beneficiary and project accountability
+Agriculture and cooperatives
+Member contributions, produce, procurement, distribution and payments
+Cooperative and agricultural operations
+Construction companies
+Contracts, materials, subcontractors, milestones and payment approvals
+Project and contract accountability
+Hotels and hospitality
+Reservations, customer complaints, staff shifts, inventory and payments
+Hospitality CRM and operational management
+Supermarkets and retail chains
+Sales, stock, purchasing, cashier activity, returns and expenses
+Retail operations and commercial records
+Transport and logistics
+Deliveries, fleet operations, customer enquiries, fuel and expenses
+Logistics CRM and operational tracking
+Manufacturing
+Procurement, production, inventory, quality control and distribution
+Manufacturing operations and departmental commits
+Property management
+Tenants, rent, maintenance, agents, contracts and service requests
+Property and tenant relationship management
+Professional services
+Clients, engagements, deliverables, invoices and staff assignments
+Client relationship and service accountability
+Enrollment, Attendance & Academics
+
+
+• Enrollments (Preserves historical class placement across years)
+ • enrollment_id (PK) — UUID
+ • student_id (FK → Students)
+ • class_id (FK → Classes)
+ • session_id (FK → Academic_Sessions)
+ • promotion_status — Enum (In_Progress, Promoted, Repeated)
+• Subject_Scores
+ • score_id (PK) — UUID
+ • enrollment_id (FK → Enrollments)
+ • subject_id (FK → Subjects)
+ • term_id (FK → Terms)
+ • ca_score — Decimal (Continuous Assessment, e.g., out of 40)
+ • exam_score — Decimal (Terminal Exam, e.g., out of 60)
+ • total_score — Decimal (Computed column: ca_score + exam_score)
+ • grade_letter — String (e.g., "A", "B", "C")
+ • entered_by (FK → Users) — Subject teacher ID
+• Attendance_Logs
+ • attendance_id (PK) — UUID
+ • enrollment_id (FK → Enrollments)
+ • term_id (FK → Terms)
+ • attendance_date — Date
+ • status — Enum (Present, Absent, Late, Excused)
+
+
+D. Bursary & Fee Management
+
+
+• Fee_Structures (Defines standard tuition & levies per class/term)
+ • structure_id (PK) — UUID
+ • class_id (FK → Classes)
+ • term_id (FK → Terms)
+ • fee_category — String (e.g., "Tuition", "ICT Levy", "PTA Dues", "Uniform")
+ • standard_amount — Decimal
+• Fee_Invoices (Generated bill for an individual student for a term)
+ • invoice_id (PK) — UUID
+ • invoice_number — String (Unique receipt/bill ref)
+ • student_id (FK → Students)
+ • term_id (FK → Terms)
+ • gross_amount — Decimal (Sum of applicable Fee_Structures)
+ • scholarship_discount — Decimal (Defaults to 0.00)
+ • net_payable — Decimal (gross_amount - scholarship_discount)
+ • amount_paid — Decimal (Updated automatically via payment triggers)
+ • balance_due — Decimal (net_payable - amount_paid)
+ • status — Enum (Unpaid, Partial, Paid, Overdue)
+• Fee_Payments (Supports installment payments and bank transfers)
+ • payment_id (PK) — UUID
+ • invoice_id (FK → Fee_Invoices)
+ • amount — Decimal
+ • payment_method — Enum (Bank_Transfer, POS_Terminal, Online_Gateway, Cash)
+ • bank_reference — String (Teller number or Paystack/Flutterwave ref)
+ • recorded_by (FK → Users) — Bursar ID
+ • payment_date — Timestamp
+Schools: students, parents, staff, admissions. Screens: student records, parent contact and fees, staff assignments, admissions enquiries, academic results.
+Credentials: a school-student credential (academic records only) and a parent credential linked to their child's record, read-only.
+Relationship: parent ↔ student ↔ school, each link recorded with who created it.
+Table Definitions & Attributes
+
+
+
+
+A. Academic Calendar & Structure
+
+
+• Academic_Sessions
+ • session_id (PK) — UUID
+ • session_name — String (e.g., "2026/2027")
+ • is_current — Boolean
+• Terms
+ • term_id (PK) — UUID
+ • session_id (FK → Academic_Sessions)
+ • term_name — Enum (First Term, Second Term, Third Term)
+ • start_date — Date
+ • end_date — Date
+• Classes
+ • class_id (PK) — UUID
+ • class_name — String (e.g., "JSS 1A", "SS 2 Science")
+ • level_order — Integer (Used for automated end-of-year class promotion)
+ • form_teacher_id (FK → Users)
+• Subjects
+ • subject_id (PK) — UUID
+ • subject_code — String (e.g., "MTH101")
+ • subject_name — String (e.g., "Mathematics")
+
+
+B. Student Profiles & Family Links
+
+
+• Students
+ • student_id (PK) — UUID
+ • admission_number — String (Unique institutional ID)
+ • first_name — String
+ • last_name — String
+ • date_of_birth — Date
+ • gender — Enum (Male, Female)
+ • status — Enum (Active, Graduated, Transferred, Suspended)
+• Guardians
+ • guardian_id (PK) — UUID
+ • full_name — String
+ • phone_number — String (Primary SMS/WhatsApp alert contact)
+ • email — String
+ • address — Text
+• Student_Guardians (Bridge table allowing siblings to share one parent account)
+ • student_id (PK, FK → Students)
+ • guardian_id (PK, FK → Guardians)
+ • relationship — Enum (Father, Mother, Sponsor, Guardian)
+ • is_fee_payer — Boolean
+
+
+C. Enrollment, Attendance & Academics
+
+
+• Enrollments (Preserves historical class placement across years)
+ • enrollment_id (PK) — UUID
+ • student_id 
+(FK → Students)
+ • class_id (FK → Classes)
+ • session_id (FK → Academic_Sessions)
+ • promotion_status — Enum (In_Progress, Promoted, Repeated)
+
+
+
+
+Frontend Ordering
+
+
+• Orders
+ • order_id (PK) — UUID
+ • order_number — Auto-incrementing daily ticket # (e.g., #104)
+ • created_by (FK → Users) — Waiter or cashier who opened the ticket
+ • order_type — Enum (Dine-In, Takeaway, Delivery)
+ • table_number — String (Nullable)
+ • status — Enum (Open, Sent_to_Kitchen, Completed, Voided)
+ • subtotal — Decimal
+ • tax_amount — Decimal
+ • discount_amount — Decimal
+ • total_amount — Decimal
+ • created_at — Timestamp
+• Order_Items
+ • order_item_id (PK) — UUID
+ • order_id (FK → Orders)
+ • menu_item_id (FK → Menu_Items)
+ • quantity — Integer
+ • unit_price — Decimal (Locked at time of sale so future price changes don't alter past receipts)
+ • modifiers — JSONB (e.g., {"spice_level": "extra", "no_onions": true})
+ • item_status — Enum (Active, Voided)
+
+
+C. Cashier Checkout & Split Payments
+
+
+• Payments (1-to-Many with Orders to allow split payments)
+ • payment_id (PK) — UUID
+ • order_id (FK → Orders)
+ • shift_id (FK → Cashier_Shifts) — Ties money directly to the active cash drawer
+ • payment_method — Enum (Cash, POS_Card, Bank_Transfer, Mobile_Wallet)
+ • amount_paid — Decimal
+ • transaction_reference — String (POS receipt # or bank transfer ref)
+ • paid_at — Timestamp
+
+
+D. Menu & Automated Inventory Deduction
+
+
+• Menu_Items
+ • menu_item_id (PK) — UUID
+ • name — String (e.g., "Jollof Rice & Grilled Chicken")
+ • category — String (e.g., "Mains", "Drinks")
+ • selling_price — Decimal
+ • is_available — Boolean
+• Inventory_Stock
+ • stock_id (PK) — UUID
+ • item_name — String (e.g., "Raw Rice", "Chicken Quarter", "Bottled Water")
+ • unit_of_measure — Enum (kg, liters, pieces)
+ • current_quantity — Decimal
+ • reorder_threshold — Decimal (Triggers low-stock alert)
+• Recipe_Mapping (Bridge table linking sold dishes to raw stock)
+ • recipe_id (PK) — UUID
+ • menu_item_id (FK → Menu_Items)
+ • stock_id (FK → Inventory_Stock)
+ • quantity_required — Decimal (e.g., 0.25 kg of rice per plate)
+• Stock_Movements (Audit trail for inventory)
+ • movement_id (PK) — UUID
+ • stock_id (FK → Inventory_Stock)
+ • movement_type — Enum (Sale_Deduction, Restock, Spoilage, Void_Return)
+ • quantity_changed — Decimal
+ • reference_id — UUID (Links to order_id or restock invoice)
+ • created_at — Timestamp
+Offline-First Sync Capability: Especially important in regions with intermittent internet, design your frontend to cache entries locally (using IndexedDB or SQLite) and sync to the central database once connectivity returns.
+
+
+
+
+Frontend Ordering
+
+
+• Orders
+ • order_id (PK) — UUID
+ • order_number — Auto-incrementing daily ticket # (e.g., #104)
+ • created_by (FK → Users) — Waiter or cashier who opened the ticket
+ • order_type — Enum (Dine-In, Takeaway, Delivery)
+ • table_number — String (Nullable)
+ • status — Enum (Open, Sent_to_Kitchen, Completed, Voided)
+ • subtotal — Decimal
+ • tax_amount — Decimal
+ • discount_amount — Decimal
+ • total_amount — Decimal
+ • created_at — Timestamp
+• Order_Items
+ • order_item_id (PK) — UUID
+ • order_id (FK → Orders)
+ • menu_item_id (FK → Menu_Items)
+ • quantity — Integer
+ • unit_price — Decimal (Locked at time of sale so future price changes don't alter past receipts)
+ • modifiers — JSONB (e.g., {"spice_level": "extra", "no_onions": true})
+ • item_status — Enum (Active, Voided)
+
+
+C. Cashier Checkout & Split Payments
+
+
+• Payments (1-to-Many with Orders to allow split payments)
+ • payment_id (PK) — UUID
+ • order_id (FK → Orders)
+ • shift_id (FK → Cashier_Shifts) — Ties money directly to the active cash drawer
+ • payment_method — Enum (Cash, POS_Card, Bank_Transfer, Mobile_Wallet)
+ • amount_paid — Decimal
+ • transaction_reference — String (POS receipt # or bank transfer ref)
+ • paid_at — Timestamp
+
+
+Operational signals
+Uncompleted departmental commitments.
+Delayed assignments.
+Approval bottlenecks.
+Repeated operational errors.
+Worker inactivity.
+Excessive task backlogs.
+Equipment maintenance requirements.
+Unresolved customer complaints.
+Departmental performance deviations.
+Missed deadlines.
+Intelligence engine
+Signals should become actionable information.
+For example:
+SIGNAL:
+Customer has not purchased for 90 days.
+
+
+CONTEXT:
+Customer previously purchased every 30 days.
+
+
+INTERPRETATION:
+Possible customer disengagement.
+
+
+RECOMMENDED ACTION:
+Assign customer relationship manager.
+
+
+ACTION:
+Create follow-up commitment.
+
+
+RESULT:
+Record response and outcome.
+A signal is not automatically proof of a problem. RECCORD should distinguish observed facts, calculated indicators, inferred risks and AI-generated recommendations.Departmental management and coordination
+This is where RECCORD can distinguish itself.
+An organisation should be able to configure its departments and assign responsibilities.
+Examples:
+Department
+CRM and operational functions
+Sales
+Leads, prospects, opportunities, sales commitments and targets
+Marketing
+Campaigns, audience, advertising, enquiries and conversion
+Customer Service
+Complaints, enquiries, support cases and resolutions
+Finance
+Invoices, expenses, payments, budgets and financial approvals
+Procurement
+Suppliers, purchase requests, quotations and purchase orders
+Inventory
+Stock movements, availability, reorder levels and losses
+Human Resources
+Staff records, attendance, onboarding and performance
+Operations
+Work orders, operational tasks, service delivery and inspections
+Administration
+Approvals, policies, documents and internal affairs Management.
+ Performance, oversight, exceptions and strategic decisions
+ Departments should not operate as isolated applications. 
+"""Student Biometrics & Face Verification for RECCORD DB.
+Fuses RUID's 708-palette fingerprint, 7-axis geometric identification (job='biometric'),
+facial symmetry/landmark ratios, and salted cryptographic template hashes.
+Never persists raw biometric images in SQL tables."""
+from __future__ import annotations
+
+
+import hashlib
+import hmac
+import math
+from typing import Any
+from app.core.boards import letter_chain
+from app.core.grid4d import identify, similarity
+from app.core.gsp import GRID_COLS, GRID_ROWS, NUM_SPLITS, RACK_JUMP, compute_start_row, normalize_label, split_cell
+from app.core.labels import detect_humans
+from app.core.pixel_grid import compare as compare_pixels, fingerprint as pixel_fingerprint
+from app.core.scrape import shape_list
+
+
+BIOMETRIC_MATCH_THRESHOLD = 0.78
+BIOMETRIC_REVIEW_THRESHOLD = 0.65
+
+
+
+
+def hash_biometric_template(raw_secret: str, salt: str) -> str:
+    """One-way HMAC-SHA256 digest for WebAuthn credential IDs or fingerprint scanner templates."""
+    return hmac.new(salt.encode("utf-8"), raw_secret.strip().encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+
+
+def place_student_biometric(*, school_phone_uid: str, admission_number: str, language: str = "en") -> dict[str, Any]:
+    """Deterministic GSP 5-replica placement for a student's biometric enrollment record."""
+    label = normalize_label(admission_number)
+    chain = letter_chain(label, language)
+    srow = compute_start_row(len(label), sum(chain))
+    col0 = chain[0] % GRID_COLS
+    splits = []
+    for k in range(NUM_SPLITS):
+        rk, ck = split_cell(start_row_1=srow, c=col0, k=k, D=RACK_JUMP)
+        splits.append({"k": k, "row": rk, "col": ck, "cell_index": (rk - 1) * GRID_COLS + ck})
+    return {
+        "kind": "biometric",
+        "key": f"bio:{label}:{school_phone_uid}",
+        "admission_number": label,
+        "start_row": srow,
+        "start_col": col0,
+        "splits": splits,
+    }
+
+
+
+
+def _facial_zone_ratios(img_rgb) -> dict[str, float]:
+    """Extract normalized upper/mid/lower facial luminance & symmetry ratios from a cropped face."""
+    w, h = img_rgb.size
+    if w < 16 or h < 16:
+        return {"left_right_symmetry": 0.0, "eye_band_contrast": 0.0, "lower_face_ratio": 0.0}
+    gray = img_rgb.convert("L").resize((64, 64))
+    px = list(gray.getdata())
+
+
+    # Left vs right horizontal mirror symmetry (rows 12..56)
+    sym_acc = 0.0
+    count = 0
+    for y in range(12, 56):
+        row = px[y * 64 : (y + 1) * 64]
+        for x in range(32):
+            diff = abs(row[x] - row[63 - x]) / 255.0
+            sym_acc += 1.0 - diff
+            count += 1
+    symmetry = sym_acc / max(1, count)
+
+
+    # Eye band (rows 18..28) vs forehead band (rows 6..16) tonal contrast
+    forehead = sum(px[6 * 64 : 16 * 64]) / (10 * 64 * 255.0)
+    eyes = sum(px[18 * 64 : 28 * 64]) / (10 * 64 * 255.0)
+    eye_contrast = min(1.0, abs(forehead - eyes) * 3.0)
+
+
+    # Nose/mouth band (rows 30..52) density
+    lower = sum(px[30 * 64 : 52 * 64]) / (22 * 64 * 255.0)
+    return {
+        "left_right_symmetry": round(symmetry, 5),
+        "eye_band_contrast": round(eye_contrast, 5),
+        "lower_face_ratio": round(lower, 5),
+    }
+
+
+
+
+def extract_face_template(img_rgb, admission_number: str) -> dict[str, Any]:
+    """Build a non-reversible biometric template from a live student capture or ID photo."""
+    rgb = img_rgb.convert("RGB")
+    w, h = rgb.size
+    humans = detect_humans(rgb)
+
+
+    # If person/face detector finds a primary box, crop to the upper head/torso region
+    face_box = [0, 0, w, h]
+    pose_label = "frontal_pose"
+    if humans.get("status") == "run" and humans.get("boxes"):
+        top = humans["boxes"][0]["xyxy"]
+        bx0, by0, bx1, by1 = int(top[0]), int(top[1]), int(top[2]), int(top[3])
+        box_h = max(1, by1 - by0)
+        head_y1 = min(h, by0 + max(int(box_h * 0.45), int((bx1 - bx0) * 1.1)))
+        face_box = [max(0, bx0), max(0, by0), min(w, bx1), head_y1]
+        rgb = rgb.crop(tuple(face_box))
+
+
+    shapes, _ = shape_list(rgb)
+    fp = pixel_fingerprint(rgb)
+    zones = _facial_zone_ratios(rgb)
+    if zones["left_right_symmetry"] < 0.72:
+        pose_label = "yaw_off_axis"
+
+
+    ident = identify(
+        "biometric",
+        letter_chain(admission_number[:40], "en"),
+        None,
+        shapes,
+        fp,
+    )
+    return {
+        "scraper": "RUID",
+        "pose": pose_label,
+        "face_bbox": face_box,
+        "zones": zones,
+        "fingerprint": fp,
+        "identifier": ident,
+    }
+
+
+
+
+def verify_face_templates(enrolled: dict[str, Any], live: dict[str, Any]) -> dict[str, Any]:
+    """Compare enrolled student biometric template against a live scan."""
+    px_score = compare_pixels(enrolled.get("fingerprint") or {}, live.get("fingerprint") or {})
+    geom_score = similarity(enrolled.get("identifier") or {}, live.get("identifier") or {})
+
+
+    ez = enrolled.get("zones") or {}
+    lz = live.get("zones") or {}
+    zone_keys = ("left_right_symmetry", "eye_band_contrast", "lower_face_ratio")
+    zone_acc = sum(1.0 - abs(float(ez.get(k, 0.0)) - float(lz.get(k, 0.0))) for k in zone_keys) / len(zone_keys)
+
+
+    # Weighted fusion: 45% 708-palette & 8x8 pixel grid + 35% 7-axis geometry + 20% facial symmetry
+    final_score = round(0.45 * px_score + 0.35 * geom_score + 0.20 * zone_acc, 6)
+
+
+    if final_score >= BIOMETRIC_MATCH_THRESHOLD:
+        verdict = "liveness_pass"
+        verified = True
+    elif final_score >= BIOMETRIC_REVIEW_THRESHOLD:
+        verdict = "manual_review"
+        verified = False
+    else:
+        verdict = "liveness_fail"
+        verified = False
+
+
+    return {
+        "verified": verified,
+        "verdict": verdict,
+        "score": final_score,
+        "breakdown": {
+            "palette_pixel_score": px_score,
+            "geometry_4d_score": geom_score,
+            "facial_symmetry_score": round(zone_acc, 6),
+
+
+        },
+        "thresholds": {
+            "pass": BIOMETRIC_MATCH_THRESHOLD,
+            "review": BIOMETRIC_REVIEW_THRESHOLD,
+        },
+    }
+The larger RECCORD architecture
+I would now organize the product into these major environments:
+RECCORD Records — recordkeeping, accountability and organizational operations.
+RECCORD Workspace — documents, presentations, pitch decks, contracts and file management.
+RECCORD Creative Studio — visual design and advertisement creation.
+RECCORD PROMOTE — campaigns, audience targeting, link distribution and analytics.
+RECCORD CRM — customers, leads, communication and business relationships.
+RECCORD Business — products, inventory, sales, checkout and financial operations.RECCORD provide an establishment with a connected view of its customers, people, departments, transactions, commitments, approvals and outcomes?
