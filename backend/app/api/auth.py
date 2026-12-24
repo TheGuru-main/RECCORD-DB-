@@ -12,6 +12,9 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.age import consent_required
+from app.core.authentication import AuthenticatedPrincipal, get_current_principal
+from app.services.consent_service import confirm_consent, guardian_summary, open_consent, refuse_consent
 from app.services.account_auth_service import (
     login_organisation,
     login_regular_user,
@@ -38,7 +41,9 @@ class RegularSignupRequest(BaseModel):
     state: str | None = None
     lga: str | None = None
     occupation: str | None = None
-
+    guardian_name: str | None = None
+    guardian_phone: str | None = None
+    guardian_relation: str | None = None
 
 class RegularLoginRequest(BaseModel):
     phone: str | None = None
@@ -140,6 +145,12 @@ def safe_placement(placement) -> dict:
 
 @router.post("/regular/signup")
 def regular_signup(payload: RegularSignupRequest, db: Session = Depends(get_db)):
+    needs = consent_required(payload.date_of_birth, date.today(), "regular")
+    if needs and not (payload.guardian_name and payload.guardian_phone and payload.guardian_relation):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Guardian name, phone and relation are required for accounts under 18",
+        )
     try:
         result = signup_regular_user(
             db,
@@ -152,6 +163,15 @@ def regular_signup(payload: RegularSignupRequest, db: Session = Depends(get_db))
             lga=payload.lga,
             occupation=payload.occupation,
         )
+        credential = None
+        if needs:
+            credential = open_consent(
+                db,
+                user=result.user,
+                guardian_name=payload.guardian_name,
+                guardian_phone=payload.guardian_phone,
+                relation=payload.guardian_relation,
+            )
         db.commit()
         db.refresh(result.user)
         return {
@@ -159,9 +179,10 @@ def regular_signup(payload: RegularSignupRequest, db: Session = Depends(get_db))
             "user": safe_user(result.user),
             "placement": safe_placement(result.placement),
             "access_token": result.access_token,
-
             "refresh_token": getattr(result.access_token, "refresh_token", ""),
             "token_type": "bearer",
+            "restricted": needs,
+            "guardian_credential": credential,
         }
     except ValueError as exc:
         db.rollback()
@@ -311,3 +332,39 @@ def worker_login(payload: WorkerLoginRequest, db: Session = Depends(get_db)):
         "refresh_token": getattr(result.access_token, "refresh_token", ""),
         "token_type": "bearer",
     }
+
+
+class GuardianDecisionRequest(BaseModel):
+    credential: str = Field(min_length=8, max_length=200)
+
+
+@router.post("/consent/confirm")
+def consent_confirm(payload: GuardianDecisionRequest, db: Session = Depends(get_db)):
+    try:
+        row = confirm_consent(db, payload.credential)
+        db.commit()
+    except ValueError as exc:
+        db.rollback()
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    return {"status": row.status, "message": "Consent confirmed. The account is no longer restricted."}
+
+
+@router.post("/consent/refuse")
+def consent_refuse(payload: GuardianDecisionRequest, db: Session = Depends(get_db)):
+    try:
+        row = refuse_consent(db, payload.credential)
+        db.commit()
+    except ValueError as exc:
+        db.rollback()
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    return {"status": row.status, "message": "Consent refused. The account stays restricted."}
+
+
+@router.get("/consent/admin/guardians")
+def consent_admin(
+    principal: AuthenticatedPrincipal = Depends(get_current_principal),
+    db: Session = Depends(get_db),
+):
+    if principal.account_type != "organisation" or principal.organisation is None:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Organisation accounts only")
+    return {"guardians": guardian_summary(db, principal.organisation.id)}

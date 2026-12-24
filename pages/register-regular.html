@@ -18,7 +18,7 @@
     <label>Phone *</label>
     <input id="phone" type="tel" placeholder="+234…" />
     <label>Date of birth *</label>
-    <input id="dob" type="date" />
+    <input id="dob" type="date" onchange="toggleGuardian()" />
     <label>State of residence</label>
     <input id="state" />
     <label>LGA</label>
@@ -28,8 +28,30 @@
     <label>Password *</label>
     <input id="password" type="password" />
 
+    <div id="guardian" hidden>
+      <p><strong>Under 18:</strong> a guardian must confirm this account before biometric and location features are available. Records and lookup work straight away.</p>
+      <label>Guardian's full name *</label>
+      <input id="gName" />
+      <label>Guardian's phone *</label>
+      <input id="gPhone" type="tel" placeholder="+234…" />
+      <label>Relation *</label>
+      <select id="gRelation">
+        <option>Father</option>
+        <option>Mother</option>
+        <option>Sponsor</option>
+        <option>Guardian</option>
+      </select>
+    </div>
+
     <button class="btn primary" id="btn" onclick="submit()">Create account</button>
     <p class="err" id="error"></p>
+
+    <div id="codeBox" hidden>
+      <h3>Give this code to your guardian</h3>
+      <p>Your guardian enters it on the confirm page. It is shown once, so write it down or send it now.</p>
+      <pre id="codeText" style="word-break:break-all;"></pre>
+      <button class="btn primary" onclick="continueIn()">I have given it to my guardian</button>
+    </div>
   </div>
   <script src="/js/api.js"></script>
   <script>
@@ -39,6 +61,12 @@
       if (m < 0 || (m === 0 && on.getDate() < dob.getDate())) years -= 1;
       return years;
     }
+    function toggleGuardian() {
+      const dob = document.getElementById("dob").value;
+      const box = document.getElementById("guardian");
+      box.hidden = !(dob && ageOn(new Date(dob), new Date()) < 18);
+    }
+    let pendingSession = null;
     async function submit() {
       const name = document.getElementById("name").value.trim();
       const phone = document.getElementById("phone").value.trim();
@@ -52,21 +80,39 @@
       err.textContent = "";
       if (!name || !phone || !dob || !password) { err.textContent = "Name, phone, date of birth and password are required"; return; }
       if (ageOn(new Date(dob), new Date()) < 16) { err.textContent = "You must be at least 16 to create an account"; return; }
+      const minor = ageOn(new Date(dob), new Date()) < 18;
+      const gName = document.getElementById("gName").value.trim();
+      const gPhone = document.getElementById("gPhone").value.trim();
+      const gRelation = document.getElementById("gRelation").value;
+      if (minor && (!gName || !gPhone)) { err.textContent = "A guardian's name and phone are required for accounts under 18"; return; }
       btn.disabled = true;
       try {
-        const data = await AuthAPI.regularSignup({
+        const body = {
           name, phone, password,
           date_of_birth: dob,
           state: state || null,
           lga: lga || null,
-          occupation: occupation || null,
-        });
+          occupation: occupation || null
+        };
+        if (minor) { body.guardian_name = gName; body.guardian_phone = gPhone; body.guardian_relation = gRelation; }
+        const data = await AuthAPI.regularSignup(body);
+        if (data.guardian_credential) {
+          pendingSession = data;
+          document.getElementById("codeText").textContent = data.guardian_credential;
+          document.getElementById("codeBox").hidden = false;
+          document.getElementById("btn").hidden = true;
+          return;
+        }
         saveSession(data);
         window.location.href = "/pages/grid-setup.html";
       } catch (e) {
         err.textContent = e.message;
         btn.disabled = false;
       }
+    }
+    function continueIn() {
+      if (pendingSession) saveSession(pendingSession);
+      window.location.href = "/pages/grid-setup.html";
     }
   </script>
 </body>

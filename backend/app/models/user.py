@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime
 
 from datetime import date
-from sqlalchemy import Date, String
+from sqlalchemy import Boolean, Date, String
 from sqlalchemy import DateTime, ForeignKey, String, func
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
@@ -72,6 +72,7 @@ class User(Base):
     state: Mapped[str | None] = mapped_column(String(64), nullable=True)
     lga: Mapped[str | None] = mapped_column(String(64), nullable=True)
     occupation: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    restricted: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
     department: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
