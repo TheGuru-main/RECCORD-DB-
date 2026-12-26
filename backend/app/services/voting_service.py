@@ -61,7 +61,7 @@ def register_voter(
     if date_of_birth is None:
         raise ValueError("date of birth is required")
     if election.starts_at is None:
-        raise ValueError("election start date is not set")
+        raise ValueError("This election's voting start has not been set by the host. Ask the host to set the election timeframe.")
     min_age = election_min_age(election.election_type)
     if years_on(date_of_birth, election.starts_at.date()) < min_age:
         raise VoterAgeRefusal(

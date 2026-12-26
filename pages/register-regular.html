@@ -11,7 +11,7 @@
   <div class="page">
     <a class="back-link" href="/pages/landing.html">← Back</a>
     <h2>Regular User</h2>
-    <p>Phone is your identity (uID). You must be at least 16 to create an account.</p>
+    <p>Phone is your identity (uID). You must be at least 14 to create an account.</p>
 
     <label>Full name *</label>
     <input id="name" />
@@ -79,7 +79,7 @@
       const btn = document.getElementById("btn");
       err.textContent = "";
       if (!name || !phone || !dob || !password) { err.textContent = "Name, phone, date of birth and password are required"; return; }
-      if (ageOn(new Date(dob), new Date()) < 16) { err.textContent = "You must be at least 16 to create an account"; return; }
+      if (ageOn(new Date(dob), new Date()) < 14) { err.textContent = "You must be at least 14 to create an account"; return; }
       const minor = ageOn(new Date(dob), new Date()) < 18;
       const gName = document.getElementById("gName").value.trim();
       const gPhone = document.getElementById("gPhone").value.trim();

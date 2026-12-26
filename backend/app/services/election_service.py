@@ -34,6 +34,10 @@ def create_election(
 ) -> Election:
     if election_type not in ("government", "institution"):
         raise ValueError("election_type must be 'government' or 'institution'")
+    if starts_at is None or ends_at is None:
+        raise ValueError("set the voting start and end date and time before creating the election")
+    if ends_at <= starts_at:
+        raise ValueError("the voting end must be after the voting start")
 
     election = Election(
         election_id=_generate_election_id(),

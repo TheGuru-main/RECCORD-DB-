@@ -18,6 +18,12 @@
     <label>Description</label>
     <textarea id="description" rows="3"></textarea>
 
+    <label>Voting opens (date and time) *</label>
+    <input id="startsAt" type="datetime-local" />
+    <label>Voting closes and expires (date and time) *</label>
+    <input id="endsAt" type="datetime-local" />
+    <p style="font-size:0.85rem;opacity:0.8;">Voters must be old enough on the day voting opens. The election ID is created only after both times are set.</p>
+
     <button class="btn primary" id="btn" onclick="createEl()">Next: Add candidates</button>
     <p class="err" id="error"></p>
   </div>
@@ -27,9 +33,15 @@
       const title = document.getElementById("title").value.trim();
       const level = document.getElementById("level").value.trim();
       const description = document.getElementById("description").value.trim();
+      const startsAt = document.getElementById("startsAt").value;
+      const endsAt = document.getElementById("endsAt").value;
       const err = document.getElementById("error");
       const btn = document.getElementById("btn");
+      err.textContent = "";
+
       if (!title || !level) { err.textContent = "Name and level required"; return; }
+      if (!startsAt || !endsAt) { err.textContent = "Set when voting opens and when it closes"; return; }
+      if (new Date(endsAt) <= new Date(startsAt)) { err.textContent = "Voting must close after it opens"; return; }
 
       const hostName = localStorage.getItem("evote_host_name") || sessionStorage.getItem("hostName") || "Host";
       const hostPhone = localStorage.getItem("evote_host_phone") || sessionStorage.getItem("hostPhone") || "";
@@ -43,7 +55,6 @@
 
       btn.disabled = true;
       btn.textContent = "Creating…";
-      err.textContent = "";
       try {
         const data = await ElectionsAPI.create({
           title: title,
@@ -52,7 +63,9 @@
           level: level,
           host_name: hostName,
           host_phone: hostPhone,
-          host_identity_number: hostIdentity
+          host_identity_number: hostIdentity,
+          starts_at: startsAt,
+          ends_at: endsAt
         });
         sessionStorage.setItem("currentElectionId", data.id);
         sessionStorage.setItem("currentElectionCredential", data.election_id);

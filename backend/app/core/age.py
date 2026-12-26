@@ -1,6 +1,6 @@
 """Age rules.
 
-Regular signup: 16 minimum, checked on the day of signup, from the date of birth declared.
+Regular signup: 14 minimum, checked on the day of signup, from the date of birth declared.
 Consent: a minor needs a guardian to confirm the account. The age depends on the context:
   institution  under 17
   government   under 18
@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from datetime import date
 
-REGULAR_SIGNUP_MIN_AGE = 16
+REGULAR_SIGNUP_MIN_AGE = 14
 SCHOOL_ELECTION_MIN_AGE = 16
 GOVERNMENT_ELECTION_MIN_AGE = 18
 
