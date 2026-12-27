@@ -7,6 +7,7 @@ import secrets
 
 from datetime import date
 from app.core.age import election_min_age, years_on
+from app.core.phone import canonical_phone
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -16,10 +17,6 @@ from app.models.election_voter import ElectionVoter
 from app.models.user import User
 from app.models.vote import Vote
 from app.services.grid_service import write_object_placement
-
-
-def _phone_exists_in_main_reccord(db: Session, phone: str) -> bool:
-    return db.scalar(select(User).where(User.phone == phone)) is not None
 
 
 class VoterAgeRefusal(ValueError):
@@ -46,18 +43,17 @@ def register_voter(
     lga: str | None = None,
     date_of_birth: date | None = None,
 ) -> ElectionVoter:
-    phone = phone.strip()
+    phone = canonical_phone(phone)
     full_name = full_name.strip()
     identity_number = identity_number.strip()
-
-    if _phone_exists_in_main_reccord(db, phone):
-        raise ValueError("this phone number is already registered on RECCORD DB")
 
     election = db.scalar(select(Election).where(Election.election_id == election_credential))
     if election is None:
         raise ValueError("invalid election ID")
     if election.status not in ("published", "active"):
         raise ValueError("election is not open for registration")
+    if canonical_phone(election.host_phone) == phone:
+        raise ValueError("the host of this election cannot register as a voter in it")
     if date_of_birth is None:
         raise ValueError("date of birth is required")
     if election.starts_at is None:
