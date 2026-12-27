@@ -7,7 +7,7 @@ import secrets
 
 from datetime import date
 from app.core.age import election_min_age, years_on
-from app.core.phone import canonical_phone
+from app.core.phone import international_phone
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -43,7 +43,7 @@ def register_voter(
     lga: str | None = None,
     date_of_birth: date | None = None,
 ) -> ElectionVoter:
-    phone = canonical_phone(phone)
+    phone = international_phone(phone)
     full_name = full_name.strip()
     identity_number = identity_number.strip()
 
@@ -52,7 +52,7 @@ def register_voter(
         raise ValueError("invalid election ID")
     if election.status not in ("published", "active"):
         raise ValueError("election is not open for registration")
-    if canonical_phone(election.host_phone) == phone:
+    if international_phone(election.host_phone) == phone:
         raise ValueError("the host of this election cannot register as a voter in it")
     if date_of_birth is None:
         raise ValueError("date of birth is required")
@@ -248,7 +248,6 @@ def send_voter_message(db: Session, *, voter_id: object, text: str) -> None:
         object_name=voter.full_name,
         description=f"message: {body}",
     )
-    from app.core.phone import canonical_phone
     from app.services.notification_service import notify
-    notify(db, recipients=[f"host:{canonical_phone(election.host_phone)}"], kind="message",
+    notify(db, recipients=[f"host:{international_phone(election.host_phone)}"], kind="message",
            params={"who": voter.full_name, "text": body})
