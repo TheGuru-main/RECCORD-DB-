@@ -519,11 +519,15 @@ async function gridRulePopup(objectId, opts) {
       actions.appendChild(editBtn);
     }
     body.appendChild(actions);
-    if (p.can_add_revision && !p.editable) {
-      var note = document.createElement("p");
-      note.style.fontSize = "0.82rem";
-      note.textContent = "You can add a revision to this record. Adding one from here is the next step.";
-      body.appendChild(note);
+    if (p.can_add_revision) {
+      var revBtn = document.createElement("button");
+      revBtn.type = "button";
+      revBtn.className = "gcell-btn";
+      revBtn.textContent = "Add revision";
+      revBtn.onclick = function () {
+        window.location.href = "/pages/commit.html?revision_of=" + encodeURIComponent(objectId);
+      };
+      actions.appendChild(revBtn);
     }
   } catch (e) {
     body.textContent = e.message;

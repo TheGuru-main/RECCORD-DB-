@@ -29,6 +29,7 @@ class ObjectCreateRequest(BaseModel):
     name: str = Field(min_length=1, max_length=255)
     description: str | None = None
     language: str | None = "en"
+    revision_of: str | None = None
 
 
 def _require_account_context(
@@ -51,8 +52,35 @@ def create_object_endpoint(
     principal: AuthenticatedPrincipal = Depends(get_current_principal),
 ) -> ObjectRead:
     owner_user_id, organisation_id = _require_account_context(principal)
+    target_name = payload.name
+    parent_pid = None
+    if payload.revision_of:
+        from sqlalchemy import select as _select
+        from app.models.grid import GridEntry
+        try:
+            parent_id = uuid.UUID(payload.revision_of)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail="Unknown record to revise") from exc
+        parent = get_object(db, object_id=parent_id, owner_user_id=owner_user_id, organisation_id=organisation_id)
+        if parent is None:
+            raise HTTPException(status_code=404, detail="Record not found")
+        latest = db.scalar(
+            _select(GridEntry).where(GridEntry.placement_id == str(parent_id))
+            .order_by(GridEntry.revision.desc()).limit(1)
+        )
+        if latest is None:
+            raise HTTPException(status_code=404, detail="This record has no grid placement yet")
+        if latest.access_rule == "immutable":
+            raise HTTPException(status_code=403, detail="This record is locked. Commit a new card with the same name instead.")
+        user = principal.user
+        if not ((user is not None and parent.author_user_id == user.id) or principal.account_type == "organisation"):
+            raise HTTPException(status_code=403, detail="Only the author or the organisation admin can add a revision")
+        if payload.name.strip() != parent.name:
+            raise HTTPException(status_code=400, detail="A revision keeps the record's name")
+        target_name = parent.name
+        parent_pid = str(parent_id)
     data = ObjectCreate(
-        name=payload.name,
+        name=target_name,
         status="active",
         owner_user_id=owner_user_id,
         organisation_id=organisation_id,
@@ -85,6 +113,7 @@ def create_object_endpoint(
                 description=payload.description,
                 language=lang,
                 author=_author_fields(principal),
+                parent_placement_id=parent_pid,
             )
         elif principal.organisation is not None:
             # organisation admin and worker → org phone only (org grid fixed)
@@ -99,6 +128,7 @@ def create_object_endpoint(
                 description=payload.description,
                 language=lang,
                 author=_author_fields(principal),
+                parent_placement_id=parent_pid,
             )
         if principal.account_type == "worker" and principal.organisation is not None:
             from app.services.notification_service import notify

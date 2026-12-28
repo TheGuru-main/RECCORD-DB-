@@ -113,6 +113,16 @@
     const editor = document.getElementById("description");
     const nameInput = document.getElementById("objectName");
     const nameLive = document.getElementById("nameLive");
+    const REVISION_OF = new URLSearchParams(window.location.search).get("revision_of");
+    if (REVISION_OF) {
+      api("/objects/" + encodeURIComponent(REVISION_OF)).then(function (o) {
+        nameInput.value = o.name || "";
+        nameInput.readOnly = true;
+        nameLive.textContent = "Adding a revision to: " + (o.name || "");
+      }).catch(function (e) {
+        nameLive.textContent = e.message;
+      });
+    }
     const ALLOWED = { B: 1, STRONG: 1, I: 1, EM: 1, U: 1, H3: 1, UL: 1, OL: 1, LI: 1, BR: 1, DIV: 1, P: 1, SPAN: 1 };
 
     api("/grid/views").then(function (d) {
@@ -199,7 +209,7 @@ function readFileAsBase64(file) {
         if (!pendingObj) {
           pendingObj = await api("/objects", {
             method: "POST",
-            body: { name: name, description: fullDescription || null, grid_view: view }
+            body: { name: name, description: fullDescription || null, grid_view: view, revision_of: REVISION_OF || null }
           });
         }
         const file = mediaInput.files && mediaInput.files[0];
