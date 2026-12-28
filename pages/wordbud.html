@@ -544,7 +544,7 @@
           byId[c.id] = { id: c.id, name: c.name, at: c.at };
         });
         try {
-          const data = await api("/objects/mine");
+          const data = await api(localStorage.getItem("reccord_account_type") === "organisation" ? "/objects/org" : "/objects/mine");
           (data.commits || []).forEach(function (c) {
             if (String(c.description || "").indexOf("<p>Wordbud project</p>") === 0 && !byId[c.id]) {
               byId[c.id] = { id: c.id, name: c.name, at: Date.parse(c.created_at) || 0 };
