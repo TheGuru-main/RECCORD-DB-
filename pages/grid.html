@@ -23,6 +23,17 @@
     body.embed .page { padding: 0.4rem; max-width: none; }
     body.embed .grid-main { max-height: none; border-radius: 0; background: #07090c; }
     body.embed .grid-layout { display: block; }
+    .gcell-pop { position: fixed; inset: 0; z-index: 550; background: rgba(0,0,0,0.55); display: flex; align-items: center; justify-content: center; padding: 12px; }
+    .gcell-pop[hidden] { display: none; }
+    .gcell-card { width: 100%; max-width: 560px; max-height: 82vh; overflow: auto; border-radius: 18px; padding: 14px; background: linear-gradient(145deg, #eef0f3 0%, #d6dbe2 100%); border: 2px solid #22d3ee; box-shadow: 0 0 0 1px rgba(34,211,238,0.35), 0 0 26px rgba(34,211,238,0.25); color: #111; }
+    .gcell-mark { text-align: center; font-size: 0.72rem; font-style: italic; color: #0e7490; margin: 0 0 6px; }
+    .gcell-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+    .gcell-x { background: transparent; border: 0; font-size: 18px; color: #7f1d1d; }
+    .gcell-input { width: 100%; min-height: 44px; border-radius: 12px; border: 1px solid #9ca3af; padding: 0 10px; margin-bottom: 8px; background: #fff; color: #111; }
+    .gcell-item { background: #ffffff; border-left: 4px solid #0891b2; border-radius: 12px; padding: 10px; margin-bottom: 8px; font-size: 0.9rem; }
+    .gcell-meta { font-size: 0.78rem; opacity: 0.75; margin: 2px 0 6px; }
+    .gcell-desc.clamp { max-height: 30em; overflow: hidden; }
+    .gcell-more { margin-top: 4px; background: transparent; border: 0; color: #0e7490; font-weight: 700; }
   </style>
 </head>
 <body>
@@ -79,6 +90,14 @@
     </div>
   </div>
 
+  <div id="cellPop" class="gcell-pop" hidden>
+    <div class="gcell-card">
+      <p class="gcell-mark">Powered by GuruInnovations 🌀</p>
+      <div class="gcell-head"><strong id="cellPopTitle"></strong><button type="button" id="cellPopClose" class="gcell-x" aria-label="Close">✕</button></div>
+      <input id="cellPopFilter" class="gcell-input" placeholder="Filter entries in this cell" />
+      <div id="cellPopList"></div>
+    </div>
+  </div>
   <script src="/js/rich-text.js"></script>
   <script src="/js/api.js"></script>
   <script>
@@ -187,59 +206,114 @@
         canvas.style.visibility = "visible";
       }
 
-      function renderEntries(entries) {
-        const detail = document.getElementById("detail");
-        detail.innerHTML = "";
-        if (!entries.length) {
-          const p = document.createElement("p");
-          p.textContent = "Empty.";
-          detail.appendChild(p);
-          return;
-        }
-        entries.forEach(function (e) {
-          const box = document.createElement("div");
-          box.style.marginBottom = "0.6rem";
-          [e.object_name, e.description || "",
-           "revision " + e.revision + (e.marker ? " · " + e.marker : ""),
-           e.created_at ? new Date(e.created_at).toLocaleString() : ""].forEach(function (t, i) {
-            if (!t) return;
-            const p = document.createElement(i === 1 ? "div" : "p");
-            p.style.margin = "0.15rem 0";
-            p.style.fontWeight = i === 0 ? "600" : "400";
-            if (i === 1 && window.RICH) { p.innerHTML = RICH.clean(t); } else { p.textContent = t; }
-            box.appendChild(p);
-          });
-          detail.appendChild(box);
-        });
-      }
+      let lpFired = false, cellEntries = [];
 
-      canvas.addEventListener("click", function (ev) {
-        if (!meta) return;
+      function entriesAt(clientX, clientY) {
+        if (!meta) return null;
         const rect = canvas.getBoundingClientRect();
-        const x = (ev.clientX - rect.left) * (canvas.width / rect.width);
-        const y = (ev.clientY - rect.top) * (canvas.height / rect.height);
+        const x = (clientX - rect.left) * (canvas.width / rect.width);
+        const y = (clientY - rect.top) * (canvas.height / rect.height);
         const face = faces[view];
         const cols = meta.cols;
+        const out = [];
+        const take = function (r, c) {
+          ((meta.cells || {})[String(r * cols + c)] || []).forEach(function (e) { out.push(e); });
+        };
         if (!face) {
           const col = Math.floor(x / CELL), row = Math.floor(y / CELL);
-          if (col < 0 || col >= cols || row < 0 || row >= meta.rows) return;
-          renderEntries((meta.cells || {})[String(row * cols + col)] || []);
-          return;
+          if (col < 0 || col >= cols || row < 0 || row >= meta.rows) return null;
+          take(row, col);
+          return { title: "Row " + (row + 1) + " · column " + (col + 1), entries: out };
         }
         const cw = Math.max(18, Math.floor(640 / face.face_cols));
         const ch = Math.max(14, Math.floor(640 / face.face_rows));
         const fc = Math.floor(x / cw) + 1, fr = Math.floor(y / ch) + 1;
-        if (fc < 1 || fc > face.face_cols || fr < 1 || fr > face.face_rows) return;
+        if (fc < 1 || fc > face.face_cols || fr < 1 || fr > face.face_rows) return null;
         const r0 = currentMaps.rowRuns[fr - 1][0], r1 = currentMaps.rowRuns[fr - 1][1];
         const c0 = currentMaps.colRuns[fc - 1][0], c1 = currentMaps.colRuns[fc - 1][1];
-        const entries = [];
-        for (let r = r0; r < r1; r++) {
-          for (let c = c0; c < c1; c++) {
-            const list = (meta.cells || {})[String(r * cols + c)] || [];
-            list.forEach(function (e) { entries.push(e); });
-          }
+        for (let r = r0; r < r1; r++) for (let c = c0; c < c1; c++) take(r, c);
+        return { title: "Face cell " + fr + " · " + fc, entries: out };
+      }
+
+      function openCell(title, entries) {
+        cellEntries = entries;
+        document.getElementById("cellPopTitle").textContent = title;
+        document.getElementById("cellPopFilter").value = "";
+        renderCell("");
+        document.getElementById("cellPop").hidden = false;
+      }
+
+      function renderCell(q) {
+        const list = document.getElementById("cellPopList");
+        list.innerHTML = "";
+        const needle = (q || "").toLowerCase();
+        const shown = cellEntries.filter(function (e) {
+          return !needle || (e.object_name || "").toLowerCase().indexOf(needle) !== -1 ||
+            (e.description || "").toLowerCase().indexOf(needle) !== -1;
+        });
+        if (!shown.length) {
+          const p = document.createElement("p");
+          p.textContent = cellEntries.length ? "No entries match." : "Empty cell.";
+          list.appendChild(p);
+          return;
         }
-        renderEntries(entries);
+        shown.forEach(function (e) { list.appendChild(entryCard(e)); });
+      }
+
+      function entryCard(e) {
+        const card = document.createElement("div");
+        card.className = "gcell-item";
+        const name = document.createElement("strong");
+        name.textContent = e.object_name || "Entry";
+        const info = document.createElement("div");
+        info.className = "gcell-meta";
+        const who = [e.author_name, e.author_role, e.author_department].filter(Boolean).join(" · ") || "Committer not recorded";
+        info.textContent = who + " · revision " + e.revision + (e.marker ? " · " + e.marker : "");
+        card.append(name, info);
+        if (e.description) {
+          const desc = document.createElement("div");
+          desc.className = "gcell-desc clamp";
+          if (window.RICH) desc.innerHTML = RICH.clean(e.description);
+          else desc.textContent = e.description;
+          card.appendChild(desc);
+          const more = document.createElement("button");
+          more.type = "button";
+          more.className = "gcell-more";
+          more.textContent = "See more";
+          more.onclick = function () {
+            const open = desc.classList.toggle("clamp") === false;
+            more.textContent = open ? "See less" : "See more";
+          };
+          card.appendChild(more);
+          requestAnimationFrame(function () {
+            if (desc.scrollHeight <= desc.clientHeight + 2) more.remove();
+          });
+        }
+        attachLongPress(card, function () { showRulePopup([e]); });
+        return card;
+      }
+
+      function attachLongPress(el, onLong) {
+        let timer = null, start = null;
+        el.addEventListener("pointerdown", function (e) {
+          lpFired = false;
+          start = { x: e.clientX, y: e.clientY };
+          clearTimeout(timer);
+          timer = setTimeout(function () { lpFired = true; onLong(start.x, start.y); }, 550);
+        });
+        el.addEventListener("pointermove", function (e) {
+          if (start && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 10) clearTimeout(timer);
+        });
+        ["pointerup", "pointercancel", "pointerleave"].forEach(function (t) {
+          el.addEventListener(t, function () { clearTimeout(timer); });
+        });
+        el.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+      }
+
+      canvas.addEventListener("click", function (ev) {
+        if (lpFired) { lpFired = false; return; }
+        const hit = entriesAt(ev.clientX, ev.clientY);
+        if (hit) openCell(hit.title, hit.entries);
       });
 
       function faceOptionValue(f) { return f ? f.face_cols + "x" + f.face_rows : ""; }
@@ -341,75 +415,73 @@
         } catch (e) { showError(e); }
       };
 
-      let lpTimer = null, lpPending = false, lpStart = null;
       canvas.style.userSelect = "none";
       canvas.style.webkitTouchCallout = "none";
-      canvas.addEventListener("contextmenu", function (e) { e.preventDefault(); });
-      canvas.addEventListener("pointerdown", function (e) {
-        lpStart = { x: e.clientX, y: e.clientY };
-        clearTimeout(lpTimer);
-        lpTimer = setTimeout(function () {
-          lpPending = true;
-          canvas.dispatchEvent(new MouseEvent("click", { clientX: lpStart.x, clientY: lpStart.y, bubbles: true }));
-          lpPending = false;
-        }, 550);
+      attachLongPress(canvas, function (x, y) {
+        const hit = entriesAt(x, y);
+        if (hit && hit.entries.length) showRulePopup(hit.entries);
       });
-      canvas.addEventListener("pointermove", function (e) {
-        if (lpStart && Math.hypot(e.clientX - lpStart.x, e.clientY - lpStart.y) > 10) clearTimeout(lpTimer);
-      });
-      ["pointerup", "pointercancel", "pointerleave"].forEach(function (t) {
-        canvas.addEventListener(t, function () { clearTimeout(lpTimer); });
-      });
-      const detailBase = renderEntries;
-      renderEntries = function (entries) {
-        detailBase(entries);
-        if (lpPending) { lpPending = false; showRulePopup(entries); }
-      };
+
+      function ruleStatus(rule) {
+        if (rule === "mutable") return "Editable: earlier versions are kept. Only the author or the organisation admin can edit, from Lookup.";
+        if (rule === "immutable") return "Immutable: locked. No edits and no added revisions. A same-name record places as a separate card.";
+        return "Append only: nothing is overwritten. Additions are linked revisions and carry their marker.";
+      }
+
       function showRulePopup(entries) {
         const old = document.getElementById("rulePop");
         if (old) old.remove();
         const pop = document.createElement("div");
         pop.id = "rulePop";
-        pop.style.cssText = "position:fixed;left:8px;right:8px;bottom:8px;z-index:600;max-height:70vh;overflow:auto;" +
-          "border-radius:18px;padding:14px;background:linear-gradient(135deg,#1f2937,#0f172a);" +
-          "border:1px solid rgba(34,211,238,0.45);box-shadow:0 12px 30px rgba(0,0,0,0.5);" +
-          "color:#f4efe6;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;";
+        pop.className = "gcell-pop";
+        const card = document.createElement("div");
+        card.className = "gcell-card";
+        const mark = document.createElement("p");
+        mark.className = "gcell-mark";
+        mark.textContent = "Powered by GuruInnovations 🌀";
         const head = document.createElement("div");
-        head.style.cssText = "display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;";
+        head.className = "gcell-head";
         const title = document.createElement("strong");
-        title.style.color = "#67e8f9";
         title.textContent = "Grid rule and committer";
         const close = document.createElement("button");
         close.type = "button";
+        close.className = "gcell-x";
         close.textContent = "\u2715";
-        close.style.cssText = "background:transparent;border:0;color:#fca5a5;font-size:18px;";
         close.onclick = function () { pop.remove(); };
         head.append(title, close);
-        pop.appendChild(head);
+        card.append(mark, head);
         if (!entries || !entries.length) {
           const p = document.createElement("p");
           p.textContent = "Empty cell.";
-          pop.appendChild(p);
+          card.appendChild(p);
         }
         (entries || []).forEach(function (e) {
-          const card = document.createElement("div");
-          card.style.cssText = "border-left:3px solid #22d3ee;padding:8px 10px;margin-bottom:8px;" +
-            "background:rgba(255,255,255,0.04);border-radius:10px;";
-          const who = [e.author_name, e.author_role, e.author_department].filter(Boolean).join(" · ") || "committer not recorded";
+          const rule = e.access_rule || (meta && meta.access_rule) || "append_only";
+          const item = document.createElement("div");
+          item.className = "gcell-item";
           [
             ["Name", e.object_name],
-            ["Committed by", who],
-            ["Rule for this record", e.access_rule || (meta && meta.access_rule) || "not recorded"],
+            ["Committed by", [e.author_name, e.author_role, e.author_department].filter(Boolean).join(" · ") || "Committer not recorded"],
+            ["Rule for this record", rule],
+            ["Status", ruleStatus(rule)],
             ["Revision", e.revision + (e.marker ? " · " + e.marker : "")]
           ].forEach(function (r) {
             const d = document.createElement("div");
             d.textContent = r[0] + ": " + r[1];
-            card.appendChild(d);
+            item.appendChild(d);
           });
-          pop.appendChild(card);
+          card.appendChild(item);
         });
+        pop.appendChild(card);
+        pop.addEventListener("click", function (ev) { if (ev.target === pop) pop.remove(); });
         document.body.appendChild(pop);
       }
+
+      document.getElementById("cellPopClose").onclick = function () { document.getElementById("cellPop").hidden = true; };
+      document.getElementById("cellPopFilter").addEventListener("input", function (ev) { renderCell(ev.target.value); });
+      document.getElementById("cellPop").addEventListener("click", function (ev) {
+        if (ev.target.id === "cellPop") ev.target.hidden = true;
+      });
       loadAll();
     }
   </script>

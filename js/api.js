@@ -217,6 +217,8 @@ function saveSession(data) {
   localStorage.setItem("reccord_token", data.access_token || "");
   if (data.refresh_token) localStorage.setItem("reccord_refresh", data.refresh_token);
   localStorage.setItem("reccord_account_type", data.account_type || "");
+  if (data.organisation && data.organisation.phone) localStorage.setItem("reccord_scope", "org:" + data.organisation.phone);
+  else if (data.user && data.user.phone) localStorage.setItem("reccord_scope", "user:" + data.user.phone);
   if (data.user) localStorage.setItem("reccord_user", JSON.stringify(data.user));
   if (data.organisation) {
     localStorage.setItem("reccord_organisation", JSON.stringify(data.organisation));
@@ -235,7 +237,8 @@ function clearSession() {
     "reccord_user",
     "reccord_organisation",
     "reccord_worker",
-    "reccord_worker_credential"
+    "reccord_worker_credential",
+    "reccord_scope"
   ].forEach(function (k) {
     localStorage.removeItem(k);
   });

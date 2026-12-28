@@ -391,7 +391,7 @@
         st.name = name;
         st.named = !!named;
         $("wbName").textContent = name;
-        localStorage.setItem("wordbud:project", name);
+        scopedStore.setItem("wordbud:project", name);
       }
       function isRecognised(n) {
         const t = String(n || "").trim();
@@ -415,7 +415,7 @@
         }
       }
       function writeDraft() {
-        localStorage.setItem("wordbud:draft:" + st.name, JSON.stringify(modelOf()));
+        scopedStore.setItem("wordbud:draft:" + st.name, JSON.stringify(modelOf()));
         flash("Draft saved");
         renderDrafts();
       }
@@ -479,11 +479,11 @@
           await MediaAPI.upload(obj.id, st.name + ".wordbud", "application/json", await dataUrl(JSON.stringify(model), "application/json"));
           await MediaAPI.upload(obj.id, st.name + ".txt", "text/plain", await dataUrl(plain, "text/plain"));
           st.objectId = obj.id;
-          const index = JSON.parse(localStorage.getItem("wordbud:saved") || "[]");
+          const index = JSON.parse(scopedStore.getItem("wordbud:saved") || "[]");
           index.unshift({ id: obj.id, name: st.name, at: Date.now() });
-          localStorage.setItem("wordbud:saved", JSON.stringify(index.slice(0, 200)));
+          scopedStore.setItem("wordbud:saved", JSON.stringify(index.slice(0, 200)));
           api("/media/object/" + encodeURIComponent(obj.id) + "/ocr", { method: "POST" }).catch(function () {});
-          localStorage.removeItem("wordbud:draft:" + st.name);
+          scopedStore.removeItem("wordbud:draft:" + st.name);
           flash("Saved to grid");
           loadSaved();
           renderDrafts();
@@ -512,7 +512,7 @@
         const names = [];
         for (let i = 0; i < localStorage.length; i++) {
           const k = localStorage.key(i);
-          if (k && k.indexOf("wordbud:draft:") === 0) names.push(k.slice("wordbud:draft:".length));
+          if (k && k.indexOf(scopedKey("wordbud:draft:")) === 0) names.push(k.slice(scopedKey("wordbud:draft:").length));
         }
         box.innerHTML = "";
         if (!names.length) { box.innerHTML = '<p class="wb-note">No drafts yet.</p>'; return; }
@@ -526,7 +526,7 @@
           b.append(t, d);
           b.onclick = function () {
             try {
-              const draft = JSON.parse(localStorage.getItem("wordbud:draft:" + name) || "null");
+              const draft = JSON.parse(scopedStore.getItem("wordbud:draft:" + name) || "null");
               if (!draft) return;
               setName(name, false);
               loadModel(draft);
@@ -540,7 +540,7 @@
       async function loadSaved() {
         const box = $("savedList");
         const byId = {};
-        JSON.parse(localStorage.getItem("wordbud:saved") || "[]").forEach(function (c) {
+        JSON.parse(scopedStore.getItem("wordbud:saved") || "[]").forEach(function (c) {
           byId[c.id] = { id: c.id, name: c.name, at: c.at };
         });
         try {
@@ -755,19 +755,19 @@
         const next = BG[(BG.indexOf(current) + 1) % BG.length];
         BG.forEach(function (c) { document.body.classList.remove(c); });
         document.body.classList.add(next);
-        localStorage.setItem("wordbud:bg", next);
+        scopedStore.setItem("wordbud:bg", next);
       });
       document.addEventListener("keydown", function (e) {
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); saveGrid(); }
       });
 
-      const savedBg = localStorage.getItem("wordbud:bg") || "wb-sandy";
+      const savedBg = scopedStore.getItem("wordbud:bg") || "wb-sandy";
     document.body.classList.remove("wb-sandy", "wb-dark", "wb-light");
       document.body.classList.add(savedBg);
-      setName(localStorage.getItem("wordbud:project") || "Untitled", false);
+      setName(scopedStore.getItem("wordbud:project") || "Untitled", false);
       let startModel = { size: "A4", orient: "portrait", pages: [] };
       try {
-        const draft = JSON.parse(localStorage.getItem("wordbud:draft:" + st.name) || "null");
+        const draft = JSON.parse(scopedStore.getItem("wordbud:draft:" + st.name) || "null");
         if (draft) startModel = draft;
       } catch (e) { startModel = { size: "A4", orient: "portrait", pages: [] }; }
       loadModel(startModel);

@@ -391,3 +391,20 @@ document.addEventListener("DOMContentLoaded", function () {
     localStorage.setItem("reccord_last_page", location.pathname + location.search);
   }
 })();
+
+/* === ACCOUNT SCOPE: work kept in this browser belongs to one account === */
+function accountScope() {
+  var s = localStorage.getItem("reccord_scope");
+  if (s) return s;
+  var o = JSON.parse(localStorage.getItem("reccord_organisation") || "null");
+  if (o && o.phone) return "org:" + o.phone;
+  var u = JSON.parse(localStorage.getItem("reccord_user") || "null");
+  if (u && u.phone) return "user:" + u.phone;
+  return "anon";
+}
+function scopedKey(k) { return accountScope() + "|" + k; }
+window.scopedStore = {
+  getItem: function (k) { return localStorage.getItem(scopedKey(k)); },
+  setItem: function (k, v) { localStorage.setItem(scopedKey(k), v); },
+  removeItem: function (k) { localStorage.removeItem(scopedKey(k)); }
+};

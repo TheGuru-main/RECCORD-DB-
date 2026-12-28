@@ -604,9 +604,9 @@
           if (answer === null) return;
           const pn = answer.trim().slice(0, 80);
           const ok = pn.length >= 3 && ["untitled", "unnamed", "new", "project"].indexOf(pn.toLowerCase()) === -1;
-          if (ok && !localStorage.getItem("wordbud:draft:" + pn)) {
+          if (ok && !scopedStore.getItem("wordbud:draft:" + pn)) {
             const blocks = merged(it.result).text.split("\n").map(function (line) { return { k: "p", align: "left", runs: [{ text: line }] }; });
-            localStorage.setItem("wordbud:draft:" + pn, JSON.stringify({ v: 2, name: pn, size: "A4", orient: "portrait", pages: [{ blocks: blocks, style: {} }] }));
+            scopedStore.setItem("wordbud:draft:" + pn, JSON.stringify({ v: 2, name: pn, size: "A4", orient: "portrait", pages: [{ blocks: blocks, style: {} }] }));
             say("Created Wordbud project " + pn + ". Open Wordbud to continue.");
             return;
           }

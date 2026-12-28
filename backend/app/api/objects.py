@@ -134,6 +134,15 @@ def _department(user, worker):
 
 def _author_fields(principal: AuthenticatedPrincipal) -> dict:
     user = principal.user
+    if user is None and principal.organisation is not None:
+        org = principal.organisation
+        return {
+            "author_user_id": None,
+            "author_name": ((org.display_name or org.business_name or "")[:120]) or None,
+            "author_phone": ((org.phone or "")[:32]) or None,
+            "author_role": "Admin",
+            "author_department": None,
+        }
     worker = getattr(principal, "worker", None)
     return {
         "author_user_id": getattr(user, "id", None),
