@@ -408,3 +408,124 @@ window.scopedStore = {
   setItem: function (k, v) { localStorage.setItem(scopedKey(k), v); },
   removeItem: function (k) { localStorage.removeItem(scopedKey(k)); }
 };
+
+/* === GRID RULE POPUP: shared by lookup, records and the grid === */
+function ensureGridStyles() {
+  if (document.getElementById("gridRuleStyles")) return;
+  var st = document.createElement("style");
+  st.id = "gridRuleStyles";
+  st.textContent =
+    ".gcell-pop{position:fixed;inset:0;z-index:550;background:rgba(0,0,0,0.55);display:flex;align-items:center;justify-content:center;padding:12px;}" +
+    ".gcell-card{width:100%;max-width:560px;max-height:82vh;overflow:auto;border-radius:18px;padding:14px;background:linear-gradient(145deg,#eef0f3 0%,#d6dbe2 100%);border:2px solid #22d3ee;box-shadow:0 0 0 1px rgba(34,211,238,0.35),0 0 26px rgba(34,211,238,0.25);color:#111;}" +
+    ".gcell-mark{text-align:center;font-size:0.72rem;font-style:italic;color:#0e7490;margin:0 0 6px;}" +
+    ".gcell-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;}" +
+    ".gcell-x{background:transparent;border:0;font-size:18px;color:#7f1d1d;}" +
+    ".gcell-item{background:#ffffff;border-left:4px solid #0891b2;border-radius:12px;padding:10px;margin-bottom:8px;font-size:0.9rem;}" +
+    ".gcell-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;}" +
+    ".gcell-btn{min-height:40px;border-radius:10px;padding:0 12px;border:1px solid #0891b2;background:#ecfeff;color:#0e7490;font-weight:700;}";
+  document.head.appendChild(st);
+}
+
+function ruleStatusText(rule) {
+  if (rule === "mutable") return "Editable: earlier versions are kept. Only the author or the organisation admin can edit.";
+  if (rule === "immutable") return "Locked: view only. No edits and no added revisions.";
+  return "Append only: nothing is overwritten. Additions are linked revisions with a marker.";
+}
+
+function attachLongPressTo(el, onLong) {
+  var timer = null, start = null;
+  el.addEventListener("pointerdown", function (e) {
+    el._lpFired = false;
+    start = { x: e.clientX, y: e.clientY };
+    clearTimeout(timer);
+    timer = setTimeout(function () { el._lpFired = true; onLong(); }, 550);
+  });
+  el.addEventListener("pointermove", function (e) {
+    if (start && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 10) clearTimeout(timer);
+  });
+  ["pointerup", "pointercancel", "pointerleave"].forEach(function (t) {
+    el.addEventListener(t, function () { clearTimeout(timer); });
+  });
+  el.addEventListener("click", function (e) {
+    if (el._lpFired) { el._lpFired = false; e.stopImmediatePropagation(); e.preventDefault(); }
+  }, true);
+  el.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+}
+
+async function gridRulePopup(objectId, opts) {
+  opts = opts || {};
+  ensureGridStyles();
+  var old = document.getElementById("rulePop");
+  if (old) old.remove();
+  var pop = document.createElement("div");
+  pop.id = "rulePop";
+  pop.className = "gcell-pop";
+  var card = document.createElement("div");
+  card.className = "gcell-card";
+  var mark = document.createElement("p");
+  mark.className = "gcell-mark";
+  mark.textContent = "Powered by GuruInnovations \uD83C\uDF00";
+  var head = document.createElement("div");
+  head.className = "gcell-head";
+  var title = document.createElement("strong");
+  title.textContent = "Grid rule and committer";
+  var close = document.createElement("button");
+  close.type = "button";
+  close.className = "gcell-x";
+  close.textContent = "\u2715";
+  close.onclick = function () { pop.remove(); };
+  head.append(title, close);
+  var body = document.createElement("div");
+  body.textContent = "Loading...";
+  card.append(mark, head, body);
+  pop.appendChild(card);
+  document.body.appendChild(pop);
+  pop.addEventListener("click", function (ev) { if (ev.target === pop) pop.remove(); });
+  try {
+    var p = await api("/objects/" + encodeURIComponent(objectId) + "/placement");
+    body.textContent = "";
+    var item = document.createElement("div");
+    item.className = "gcell-item";
+    var who = [p.committer.name, p.committer.role, p.committer.department].filter(Boolean).join(" \u00b7 ") || "Committer not recorded";
+    [
+      ["Name", p.name],
+      ["Committed by", who],
+      ["Rule for this record", p.rule],
+      ["Status", ruleStatusText(p.rule)],
+      ["Revision", p.revision + (p.marker ? " \u00b7 " + p.marker : "")]
+    ].forEach(function (r) {
+      var d = document.createElement("div");
+      d.textContent = r[0] + ": " + r[1];
+      item.appendChild(d);
+    });
+    body.appendChild(item);
+    var actions = document.createElement("div");
+    actions.className = "gcell-actions";
+    var openBtn = document.createElement("button");
+    openBtn.type = "button";
+    openBtn.className = "gcell-btn";
+    openBtn.textContent = "Open record";
+    openBtn.onclick = function () {
+      sessionStorage.setItem("detail_object_id", objectId);
+      window.location.href = "/pages/commit-detail.html?id=" + encodeURIComponent(objectId);
+    };
+    actions.appendChild(openBtn);
+    if (p.editable && opts.onEdit) {
+      var editBtn = document.createElement("button");
+      editBtn.type = "button";
+      editBtn.className = "gcell-btn";
+      editBtn.textContent = "Edit text";
+      editBtn.onclick = function () { pop.remove(); opts.onEdit(); };
+      actions.appendChild(editBtn);
+    }
+    body.appendChild(actions);
+    if (p.can_add_revision && !p.editable) {
+      var note = document.createElement("p");
+      note.style.fontSize = "0.82rem";
+      note.textContent = "You can add a revision to this record. Adding one from here is the next step.";
+      body.appendChild(note);
+    }
+  } catch (e) {
+    body.textContent = e.message;
+  }
+}

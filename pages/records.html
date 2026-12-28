@@ -89,6 +89,7 @@
       function card(it, counts) {
         const div = document.createElement("div");
         div.className = "rc-card";
+        attachLongPressTo(div, function () { gridRulePopup(it.id, {}); });
         const name = document.createElement("p");
         name.className = "rc-name";
         name.textContent = it.name || "Commit";

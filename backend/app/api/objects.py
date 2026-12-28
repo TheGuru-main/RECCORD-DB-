@@ -191,6 +191,40 @@ def org_commits(principal: AuthenticatedPrincipal = Depends(get_current_principa
     return {"commits": [_commit_view(r) for r in rows]}
 
 
+@router.get("/{object_id}/placement")
+def placement_rule(
+    object_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    principal: AuthenticatedPrincipal = Depends(get_current_principal),
+):
+    from sqlalchemy import select as _select
+    from app.models.grid import GridEntry
+    owner_user_id, organisation_id = _require_account_context(principal)
+    record = get_object(db, object_id=object_id, owner_user_id=owner_user_id, organisation_id=organisation_id)
+    if record is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Record not found")
+    entry = db.scalar(
+        _select(GridEntry).where(GridEntry.placement_id == str(object_id))
+        .order_by(GridEntry.revision.desc()).limit(1)
+    )
+    if entry is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="This record has no grid placement yet")
+    user = principal.user
+    is_author = user is not None and record.author_user_id == user.id
+    can_change = is_author or principal.account_type == "organisation"
+    return {
+        "object_id": str(object_id),
+        "name": record.name,
+        "rule": entry.access_rule,
+        "revision": entry.revision,
+        "marker": entry.marker,
+        "committer": {"name": entry.author_name, "role": entry.author_role, "department": entry.author_department},
+        "editable": entry.access_rule == "mutable" and can_change,
+        "can_add_revision": entry.access_rule in ("append_only", "mutable") and can_change,
+        "created_at": entry.created_at.isoformat() if entry.created_at else None,
+    }
+
+
 @router.get("/{object_id}", response_model=ObjectRead)
 def get_object_endpoint(
     object_id: uuid.UUID,

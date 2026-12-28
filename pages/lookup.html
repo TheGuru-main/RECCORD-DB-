@@ -19,6 +19,8 @@
     .lk-card { border-radius: 16px; padding: 0.9rem 1rem; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08); margin-bottom: 0.6rem; direction: ltr; text-align: left; }
     .lk-card h3 { margin: 0 0 0.25rem; font-size: 1.05rem; word-break: break-word; }
     .lk-desc { line-height: 1.5; word-break: break-word; }
+    .lk-desc.clamp { max-height: 30em; overflow: hidden; }
+    .lk-more { margin-top: 4px; background: transparent; border: 0; color: #67e8f9; font-weight: 700; }
     .lk-desc h3 { margin: 0.4rem 0; font-size: 1.1rem; }
     .lk-desc ul, .lk-desc ol { margin: 0.3rem 0 0.3rem 1.2rem; }
     .lk-meta { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.5rem; }
@@ -80,6 +82,10 @@
         });
       }
 
+      function objectIdOf(h) {
+        return (h.sources && h.sources[0] && h.sources[0].object_id) || h.object_id || h.id || null;
+      }
+
       function card(h) {
         const c = document.createElement("div");
         c.className = "lk-card";
@@ -96,9 +102,22 @@
         }
         if (h.description) {
           const d = document.createElement("div");
-          d.className = "lk-desc";
+          d.className = "lk-desc clamp";
           d.innerHTML = RICH.clean(h.description);
           c.appendChild(d);
+          const more = document.createElement("button");
+          more.type = "button";
+          more.className = "lk-more";
+          more.textContent = "See more";
+          more.onclick = function (ev) {
+            ev.stopPropagation();
+            const open = d.classList.toggle("clamp") === false;
+            more.textContent = open ? "See less" : "See more";
+          };
+          c.appendChild(more);
+          requestAnimationFrame(function () {
+            if (d.scrollHeight <= d.clientHeight + 2) more.remove();
+          });
         }
         const meta = document.createElement("div");
         meta.className = "lk-meta";
@@ -123,6 +142,18 @@
           const r = RECCORD_VOICE.speak([h.name, plain.textContent].join(". "));
           if (!r.ok) errBox.textContent = r.reason;
         };
+        attachLongPressTo(c, function () {
+          const id = objectIdOf(h);
+          if (!id) return;
+          gridRulePopup(id, {
+            onEdit: function () {
+              const src = (h.sources || []).find(function (x) {
+                return /\.(txt|md|csv|tsv|json|xml|html|css|js|py|sql|log|yaml|yml|ini)$/i.test(x.filename || "");
+              });
+              if (src) lkEdit(src);
+            }
+          });
+        });
         c.appendChild(meta);
         c.appendChild(rdBtn);
         if (h.editable && h.sources && h.sources.length) {
