@@ -73,6 +73,8 @@ class User(Base):
     lga: Mapped[str | None] = mapped_column(String(64), nullable=True)
     occupation: Mapped[str | None] = mapped_column(String(64), nullable=True)
     business_kind: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    role_key: Mapped[str | None] = mapped_column(String(48), nullable=True)
+    role_label: Mapped[str | None] = mapped_column(String(80), nullable=True)
     restricted: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
     department: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(

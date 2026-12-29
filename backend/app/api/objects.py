@@ -589,6 +589,64 @@ def remove_assignment(
     return {"ok": True}
 
 
+LEGACY_ORG_TYPE_SECTOR = {"school": "education", "hotel": "hospitality", "eatery": "hospitality",
+                          "merchant": "retail", "filling_station": "retail"}
+
+
+@router.get("/commit-profile")
+def commit_profile(
+    db: Session = Depends(get_db),
+    principal: AuthenticatedPrincipal = Depends(get_current_principal),
+):
+    from app.core.business_kinds import ORG_KINDS, REGULAR_KINDS
+    from app.core.worker_roles import NO_CHECKOUT_ROLES, ROLE_LABELS, SECTOR_LABELS
+
+    org_groups = {code: group for code, _label, group in ORG_KINDS}
+    reg_groups = {code: group for code, _label, group in REGULAR_KINDS}
+
+    def sector_of(group: str) -> str:
+        return group if group in ("education", "hospitality", "retail") else "general"
+
+    if principal.account_type == "organisation" and principal.organisation is not None:
+        org = principal.organisation
+        kind = org.business_kind or org.org_type or ""
+        sector = LEGACY_ORG_TYPE_SECTOR.get(kind) or sector_of(org_groups.get(kind, "other"))
+        return {
+            "account_type": "organisation", "is_admin": True, "sector": sector,
+            "sector_label": SECTOR_LABELS[sector],
+            "role_key": "admin",
+            "role_label": "School admin" if sector == "education" else "Business owner",
+            "checkout": True,
+            "students": sector == "education",
+            "assigned_classes": [],
+        }
+    if principal.account_type == "worker" and principal.user is not None and principal.organisation is not None:
+        org = principal.organisation
+        kind = org.business_kind or org.org_type or ""
+        sector = LEGACY_ORG_TYPE_SECTOR.get(kind) or sector_of(org_groups.get(kind, "other"))
+        user = principal.user
+        role_key = user.role_key or ""
+        classes = sorted(scope_codes(db, principal) or set())
+        return {
+            "account_type": "worker", "is_admin": False, "sector": sector,
+            "sector_label": SECTOR_LABELS[sector],
+            "role_key": role_key,
+            "role_label": user.role_label or ROLE_LABELS.get(role_key, "Worker"),
+            "checkout": bool(role_key) and role_key not in NO_CHECKOUT_ROLES,
+            "students": sector == "education" and bool(classes),
+            "assigned_classes": classes,
+        }
+    if principal.account_type == "regular" and principal.user is not None:
+        sector = sector_of(reg_groups.get(principal.user.business_kind or "personal", "personal"))
+        return {
+            "account_type": "regular", "is_admin": True, "sector": sector,
+            "sector_label": SECTOR_LABELS[sector],
+            "role_key": "owner", "role_label": "Account owner",
+            "checkout": True, "students": False, "assigned_classes": [],
+        }
+    raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="No commit screen for this account")
+
+
 @router.get("/{object_id}", response_model=ObjectRead)
 def get_object_endpoint(
     object_id: uuid.UUID,

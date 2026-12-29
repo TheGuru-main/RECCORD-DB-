@@ -1,6 +1,6 @@
 /* RECCORD DB service worker. Caches the app shell and static files.
    API calls are always network-only, so no records, tokens, or results are ever cached. */
-const VERSION = "reccord-20261229142244";
+const VERSION = "reccord-20261229143203";
 const SHELL = [
   "/",
   "/css/style.css",
