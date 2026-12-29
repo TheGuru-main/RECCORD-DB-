@@ -7,10 +7,11 @@ from app.core.grid_to_scope import validate_target
 
 import logging
 import uuid
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.authentication import AuthenticatedPrincipal, get_current_principal
@@ -21,6 +22,10 @@ from app.services.grid_service import GridRuleError, write_object_placement
 from app.models.object import ObjectRecord
 from app.services.object_service import create_object, get_object
 from app.services.word_index_service import index_commit
+from app.models.student import Student
+from app.models.worker_assignment import WorkerAssignment
+from app.models.user import User
+from app.services.student_service import clean_admission, clean_student_fields, scope_codes, can_see
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/objects", tags=["objects"])
@@ -256,7 +261,7 @@ def _latest_entry(db: Session, object_id: uuid.UUID):
     )
 
 
-def _change_record(db: Session, principal: AuthenticatedPrincipal, record: ObjectRecord, *, mode: str, text: str):
+def _change_record(db: Session, principal: AuthenticatedPrincipal, record: ObjectRecord, *, mode: str, text: str, assigned: bool = False):
     """Change a record in place: an addition (append) or a text edit. Same object, same placement."""
     from app.core.grid_rules import revision_marker
     if mode not in ("append", "edit"):
@@ -265,7 +270,7 @@ def _change_record(db: Session, principal: AuthenticatedPrincipal, record: Objec
     if latest is None:
         raise HTTPException(status_code=404, detail="This record has no grid placement yet")
     user = principal.user
-    can_change = (user is not None and record.author_user_id == user.id) or principal.account_type == "organisation"
+    can_change = (user is not None and record.author_user_id == user.id) or principal.account_type == "organisation" or assigned
     if not can_change:
         raise HTTPException(status_code=403, detail="Only the author or the organisation admin can change this record")
     if latest.access_rule == "immutable":
@@ -332,6 +337,256 @@ def change_description(
     if record is None:
         raise HTTPException(status_code=404, detail="Record not found")
     return _change_record(db, principal, record, mode=payload.mode, text=payload.description)
+
+
+class StudentCreateRequest(BaseModel):
+    full_name: str = Field(min_length=1, max_length=255)
+    admission_number: str = Field(min_length=1, max_length=32)
+    class_code: str = Field(min_length=1, max_length=32)
+    date_of_birth: date | None = None
+    guardian_name: str | None = None
+    guardian_phone: str | None = None
+    note: str | None = None
+
+
+class StudentUpdateRequest(BaseModel):
+    class_code: str | None = None
+    date_of_birth: date | None = None
+    guardian_name: str | None = None
+    guardian_phone: str | None = None
+    note: str | None = None
+
+
+class StudentRecordRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=60000)
+
+
+class AssignmentRequest(BaseModel):
+    user_id: uuid.UUID
+    scope_kind: str = Field(pattern="^(class|subject)$")
+    scope_code: str = Field(min_length=1, max_length=32)
+
+
+def _school_account(principal):
+    if principal.account_type not in ("organisation", "worker") or principal.organisation is None:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="School workers and the school admin only")
+    return principal.organisation
+
+
+def _school_admin(principal):
+    if principal.account_type != "organisation" or principal.organisation is None:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="The school admin only")
+    return principal.organisation
+
+
+def _scope_or_403(db, principal):
+    try:
+        return scope_codes(db, principal)
+    except PermissionError as exc:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
+
+
+def _student_out(s) -> dict:
+    return {
+        "id": str(s.id),
+        "full_name": s.full_name,
+        "admission_number": s.admission_number,
+        "class_code": s.class_code,
+        "date_of_birth": s.date_of_birth.isoformat() if s.date_of_birth else None,
+        "guardian_name": s.guardian_name,
+        "guardian_phone": s.guardian_phone,
+        "note": s.note,
+    }
+
+
+def _student_in_school(db, org, student_id):
+    s = db.scalar(select(Student).where(Student.id == student_id, Student.organisation_id == org.id))
+    if s is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Student not found")
+    return s
+
+
+@router.get("/students")
+def list_students(db: Session = Depends(get_db), principal: AuthenticatedPrincipal = Depends(get_current_principal)):
+    org = _school_account(principal)
+    codes = _scope_or_403(db, principal)
+    rows = db.scalars(select(Student).where(Student.organisation_id == org.id).order_by(Student.full_name)).all()
+    return {
+        "scope": "whole school" if codes is None else "assigned classes",
+        "students": [_student_out(s) for s in rows if can_see(codes, s)],
+    }
+
+
+@router.post("/students", status_code=status.HTTP_201_CREATED)
+def create_student(
+    payload: StudentCreateRequest,
+    db: Session = Depends(get_db),
+    principal: AuthenticatedPrincipal = Depends(get_current_principal),
+):
+    org = _school_admin(principal)
+    try:
+        admission = clean_admission(payload.admission_number)
+        fields = clean_student_fields(
+            full_name=payload.full_name,
+            class_code=payload.class_code,
+            date_of_birth=payload.date_of_birth,
+            guardian_name=payload.guardian_name,
+            guardian_phone=payload.guardian_phone,
+            note=payload.note,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    if db.scalar(select(Student.id).where(Student.organisation_id == org.id, Student.admission_number == admission)) is not None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="this admission number is already registered")
+    try:
+        record = create_object(
+            db,
+            data=ObjectCreate(
+                name=f"{fields['full_name']} · {admission}",
+                status="active",
+                owner_user_id=None,
+                organisation_id=org.id,
+            ),
+        )
+        for _field, _value in _author_fields(principal).items():
+            setattr(record, _field, _value)
+        db.flush()
+        write_object_placement(
+            kind="organisation",
+            session=db,
+            tenant_id=str(org.id),
+            account_phone_uid=require_phone_uid(org.phone, field="phone"),
+            object_id=str(record.id),
+            object_name=record.name,
+            description=None,
+            language=None,
+            author=_author_fields(principal),
+        )
+        student = Student(organisation_id=org.id, object_id=record.id, admission_number=admission, **fields)
+        db.add(student)
+        db.commit()
+        db.refresh(student)
+    except GridRuleError as exc:
+        db.rollback()
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    except Exception:
+        db.rollback()
+        raise
+    return _student_out(student)
+
+
+@router.patch("/students/{student_id}")
+def update_student(
+    student_id: uuid.UUID,
+    payload: StudentUpdateRequest,
+    db: Session = Depends(get_db),
+    principal: AuthenticatedPrincipal = Depends(get_current_principal),
+):
+    org = _school_admin(principal)
+    s = _student_in_school(db, org, student_id)
+    merged = {
+        "full_name": s.full_name,
+        "class_code": s.class_code,
+        "date_of_birth": s.date_of_birth,
+        "guardian_name": s.guardian_name,
+        "guardian_phone": s.guardian_phone,
+        "note": s.note,
+    }
+    merged.update(payload.model_dump(exclude_unset=True))
+    try:
+        fields = clean_student_fields(
+            full_name=merged["full_name"],
+            class_code=merged["class_code"],
+            date_of_birth=merged["date_of_birth"],
+            guardian_name=merged["guardian_name"],
+            guardian_phone=merged["guardian_phone"],
+            note=merged["note"],
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    for key, value in fields.items():
+        setattr(s, key, value)
+    db.commit()
+    return _student_out(s)
+
+
+@router.post("/students/{student_id}/records", status_code=status.HTTP_201_CREATED)
+def add_student_record(
+    student_id: uuid.UUID,
+    payload: StudentRecordRequest,
+    db: Session = Depends(get_db),
+    principal: AuthenticatedPrincipal = Depends(get_current_principal),
+):
+    org = _school_account(principal)
+    codes = _scope_or_403(db, principal)
+    s = _student_in_school(db, org, student_id)
+    if not can_see(codes, s):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Student not found")
+    record = db.scalar(select(ObjectRecord).where(ObjectRecord.id == s.object_id))
+    if record is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Student file not found")
+    _change_record(db, principal, record, mode="append", text=payload.text, assigned=True)
+    return {"ok": True}
+
+
+@router.get("/assignments")
+def list_assignments(db: Session = Depends(get_db), principal: AuthenticatedPrincipal = Depends(get_current_principal)):
+    org = _school_admin(principal)
+    rows = db.execute(
+        select(WorkerAssignment, User)
+        .join(User, User.id == WorkerAssignment.user_id)
+        .where(WorkerAssignment.organisation_id == org.id)
+        .order_by(User.name)
+    ).all()
+    return {"assignments": [
+        {"id": str(a.id), "worker": u.name, "scope_kind": a.scope_kind, "scope_code": a.scope_code}
+        for a, u in rows
+    ]}
+
+
+@router.post("/assignments", status_code=status.HTTP_201_CREATED)
+def assign_worker(
+    payload: AssignmentRequest,
+    db: Session = Depends(get_db),
+    principal: AuthenticatedPrincipal = Depends(get_current_principal),
+):
+    org = _school_admin(principal)
+    code = " ".join(payload.scope_code.split()).upper()
+    if not code or len(code) > 32:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="scope code must be 1 to 32 characters")
+    worker = db.scalar(select(User).where(
+        User.id == payload.user_id, User.organisation_id == org.id, User.account_type == "worker"
+    ))
+    if worker is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Worker not found in this school")
+    if db.scalar(select(WorkerAssignment.id).where(
+        WorkerAssignment.user_id == worker.id,
+        WorkerAssignment.scope_kind == payload.scope_kind,
+        WorkerAssignment.scope_code == code,
+    )) is not None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="already assigned")
+    row = WorkerAssignment(user_id=worker.id, organisation_id=org.id, scope_kind=payload.scope_kind, scope_code=code)
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return {"id": str(row.id), "scope_kind": row.scope_kind, "scope_code": row.scope_code}
+
+
+@router.delete("/assignments/{assignment_id}")
+def remove_assignment(
+    assignment_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    principal: AuthenticatedPrincipal = Depends(get_current_principal),
+):
+    org = _school_admin(principal)
+    row = db.scalar(select(WorkerAssignment).where(
+        WorkerAssignment.id == assignment_id, WorkerAssignment.organisation_id == org.id
+    ))
+    if row is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Assignment not found")
+    db.delete(row)
+    db.commit()
+    return {"ok": True}
 
 
 @router.get("/{object_id}", response_model=ObjectRead)
