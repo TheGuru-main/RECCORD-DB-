@@ -18,17 +18,10 @@
     <label>Display name *</label>
     <input id="display_name" />
     <label>Organisation type *</label>
-    <select id="org_type">
-      <option value="">Select…</option>
-      <option value="school">School</option>
-      <option value="records">Records office</option>
-      <option value="association">Association</option>
-      <option value="merchant">Merchant or shop</option>
-      <option value="eatery">Eatery or restaurant</option>
-      <option value="filling_station">Filling station</option>
-      <option value="hotel">Hotel</option>
-      <option value="other">Other</option>
-    </select>
+    <select id="org_type"><option value="">Select…</option></select>
+    <div id="levelBox" hidden style="margin:0.6rem 0;">
+      <p style="font-size:0.85rem;">Education levels: pick each level you run. Primary and secondary together is one option, or pick them separately.</p>
+    </div>
     <label>Country (code) *</label>
     <input id="country" value="NG" maxlength="2" />
     <label>Phone *</label>
@@ -49,11 +42,64 @@
   </div>
   <script src="/js/api.js"></script>
   <script>
-    const VALID_TYPES = ["school","records","association","merchant","eatery","filling_station","hotel","other"];
-    (function preselectType() {
+    let CATALOGUE = null;
+    async function loadCatalogue() {
+      CATALOGUE = await fetch("/auth/business-kinds").then(function (r) { return r.json(); });
+      const sel = document.getElementById("org_type");
+      CATALOGUE.organisation.forEach(function (k) {
+        const o = document.createElement("option");
+        o.value = k.code;
+        o.textContent = k.label;
+        sel.appendChild(o);
+      });
       const t = new URLSearchParams(window.location.search).get("type");
-      if (VALID_TYPES.includes(t)) document.getElementById("org_type").value = t;
-    })();
+      if (t) sel.value = t;
+      sel.addEventListener("change", renderLevels);
+      renderLevels();
+    }
+    function renderLevels() {
+      const box = document.getElementById("levelBox");
+      const isEdu = document.getElementById("org_type").value === "education";
+      box.hidden = !isEdu;
+      if (!isEdu || box.dataset.built) return;
+      box.dataset.built = "1";
+      CATALOGUE.education_levels.forEach(function (lv) {
+        const row = document.createElement("div");
+        row.style.margin = "0.4rem 0";
+        const cb = document.createElement("input");
+        cb.type = "checkbox";
+        cb.className = "lvl-pick";
+        cb.value = lv.code;
+        cb.addEventListener("change", checkCombined);
+        const lab = document.createElement("label");
+        lab.append(cb, " " + lv.label + " · " + lv.regulator_label);
+        const ref = document.createElement("input");
+        ref.className = "lvl-ref";
+        ref.dataset.level = lv.code;
+        ref.maxLength = 64;
+        ref.placeholder = "Reference number";
+        row.append(lab, ref);
+        box.appendChild(row);
+      });
+    }
+    function checkCombined() {
+      const pick = function (c) { const el = document.querySelector('.lvl-pick[value="' + c + '"]'); return el; };
+      const comb = pick("primary_and_secondary");
+      const prim = pick("primary");
+      const sec = pick("secondary");
+      if (prim) prim.disabled = !!(comb && comb.checked);
+      if (sec) sec.disabled = !!(comb && comb.checked);
+      if (comb) comb.disabled = !!((prim && prim.checked) || (sec && sec.checked));
+    }
+    function collectLevels() {
+      const out = [];
+      document.querySelectorAll(".lvl-pick").forEach(function (c) {
+        if (!c.checked) return;
+        const ref = document.querySelector('.lvl-ref[data-level="' + c.value + '"]');
+        out.push({ level: c.value, reference: ref ? ref.value.trim() : "" });
+      });
+      return out;
+    }
     async function submit() {
       const business_name = document.getElementById("business_name").value.trim();
       const display_name = document.getElementById("display_name").value.trim();
@@ -79,6 +125,8 @@
           business_name, display_name, country, phone, language: "en", password,
           state: state || null, lga: lga || null, address: address || null, email: email || null,
           org_type: orgType,
+          business_kind: orgType,
+          levels: orgType === "education" ? collectLevels() : null
         });
         saveSession(data);
         localStorage.setItem("reccord_org_type", orgType);
@@ -95,6 +143,7 @@
         btn.textContent = "Create organisation";
       }
     }
+    loadCatalogue();
   </script>
 </body>
 </html>

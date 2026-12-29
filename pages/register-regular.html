@@ -25,6 +25,8 @@
     <input id="lga" />
     <label>Occupation</label>
     <input id="occupation" />
+    <label>Business type (optional)</label>
+    <select id="businessKind"><option value="">None</option></select>
     <label>Password *</label>
     <input id="password" type="password" />
 
@@ -74,6 +76,7 @@
       const state = document.getElementById("state").value.trim();
       const lga = document.getElementById("lga").value.trim();
       const occupation = document.getElementById("occupation").value.trim();
+      const business_kind = document.getElementById("businessKind").value || null;
       const password = document.getElementById("password").value;
       const err = document.getElementById("error");
       const btn = document.getElementById("btn");
@@ -92,7 +95,8 @@
           date_of_birth: dob,
           state: state || null,
           lga: lga || null,
-          occupation: occupation || null
+          occupation: occupation || null,
+          business_kind: business_kind
         };
         if (minor) { body.guardian_name = gName; body.guardian_phone = gPhone; body.guardian_relation = gRelation; }
         const data = await AuthAPI.regularSignup(body);
@@ -114,6 +118,16 @@
       if (pendingSession) saveSession(pendingSession);
       window.location.href = "/pages/grid-setup.html";
     }
+    fetch("/auth/business-kinds").then(function (r) { return r.json(); }).then(function (c) {
+      const sel = document.getElementById("businessKind");
+      c.regular.forEach(function (k) {
+        if (k.code === "personal") return;
+        const o = document.createElement("option");
+        o.value = k.code;
+        o.textContent = k.label;
+        sel.appendChild(o);
+      });
+    }).catch(function () {});
   </script>
 </body>
 </html>

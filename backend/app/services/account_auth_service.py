@@ -8,6 +8,8 @@ from app.services.phone_registry_service import claim_phone
 from datetime import date
 from app.core.age import REGULAR_SIGNUP_MIN_AGE, years_on
 from app.core.org_rules import validate_org_type
+from app.core.business_kinds import validate_business_kind, validate_levels
+from app.models.organisation_level import OrganisationLevel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -66,11 +68,13 @@ def signup_regular_user(
     state: str | None = None,
     lga: str | None = None,
     occupation: str | None = None,
+    business_kind: str | None = None,
 ) -> RegularSignupResult:
     """Phone is identity uID. Signup placement uses fullname + phone only."""
     name = (name or "").strip()
     phone = require_phone_uid(phone, field="phone")
     username = phone
+    business_kind = validate_business_kind("regular", business_kind)
 
     if not name:
         raise ValueError("name must not be empty")
@@ -99,6 +103,7 @@ def signup_regular_user(
         state=state,
         lga=lga,
         occupation=occupation,
+        business_kind=business_kind,
     )
     db.add(user)
     db.flush()
@@ -167,6 +172,8 @@ def signup_organisation(
     address: str | None = None,
     email: str | None = None,
     org_type: str | None = None,
+    business_kind: str | None = None,
+    levels: list | None = None,
 ) -> OrganisationSignupResult:
     business_name = business_name.strip()
     display_name = display_name.strip()
@@ -184,7 +191,9 @@ def signup_organisation(
         raise ValueError("password must not be empty")
     if email and "@" not in email:
         raise ValueError("email is not valid")
-    org_type = validate_org_type(org_type)
+    kind = validate_business_kind("organisation", business_kind or org_type)
+    org_type = kind
+    level_rows = validate_levels(kind, levels)
 
     if db.scalar(select(Organisation).where(Organisation.phone == phone).limit(1)):
         raise ValueError("organisation phone number is already registered")
@@ -202,10 +211,15 @@ def signup_organisation(
         address=address,
         email=email,
         org_type=org_type,
+        business_kind=kind,
+        verification_status="pending",
         worker_id="pending",
         worker_registration_credential_hash="pending",
     )
     db.add(organisation)
+    db.flush()
+    for row in level_rows:
+        db.add(OrganisationLevel(organisation_id=organisation.id, **row))
     db.flush()
 
     worker_id = generate_worker_id()

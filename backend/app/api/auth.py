@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.core.business_kinds import catalogue
 from app.core.age import consent_required
 from app.core.authentication import AuthenticatedPrincipal, get_current_principal
 from app.services.consent_service import confirm_consent, guardian_summary, open_consent, refuse_consent
@@ -41,6 +42,7 @@ class RegularSignupRequest(BaseModel):
     state: str | None = None
     lga: str | None = None
     occupation: str | None = None
+    business_kind: str | None = None
     guardian_name: str | None = None
     guardian_phone: str | None = None
     guardian_relation: str | None = None
@@ -63,6 +65,8 @@ class OrganisationSignupRequest(BaseModel):
     address: str | None = None
     email: str | None = None
     org_type: str | None = None
+    business_kind: str | None = None
+    levels: list[dict] | None = None
 
 
 class OrganisationLoginRequest(BaseModel):
@@ -162,6 +166,7 @@ def regular_signup(payload: RegularSignupRequest, db: Session = Depends(get_db))
             state=payload.state,
             lga=payload.lga,
             occupation=payload.occupation,
+            business_kind=payload.business_kind,
         )
         credential = None
         if needs:
@@ -228,6 +233,8 @@ def organisation_signup(payload: OrganisationSignupRequest, db: Session = Depend
             address=payload.address,
             email=payload.email,
             org_type=payload.org_type,
+            business_kind=payload.business_kind,
+            levels=payload.levels,
         )
         db.commit()
         db.refresh(result.organisation)
@@ -368,3 +375,8 @@ def consent_admin(
     if principal.account_type != "organisation" or principal.organisation is None:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Organisation accounts only")
     return {"guardians": guardian_summary(db, principal.organisation.id)}
+
+
+@router.get("/business-kinds")
+def business_kinds_catalogue():
+    return catalogue()
