@@ -7,6 +7,7 @@ from app.core.grid_to_scope import validate_target
 
 import logging
 import uuid
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
@@ -52,33 +53,10 @@ def create_object_endpoint(
     principal: AuthenticatedPrincipal = Depends(get_current_principal),
 ) -> ObjectRead:
     owner_user_id, organisation_id = _require_account_context(principal)
+    if payload.revision_of:
+        return _revision_from_create(db, principal, owner_user_id, organisation_id, payload)
     target_name = payload.name
     parent_pid = None
-    if payload.revision_of:
-        from sqlalchemy import select as _select
-        from app.models.grid import GridEntry
-        try:
-            parent_id = uuid.UUID(payload.revision_of)
-        except ValueError as exc:
-            raise HTTPException(status_code=400, detail="Unknown record to revise") from exc
-        parent = get_object(db, object_id=parent_id, owner_user_id=owner_user_id, organisation_id=organisation_id)
-        if parent is None:
-            raise HTTPException(status_code=404, detail="Record not found")
-        latest = db.scalar(
-            _select(GridEntry).where(GridEntry.placement_id == str(parent_id))
-            .order_by(GridEntry.revision.desc()).limit(1)
-        )
-        if latest is None:
-            raise HTTPException(status_code=404, detail="This record has no grid placement yet")
-        if latest.access_rule == "immutable":
-            raise HTTPException(status_code=403, detail="This record is locked. Commit a new card with the same name instead.")
-        user = principal.user
-        if not ((user is not None and parent.author_user_id == user.id) or principal.account_type == "organisation"):
-            raise HTTPException(status_code=403, detail="Only the author or the organisation admin can add a revision")
-        if payload.name.strip() != parent.name:
-            raise HTTPException(status_code=400, detail="A revision keeps the record's name")
-        target_name = parent.name
-        parent_pid = str(parent_id)
     data = ObjectCreate(
         name=target_name,
         status="active",
@@ -253,6 +231,107 @@ def placement_rule(
         "can_add_revision": entry.access_rule in ("append_only", "mutable") and can_change,
         "created_at": entry.created_at.isoformat() if entry.created_at else None,
     }
+
+
+def _when_text() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+
+
+def _placement_args(principal: AuthenticatedPrincipal) -> dict:
+    if principal.account_type == "regular" and principal.user is not None:
+        return {"kind": "regular", "tenant_id": str(principal.user.id),
+                "account_phone_uid": require_phone_uid(principal.user.phone, field="phone")}
+    if principal.organisation is not None:
+        return {"kind": "organisation", "tenant_id": str(principal.organisation.id),
+                "account_phone_uid": require_phone_uid(principal.organisation.phone, field="phone")}
+    raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="No grid for this account")
+
+
+def _latest_entry(db: Session, object_id: uuid.UUID):
+    from sqlalchemy import select as _select
+    from app.models.grid import GridEntry
+    return db.scalar(
+        _select(GridEntry).where(GridEntry.placement_id == str(object_id))
+        .order_by(GridEntry.revision.desc()).limit(1)
+    )
+
+
+def _change_record(db: Session, principal: AuthenticatedPrincipal, record: ObjectRecord, *, mode: str, text: str):
+    """Change a record in place: an addition (append) or a text edit. Same object, same placement."""
+    from app.core.grid_rules import revision_marker
+    if mode not in ("append", "edit"):
+        raise HTTPException(status_code=400, detail="mode must be append or edit")
+    latest = _latest_entry(db, record.id)
+    if latest is None:
+        raise HTTPException(status_code=404, detail="This record has no grid placement yet")
+    user = principal.user
+    can_change = (user is not None and record.author_user_id == user.id) or principal.account_type == "organisation"
+    if not can_change:
+        raise HTTPException(status_code=403, detail="Only the author or the organisation admin can change this record")
+    if latest.access_rule == "immutable":
+        raise HTTPException(status_code=403, detail="This record is locked")
+    if mode == "edit" and latest.access_rule != "mutable":
+        raise HTTPException(status_code=403, detail="This record is append only: add to it, do not change the existing text")
+    text = (text or "").strip()
+    if not text:
+        raise HTTPException(status_code=400, detail="Write the change first")
+    when = _when_text()
+    if mode == "append":
+        marker_html = f'<p class="rv-mark">{revision_marker("append", when)}</p>'
+        new_description = (record.description or "") + marker_html + text
+    else:
+        new_description = text
+    record.description = new_description
+    try:
+        write_object_placement(
+            **_placement_args(principal),
+            session=db,
+            object_id=str(record.id),
+            object_name=record.name,
+            description=new_description,
+            author=_author_fields(principal),
+            parent_placement_id=str(record.id),
+            change=mode,
+            when_text=when,
+        )
+    except GridRuleError as exc:
+        db.rollback()
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
+    db.commit()
+    db.refresh(record)
+    return record
+
+
+def _revision_from_create(db: Session, principal: AuthenticatedPrincipal, owner_user_id, organisation_id, payload):
+    try:
+        parent_id = uuid.UUID(payload.revision_of)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="Unknown record to revise") from exc
+    record = get_object(db, object_id=parent_id, owner_user_id=owner_user_id, organisation_id=organisation_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail="Record not found")
+    if payload.name.strip() != record.name:
+        raise HTTPException(status_code=400, detail="An addition keeps the record's name")
+    return _change_record(db, principal, record, mode="append", text=payload.description or "")
+
+
+class ChangeRequest(BaseModel):
+    description: str = Field(min_length=1, max_length=60000)
+    mode: str = "edit"
+
+
+@router.patch("/{object_id}/description", response_model=ObjectRead)
+def change_description(
+    object_id: uuid.UUID,
+    payload: ChangeRequest,
+    db: Session = Depends(get_db),
+    principal: AuthenticatedPrincipal = Depends(get_current_principal),
+):
+    owner_user_id, organisation_id = _require_account_context(principal)
+    record = get_object(db, object_id=object_id, owner_user_id=owner_user_id, organisation_id=organisation_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail="Record not found")
+    return _change_record(db, principal, record, mode=payload.mode, text=payload.description)
 
 
 @router.get("/{object_id}", response_model=ObjectRead)

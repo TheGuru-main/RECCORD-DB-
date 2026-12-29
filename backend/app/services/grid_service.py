@@ -123,6 +123,8 @@ def write_object_placement(
     host_phone: str | None = None,
     session: Session | None = None,
     author: dict | None = None,
+    change: str = "new",
+    when_text: str | None = None,
 ) -> dict[str, Any]:
     """Place an object (or a vote's roll status) on the tenant grid.
 
@@ -147,11 +149,22 @@ def write_object_placement(
         if inst.access_locked and access_rule is not None and access_rule != inst.access_rule:
             raise GridRuleError(f"access rule is locked to '{inst.access_rule}' for this instance")
 
+        rule_for_write = inst.access_rule
+        if parent_placement_id:
+            from sqlalchemy import select as _select
+            parent_rule = db.scalar(
+                _select(GridEntry.access_rule).where(GridEntry.placement_id == str(parent_placement_id))
+                .order_by(GridEntry.revision.desc()).limit(1)
+            )
+            if parent_rule is not None:
+                rule_for_write = parent_rule
+
         key_row = db.get(GridKey, (inst.id, gsp.key))
         existing_pid = key_row.placement_id if key_row else None
         prior_revision = key_row.revision if key_row else 1
 
-        decision = decide_write(inst.access_rule, existing_pid, parent_placement_id, object_id, prior_revision)
+        decision = decide_write(rule_for_write, existing_pid, parent_placement_id, object_id, prior_revision,
+                                change=change, when_text=when_text)
         placement_id = decision["placement_id"]
         revision = decision["revision"]
         parent = decision["parent"]
@@ -173,7 +186,7 @@ def write_object_placement(
                 start_row=row,
                 start_col=col,
                 created_at=now,
-                access_rule=inst.access_rule,
+                access_rule=rule_for_write,
                 author_name=(author or {}).get("author_name"),
                 author_role=(author or {}).get("author_role"),
                 author_department=(author or {}).get("author_department"),

@@ -77,6 +77,13 @@ def run_lookup(db: Session, *, tenant_key: str, query: str, language=None, mode=
                    if e.cell_index in indexes]
         doc_found = {str(k): v for k, v in phrase_candidates(db, inst.id, qwords).items()}
 
+    best: dict = {}
+    for e in entries:
+        k = str(e.placement_id)
+        if k not in best or e.revision > best[k].revision:
+            best[k] = e
+    entries = list(best.values())
+
     hits: dict = {}
     found: dict = {}
     for e in entries:

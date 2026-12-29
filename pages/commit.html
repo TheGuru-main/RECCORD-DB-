@@ -113,6 +113,17 @@
     const editor = document.getElementById("description");
     const nameInput = document.getElementById("objectName");
     const nameLive = document.getElementById("nameLive");
+    const EDIT_OF = new URLSearchParams(window.location.search).get("edit");
+    if (EDIT_OF) {
+      api("/objects/" + encodeURIComponent(EDIT_OF)).then(function (o) {
+        nameInput.value = o.name || "";
+        nameInput.readOnly = true;
+        editor.innerHTML = o.description || "";
+        nameLive.textContent = "Editing: " + (o.name || "");
+      }).catch(function (e) {
+        nameLive.textContent = e.message;
+      });
+    }
     const REVISION_OF = new URLSearchParams(window.location.search).get("revision_of");
     if (REVISION_OF) {
       api("/objects/" + encodeURIComponent(REVISION_OF)).then(function (o) {
@@ -207,7 +218,7 @@ function readFileAsBase64(file) {
         : (html || "");
       try {
         if (!pendingObj) {
-          pendingObj = await api("/objects", {
+          pendingObj = EDIT_OF ? await api("/objects/" + encodeURIComponent(EDIT_OF) + "/description", { method: "PATCH", body: { description: fullDescription, mode: "edit" } }) : await api("/objects", {
             method: "POST",
             body: { name: name, description: fullDescription || null, grid_view: view, revision_of: REVISION_OF || null }
           });

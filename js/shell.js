@@ -519,6 +519,16 @@ async function gridRulePopup(objectId, opts) {
       actions.appendChild(editBtn);
     }
     body.appendChild(actions);
+    if (p.editable) {
+      var edRecBtn = document.createElement("button");
+      edRecBtn.type = "button";
+      edRecBtn.className = "gcell-btn";
+      edRecBtn.textContent = "Edit record";
+      edRecBtn.onclick = function () {
+        window.location.href = "/pages/commit.html?edit=" + encodeURIComponent(objectId);
+      };
+      actions.appendChild(edRecBtn);
+    }
     if (p.can_add_revision) {
       var revBtn = document.createElement("button");
       revBtn.type = "button";
