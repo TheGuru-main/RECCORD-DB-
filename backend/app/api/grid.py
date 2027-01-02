@@ -185,3 +185,43 @@ def grid_views(principal: AuthenticatedPrincipal = Depends(get_current_principal
     from app.core.grid_to_scope import views_for
     return {"views": views_for(principal.account_type)}
 
+
+def _grid_target(principal, db):
+    from app.services.grid_scope import visible_placement_ids
+    if principal.account_type == "regular" and principal.user is not None:
+        return "regular", str(principal.user.id), None
+    if principal.account_type in ("organisation", "worker") and principal.organisation is not None:
+        return "organisation", str(principal.organisation.id), visible_placement_ids(db, principal)
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="No tenant grid for this account",
+    )
+
+
+@router.get("/summary")
+def grid_summary(
+    principal: AuthenticatedPrincipal = Depends(get_current_principal),
+    db: Session = Depends(get_db),
+):
+    from app.services.grid_service import get_grid_summary
+    kind, tenant_id, visible = _grid_target(principal, db)
+    return get_grid_summary(kind=kind, tenant_id=tenant_id, visible=visible)
+
+
+@router.get("/cells")
+def grid_cells(
+    idx: str,
+    principal: AuthenticatedPrincipal = Depends(get_current_principal),
+    db: Session = Depends(get_db),
+):
+    from app.services.grid_service import GRID_COLS, GRID_ROWS, get_grid_cells
+    try:
+        idxs = sorted({int(x) for x in idx.split(",") if x.strip()})
+    except ValueError:
+        raise HTTPException(status_code=400, detail="idx must be a list of cell numbers")
+    if not idxs or len(idxs) > 200:
+        raise HTTPException(status_code=400, detail="request between 1 and 200 cells")
+    if idxs[0] < 0 or idxs[-1] >= GRID_ROWS * GRID_COLS:
+        raise HTTPException(status_code=400, detail="cell number is outside the grid")
+    kind, tenant_id, visible = _grid_target(principal, db)
+    return get_grid_cells(kind=kind, tenant_id=tenant_id, idxs=idxs, visible=visible)

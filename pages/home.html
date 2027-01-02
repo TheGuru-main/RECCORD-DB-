@@ -405,7 +405,8 @@
       var fc = face ? current.maps.colToFace[col] : col + 1;
       var key = fr + ":" + fc;
       lit[key] = lit[key] || {};
-      (meta.cells[k] || []).forEach(function (e) { lit[key][Number(e.replica_k) || 0] = true; });
+      var bits = Number(meta.cells[k]) || 0;
+      for (var b = 0; b < 5; b++) { if (bits & (1 << b)) lit[key][b] = true; }
     });
     for (var r = 1; r <= gh; r++) {
       for (var c = 1; c <= gw; c++) {
@@ -433,16 +434,21 @@
     msg.textContent = (face ? "Face " + face.face_cols + " × " + face.face_rows : "Full grid") + " · scroll inside the box";
   }
 
-  function entriesFor(cell) {
-    var cells = meta.cells || {};
-    if (!current.face) return cells[String((cell.row - 1) * meta.cols + cell.col)] || [];
+  function cellIndexesFor(cell) {
+    if (!current.face) return [(cell.row - 1) * meta.cols + cell.col];
     var out = [], m = current.maps;
     var r0 = m.rowRuns[cell.fr - 1][0], r1 = m.rowRuns[cell.fr - 1][1];
     var c0 = m.colRuns[cell.fc - 1][0], c1 = m.colRuns[cell.fc - 1][1];
-    for (var r = r0; r < r1; r++) for (var c = c0; c < c1; c++) {
-      (cells[String(r * meta.cols + c)] || []).forEach(function (e) { out.push(e); });
-    }
+    for (var r = r0; r < r1; r++) for (var c = c0; c < c1; c++) out.push(r * meta.cols + c);
     return out;
+  }
+  async function entriesForCell(cell) {
+    var idxs = cellIndexesFor(cell);
+    var data = await api("/grid/cells?idx=" + idxs.join(","));
+    var out = [];
+    (data.na || []).forEach(function () {});
+    idxs.forEach(function (i) { (data.cells[String(i)] || []).forEach(function (e) { out.push(e); }); });
+    return { entries: out, na: (data.na || []).length };
   }
 
   var popEntries = [];
@@ -455,7 +461,7 @@
     });
     if (!shown.length) {
       var none = document.createElement("p");
-      none.textContent = popEntries.length ? "No entries match." : "Empty cell.";
+      none.textContent = !popEntries.length && popNA ? "N/A for your access" : (popEntries.length ? "No entries match." : "Empty cell.");
       list.appendChild(none);
       return;
     }
@@ -471,8 +477,10 @@
       list.appendChild(item);
     });
   }
-  function openPop(title, entries) {
+  var popNA = 0;
+  function openPop(title, entries, na) {
     popEntries = entries;
+    popNA = na || 0;
     document.getElementById("cellPopTitle").textContent = title;
     document.getElementById("cellPopFilter").value = "";
     renderPop("");
@@ -484,20 +492,21 @@
     if (ev.target.id === "cellPop") ev.target.hidden = true;
   });
 
-  canvas.addEventListener("click", function (ev) {
+  canvas.addEventListener("click", async function (ev) {
     var rect = canvas.getBoundingClientRect();
     var x = (ev.clientX - rect.left) * (canvas.width / rect.width);
     var y = (ev.clientY - rect.top) * (canvas.height / rect.height);
     var gx = Math.floor(x / current.cw) + 1, gy = Math.floor(y / current.ch) + 1;
-    if (!current.face) {
-      openPop("Row " + gy + " · Column " + (gx - 1), entriesFor({ row: gy, col: gx - 1 }));
-      return;
-    }
-    openPop("Face row " + gy + " · column " + gx, entriesFor({ fr: gy, fc: gx }));
+    var cell = current.face ? { fr: gy, fc: gx } : { row: gy, col: gx - 1 };
+    var title = current.face ? "Face row " + gy + " · column " + gx : "Row " + gy + " · Column " + (gx - 1);
+    try {
+      var res = await entriesForCell(cell);
+      openPop(title, res.entries, res.na);
+    } catch (e) { msg.textContent = e.message; }
   });
 
   try {
-    meta = await GridAPI.getMine();
+    meta = await api("/grid/summary");
     var data = await api("/grid/faces");
     faces = data.faces || { home: null };
     var vs = await api("/grid/views");

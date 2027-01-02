@@ -332,3 +332,69 @@ def set_access_rule(*, kind: TenantKind, tenant_id: str, access_rule: str, sessi
     finally:
         if own:
             db.close()
+
+
+def _visible_filter(stmt, visible):
+    if visible is None:
+        return stmt
+    if not visible:
+        return stmt.where(GridEntry.id.is_(None))
+    return stmt.where(GridEntry.placement_id.in_(sorted(visible)))
+
+
+def get_grid_summary(*, kind: TenantKind, tenant_id: str, visible: set[str] | None = None) -> dict[str, Any]:
+    """Cell bitmask per occupied cell, for the canvas. Only cells with visible entries are included."""
+    from sqlalchemy import func, literal
+    db, own = _open(None)
+    try:
+        prefix = _tenant_prefix(kind, tenant_id)
+        inst = db.execute(select(GridInstance).where(GridInstance.tenant_key == prefix)).scalar_one_or_none()
+        out: dict[str, Any] = {
+            "tenant_kind": kind,
+            "tenant_id": tenant_id,
+            "rows": GRID_ROWS,
+            "cols": GRID_COLS,
+            "access_rule": DEFAULT_ACCESS_RULE,
+            "access_locked": False,
+            "scope": "school" if visible is None else "assigned",
+            "cells": {},
+            "storage": "database",
+        }
+        if inst is None:
+            return out
+        out.update({"rows": inst.rows, "cols": inst.cols, "access_rule": inst.access_rule,
+                    "access_locked": inst.access_locked})
+        bit = literal(1).op("<<")(GridEntry.replica_k)
+        stmt = select(GridEntry.cell_index, func.bit_or(bit)).where(GridEntry.instance_id == inst.id)
+        stmt = _visible_filter(stmt, visible).group_by(GridEntry.cell_index)
+        out["cells"] = {str(ci): int(bits) for ci, bits in db.execute(stmt).all()}
+        return out
+    finally:
+        if own:
+            db.close()
+
+
+def get_grid_cells(*, kind: TenantKind, tenant_id: str, idxs: list[int],
+                   visible: set[str] | None = None) -> dict[str, Any]:
+    """Entries for the requested cells that this account may see. Cells holding only out-of-scope entries are listed in 'na'."""
+    db, own = _open(None)
+    try:
+        prefix = _tenant_prefix(kind, tenant_id)
+        inst = db.execute(select(GridInstance).where(GridInstance.tenant_key == prefix)).scalar_one_or_none()
+        cells: dict[str, list[dict[str, Any]]] = {}
+        hidden: set[int] = set()
+        if inst is not None:
+            rows = db.scalars(
+                select(GridEntry).where(GridEntry.instance_id == inst.id, GridEntry.cell_index.in_(idxs))
+                .order_by(GridEntry.created_at.asc())
+            ).all()
+            for e in rows:
+                if visible is not None and e.placement_id not in visible:
+                    hidden.add(e.cell_index)
+                    continue
+                cells.setdefault(str(e.cell_index), []).append(_entry_dict(e))
+        na = sorted(ci for ci in hidden if str(ci) not in cells)
+        return {"cells": cells, "na": na}
+    finally:
+        if own:
+            db.close()
