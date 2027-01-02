@@ -339,6 +339,34 @@ def change_description(
     return _change_record(db, principal, record, mode=payload.mode, text=payload.description)
 
 
+REGISTRATION_DESKS = frozenset({"education.registrar", "education.bursar"})
+
+
+def _can_register_students(db, principal):
+    """Admin, registrar and bursar may register students. Everyone else is refused."""
+    if principal.account_type == "organisation" and principal.organisation is not None:
+        return principal.organisation
+    if principal.account_type == "worker" and principal.organisation is not None and principal.user is not None:
+        from app.models.role import Role
+        from app.models.worker import Worker
+        worker = db.scalar(select(Worker).where(
+            Worker.user_id == principal.user.id,
+            Worker.organisation_id == principal.organisation.id,
+            Worker.status == "active",
+        ))
+        if worker is not None:
+            key = db.scalar(select(Role.catalogue_key).where(
+                Role.organisation_id == principal.organisation.id,
+                Role.name == worker.role,
+            ).limit(1))
+            if key in REGISTRATION_DESKS:
+                return principal.organisation
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="Only the school admin, registrar or bursar can register students",
+    )
+
+
 class StudentCreateRequest(BaseModel):
     full_name: str = Field(min_length=1, max_length=255)
     admission_number: str = Field(min_length=1, max_length=32)
@@ -423,7 +451,7 @@ def create_student(
     db: Session = Depends(get_db),
     principal: AuthenticatedPrincipal = Depends(get_current_principal),
 ):
-    org = _school_admin(principal)
+    org = _can_register_students(db, principal)
     try:
         admission = clean_admission(payload.admission_number)
         fields = clean_student_fields(
