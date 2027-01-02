@@ -85,6 +85,7 @@ class WorkerRegisterRequest(BaseModel):
     worker_password: str
     name: str
     role: str
+    custom_label: str | None = None
 
 
 class WorkerLoginRequest(BaseModel):
@@ -301,6 +302,7 @@ def worker_register(payload: WorkerRegisterRequest, db: Session = Depends(get_db
             name=payload.name,
             role=payload.role,
             department=payload.department,
+            custom_label=payload.custom_label,
         )
         db.commit()
         db.refresh(result.user)

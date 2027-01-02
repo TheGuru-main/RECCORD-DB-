@@ -158,11 +158,15 @@ def register_worker(
     name: str,
     role: str,
     department: str | None = None,
+    custom_label: str | None = None,
 ) -> WorkerRegistrationResult:
     """Create pending worker. No GSP Startrow."""
     worker_phone = require_phone_uid(worker_phone.strip(), field="worker_phone")
     name = name.strip()
     requested_role = role.strip()
+    label = " ".join((custom_label or "").split()) or None
+    if label and len(label) > 80:
+        raise ValueError("custom role label must be at most 80 characters")
 
     if not worker_password:
         raise ValueError("worker password must not be empty")
@@ -217,6 +221,7 @@ def register_worker(
         user_id=user.id,
         organisation_id=organisation.id,
         role=organisation_role.name,
+        custom_label=label,
         status="pending",
     )
     db.add(worker)

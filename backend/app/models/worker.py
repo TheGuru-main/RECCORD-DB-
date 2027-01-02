@@ -45,6 +45,7 @@ class Worker(Base):
         nullable=False,
     )
 
+    custom_label: Mapped[str | None] = mapped_column(String(80), nullable=True)
     status: Mapped[str] = mapped_column(
         String(32),
         nullable=False,
