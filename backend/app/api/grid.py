@@ -21,25 +21,18 @@ router = APIRouter(prefix="/grid", tags=["grid"])
 @router.get("")
 def get_my_grid(
     principal: AuthenticatedPrincipal = Depends(get_current_principal),
+    db: Session = Depends(get_db),
 ):
+    from app.services.grid_scope import visible_placement_ids
     if principal.account_type == "regular" and principal.user is not None:
-        return get_tenant_grid_meta(
-            kind="regular",
-            tenant_id=str(principal.user.id),
-        )
-
-    if principal.account_type == "organisation" and principal.organisation is not None:
+        return get_tenant_grid_meta(kind="regular", tenant_id=str(principal.user.id), visible=None)
+    if principal.account_type in ("organisation", "worker") and principal.organisation is not None:
+        visible = visible_placement_ids(db, principal)
         return get_tenant_grid_meta(
             kind="organisation",
             tenant_id=str(principal.organisation.id),
+            visible=visible,
         )
-
-    if principal.account_type == "worker" and principal.organisation is not None:
-        return get_tenant_grid_meta(
-            kind="organisation",
-            tenant_id=str(principal.organisation.id),
-        )
-
     raise HTTPException(
         status_code=status.HTTP_403_FORBIDDEN,
         detail="No tenant grid for this account",
@@ -151,15 +144,12 @@ def grid_lookup(
         face_pair = (cols, rows)
     kind, tenant_id, _owner = _tenant_for(principal)
     tenant_key = _tenant_prefix(kind, str(tenant_id))
-    scope_user = None
-    if principal.account_type == "worker":
-        from app.services.worker_tools_service import worker_has_tool
-        if not worker_has_tool(db, principal.user.id, "lookup_org"):
-            scope_user = principal.user.id
+    from app.services.grid_scope import visible_placement_ids
+    visible = visible_placement_ids(db, principal)
     return run_lookup(
         db,
         tenant_key=tenant_key,
-        author_user_id=scope_user,
+        visible_placements=visible,
         query=query,
         language=language,
         mode=mode,

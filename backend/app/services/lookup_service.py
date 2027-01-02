@@ -61,7 +61,7 @@ def _source_map(db, doc_found: dict) -> dict:
 
 
 def run_lookup(db: Session, *, tenant_key: str, query: str, language=None, mode=None, face=None,
-               author_user_id=None, **_unused) -> dict:
+               author_user_id=None, visible_placements=None, **_unused) -> dict:
     mode = mode or DEFAULT_MODE
     qwords = words_of(query) or [query.strip().lower()]
     start = exact_cells(query, language or detect_language(query))[0]
@@ -73,9 +73,15 @@ def run_lookup(db: Session, *, tenant_key: str, query: str, language=None, mode=
     entries = []
     doc_found: dict = {}
     if inst is not None:
-        entries = [e for e in db.scalars(select(GridEntry).where(GridEntry.instance_id == inst.id)).all()
-                   if e.cell_index in indexes]
-        doc_found = {str(k): v for k, v in phrase_candidates(db, inst.id, qwords).items()}
+        stmt = select(GridEntry).where(GridEntry.instance_id == inst.id)
+        if visible_placements is not None:
+            if visible_placements:
+                stmt = stmt.where(GridEntry.placement_id.in_(sorted(visible_placements)))
+            else:
+                stmt = stmt.where(GridEntry.id.is_(None))
+        entries = [e for e in db.scalars(stmt).all() if e.cell_index in indexes]
+        doc_found = {str(k): v for k, v in phrase_candidates(db, inst.id, qwords).items()
+                     if visible_placements is None or str(k) in visible_placements}
 
     best: dict = {}
     for e in entries:

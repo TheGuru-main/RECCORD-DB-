@@ -247,7 +247,8 @@ def write_object_placement(
     return record
 
 
-def get_tenant_grid_meta(*, kind: TenantKind, tenant_id: str, session: Session | None = None) -> dict[str, Any]:
+def get_tenant_grid_meta(*, kind: TenantKind, tenant_id: str, visible: set[str] | None = None,
+                         session: Session | None = None) -> dict[str, Any]:
     prefix = _tenant_prefix(kind, tenant_id)
     db, own = _open(session)
     try:
@@ -265,10 +266,14 @@ def get_tenant_grid_meta(*, kind: TenantKind, tenant_id: str, session: Session |
                 "updated_at": None,
                 "storage": "database",
             }
+        stmt = select(GridEntry).where(GridEntry.instance_id == inst.id)
+        if visible is not None:
+            if visible:
+                stmt = stmt.where(GridEntry.placement_id.in_(sorted(visible)))
+            else:
+                stmt = stmt.where(GridEntry.id.is_(None))
         newest = db.execute(
-            select(GridEntry).where(GridEntry.instance_id == inst.id)
-            .order_by(GridEntry.created_at.desc())
-            .limit(MAX_META_ENTRIES + 1)
+            stmt.order_by(GridEntry.created_at.desc()).limit(MAX_META_ENTRIES + 1)
         ).scalars().all()
         truncated = len(newest) > MAX_META_ENTRIES
         entries = list(reversed(newest[:MAX_META_ENTRIES]))
@@ -289,6 +294,7 @@ def get_tenant_grid_meta(*, kind: TenantKind, tenant_id: str, session: Session |
             "updated_at": inst.updated_at.isoformat() if inst.updated_at else None,
             "storage": "database",
             "truncated": truncated,
+            "scope": "school" if visible is None else "assigned",
         }
     finally:
         if own:
