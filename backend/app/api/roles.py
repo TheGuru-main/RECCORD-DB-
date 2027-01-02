@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.authentication import AuthenticatedPrincipal, get_current_principal
 from app.core.authorization import require_org_admin, require_org_member
-from app.services.role_service import create_role, ensure_standard_roles, list_roles
+from app.services.role_service import create_role, ensure_standard_roles, list_roles, set_role_active
 from app.services.department_service import create_department, list_departments
 
 
@@ -115,3 +115,26 @@ def list_departments_endpoint(
             for d in list_departments(db, organisation_id=organisation_id)
         ]
     }
+
+
+class RoleActiveRequest(BaseModel):
+    active: bool
+
+
+@router.patch("/{organisation_id}/{role_id}")
+def set_role_active_endpoint(
+    organisation_id: str,
+    role_id: str,
+    payload: RoleActiveRequest,
+    db: Session = Depends(get_db),
+    principal: AuthenticatedPrincipal = Depends(get_current_principal),
+):
+    require_org_admin(principal, organisation_id)
+    try:
+        role = set_role_active(db, organisation_id=organisation_id, role_id=role_id, active=payload.active)
+        db.commit()
+        db.refresh(role)
+    except ValueError as exc:
+        db.rollback()
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+    return {"role": safe_role(role)}

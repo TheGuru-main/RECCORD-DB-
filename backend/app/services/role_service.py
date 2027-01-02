@@ -6,6 +6,8 @@ add, rename or remove. A removed standard role is never seeded back.
 
 from __future__ import annotations
 
+import uuid
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -100,5 +102,19 @@ def create_role(
         active=True,
     )
     db.add(role)
+    db.flush()
+    return role
+
+
+def set_role_active(db: Session, *, organisation_id, role_id, active: bool) -> Role:
+    """Hide (active=False) or restore a role. The row is kept, so workers already under it keep their history."""
+    try:
+        rid = uuid.UUID(str(role_id))
+    except ValueError as exc:
+        raise ValueError("role not found") from exc
+    role = db.scalar(select(Role).where(Role.id == rid, Role.organisation_id == organisation_id))
+    if role is None:
+        raise ValueError("role not found")
+    role.active = bool(active)
     db.flush()
     return role
