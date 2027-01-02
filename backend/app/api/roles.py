@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from app.core.database import get_db
 from app.core.authentication import AuthenticatedPrincipal, get_current_principal
 from app.core.authorization import require_org_admin, require_org_member
-from app.services.role_service import create_role, list_roles
+from app.services.role_service import create_role, ensure_standard_roles, list_roles
 from app.services.department_service import create_department, list_departments
 
 
@@ -32,7 +32,7 @@ def _value(value):
 
 
 def safe_role(role) -> dict:
-    fields = ("id", "organisation_id", "name", "active", "created_at", "updated_at")
+    fields = ("id", "organisation_id", "name", "active", "catalogue_key", "created_at", "updated_at")
     return {field: _value(getattr(role, field)) for field in fields}
 
 
@@ -44,6 +44,8 @@ def get_roles(
 ):
     require_org_member(principal, organisation_id)
     """List active roles for an organisation."""
+    if ensure_standard_roles(db, organisation_id=organisation_id):
+        db.commit()
     roles = list_roles(db, organisation_id=organisation_id)
     return {
         "organisation_id": organisation_id,

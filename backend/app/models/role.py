@@ -32,6 +32,7 @@ class Role(Base):
         nullable=False,
     )
 
+    catalogue_key: Mapped[str | None] = mapped_column(String(64), nullable=True)
     active: Mapped[bool] = mapped_column(
         Boolean,
         nullable=False,

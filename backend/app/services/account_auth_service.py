@@ -10,6 +10,7 @@ from app.core.age import REGULAR_SIGNUP_MIN_AGE, years_on
 from app.core.org_rules import validate_org_type
 from app.core.business_kinds import validate_business_kind, validate_levels
 from app.models.organisation_level import OrganisationLevel
+from app.services.role_service import ensure_standard_roles
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -218,6 +219,7 @@ def signup_organisation(
     )
     db.add(organisation)
     db.flush()
+    ensure_standard_roles(db, organisation_id=organisation.id)
     for row in level_rows:
         db.add(OrganisationLevel(organisation_id=organisation.id, **row))
     db.flush()
